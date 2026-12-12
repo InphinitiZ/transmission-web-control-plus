@@ -1,6 +1,10 @@
 # Transmission Web Control Plus
 
-这是基于 [栽培者的 Transmission Web Control](https://github.com/ronggang/transmission-web-control) 的社区维护分支。当前为本地试用版 **v1.7.0-alpha.2**。已在隔离的 Transmission 4.0.5 和 4.1.5 上用 Chrome 验证桌面端的目录筛选和批量替换 Tracker 功能。
+这是基于 [栽培者的 Transmission Web Control](https://github.com/ronggang/transmission-web-control) 的社区维护分支。当前为本地候选版 **v1.7.0-rc.1**。已在隔离的 Transmission 4.0.5 和 4.1.5 上测试桌面 Chrome、Firefox 和移动视口 WebKit。
+
+**[安装与回退说明](release/INSTALL.md)** · 推荐使用独立目录和 `TRANSMISSION_WEB_HOME`。Plus 使用本地校验包，已停用上游自动更新检查。原菜单式安装脚本改为本地命令，旧参数不再生效。
+
+本版修复空列表或断线后停止刷新的问题。登录失败时，在检查权限后点击「重新读取」。批量限速只提交改动的字段，未改动的混合设置保持原值。群晖上长期运行后上传限速失效的反馈仍待实机复现。
 
 在左侧「数据目录」选择目录，默认会列出其子目录中的任务。若只想看直属任务，可在「服务器参数设置」→「额外设置」开启隐藏子目录的选项。目录旁的任务数和容量会随之更新。升级后若原来选中的是旧版目录节点，页面会回到「全部」，请重新选择一次。
 

@@ -12,7 +12,7 @@
 ## 修改和调试
 
 1. 将回归用例放在 `test/source.test.mjs`、`test/tracker.test.mjs` 或 `test/dist.test.mjs`，先让它在旧行为下失败。模拟 RPC 定义在 `test/rpc.mjs`，仅使用虚构的地址和数据。未注册的 RPC 方法会让测试失败。
-2. 修改 `src/tr-web-control/script/` 中的源码。构建会重新生成 `public`、`transmission`、`transmission.torrents`、`system`、`system.mobile` 的压缩文件。请勿手工编辑 `dist/` 或 `src/.../script/min/`。
+2. 修改 `src/tr-web-control/script/` 中的源码。构建会重新生成 `public`、`transmission`、`transmission.torrents`、`refresh`、`system`、`system.mobile` 的压缩文件。请勿手工编辑 `dist/` 或 `src/.../script/min/`。
 3. 运行 `npm run check`。两端共用全局变量，部分模板依赖动态表达式，esbuild 只压缩空白并保留标识符。FileSaver、EasyUI、jQuery 等第三方文件保持原样。
 4. 需要联机测试时，将独立测试实例的 `TRANSMISSION_WEB_HOME` 指向 `dist/` 的绝对路径，访问该实例的 `/transmission/web/`。直接双击 HTML 无法提供所需的同源 RPC。联机验证使用虚构的 Tracker 地址、隔离的下载目录和测试账号。
 
@@ -24,14 +24,14 @@
 
 ## 本地试用
 
-`v1.7.0-alpha.2` 包含目录筛选修复和上一版的 Tracker 批量替换功能。建议先用下方隔离实例和演示任务验证。若已有本地试用包，可在包和校验文件所在目录运行以下命令。解压目标应为空目录。
+`v1.7.0-rc.1` 加入 RPC 断线恢复和本地安装工具。安装与回退步骤见[安装说明](release/INSTALL.md)。建议先用下方隔离实例和演示任务验证。若已有本地试用包，可在包和校验文件所在目录运行以下命令。解压目标应为空目录。
 
 ```sh
-shasum -a 256 -c twc-plus-1.7.0-alpha.2-SHA256SUMS
-mkdir twc-alpha2 && tar -xzf twc-plus-1.7.0-alpha.2-web.tar.gz -C twc-alpha2
+shasum -a 256 -c twc-plus-1.7.0-rc.1-SHA256SUMS
+mkdir twc-rc1 && tar -xzf twc-plus-1.7.0-rc.1-web.tar.gz -C twc-rc1
 ```
 
-`twc-alpha2/web/` 内含桌面和移动入口以及许可证。可将独立测试实例的 `TRANSMISSION_WEB_HOME` 指向这个目录的绝对路径，重启该实例。恢复原环境变量并重启即可切回原界面。切回界面不会撤销已写入任务的 Tracker 地址。
+`twc-rc1/web/` 内含桌面和移动入口以及许可证。可将独立测试实例的 `TRANSMISSION_WEB_HOME` 指向这个目录的绝对路径，重启该实例。恢复原环境变量并重启即可切回原界面。切回界面不会撤销已写入任务的 Tracker 地址。
 
 ### 桌面端目录筛选
 
@@ -44,7 +44,7 @@ mkdir twc-alpha2 && tar -xzf twc-plus-1.7.0-alpha.2-web.tar.gz -C twc-alpha2
 - 在「扩展功能/插件」→「替换 Tracker」精确匹配全部任务中的完整 URL。支持 HTTP、HTTPS、UDP。修改地址后需要重新预览。结果页只显示任务信息和原因，避免复制服务端可能带有密钥的错误原文。
 - 4.x 按任务哈希读取 `trackerList`，写前复核，写后回读。任务已移除、列表已变化、新地址已存在或可能跨组合并时跳过。新地址在原组内被服务端重排时单独说明。若写入后无法核实，请先刷新并核对详情。
 - 每个任务单独写入。复核与写入之间仍有时间差，操作期间请避免其他客户端同时编辑。部分失败不会回滚已成功的任务。
-- 旧版 RPC 14–16 路径使用 `trackers` 中的实际 ID，仅做过模拟测试。新增文案提供简中、繁中和英文，其他语言缺少的条目使用英文。正式安装、升级和回退尚待验收。
+- 旧版 RPC 14–16 路径使用 `trackers` 中的实际 ID，仅做过模拟测试。新增文案提供简中、繁中和英文，其他语言缺少的条目使用英文。本机安装和回退已演练，NAS 与路由器的套件部署仍待实测。
 
 ## 在 Docker 里测试两套 Transmission
 
@@ -68,6 +68,38 @@ npm run test:lab
 - `npm run lab:seed` 补充缺失的演示任务，`npm run lab:down` 停止并移除本项目的测试容器及网络。
 
 两套守护进程分属不同的内部网络，没有默认外网路由。只有 Caddy 的 HTTP 入口映射到本机回环地址，未发布 Peer 端口。4.1.5 可能记录无法获取外网源地址的 `ip-cache` 日志，这是隔离环境的预期现象。测试实例免登录，仅用于本机模拟任务，无法验证公网下载和真实做种。
+
+## 候选版检查
+
+`npm run package:web` 需要 Python 3.9+，依次运行 `npm run check`、`npm run test:install` 并在 `artifacts/` 生成带 `web/` 的静态包、SHA-256 和含安装脚本的工具包。归档时间取 `SOURCE_DATE_EPOCH` 或最近的 Git 提交时间。安装测试只操作临时目录，覆盖两种目录布局、不可唯一确定的路径、重复安装、损坏包、备份损坏、写入失败和第二次改名失败。GitHub Actions 使用同一条构建命令。
+
+启动隔离环境后，按以下顺序运行，避免不同测试同时操作同一组任务。Chrome 使用本机安装，Firefox 和 WebKit 用 Playwright 提供的版本。
+
+```sh
+npm run package:web
+npm run test:lab
+npm run test:browser
+npm run test:rc
+node_modules/.bin/playwright-core install firefox webkit
+TWC_ENGINE=firefox npm run test:browser
+TWC_ENGINE=firefox npm run test:rc
+TWC_ENGINE=webkit npm run test:rc
+npm run test:upgrade
+```
+
+`test:rc` 会在浏览器中拦截指定的 RPC 请求，模拟 401、重复 409、断线、空列表、业务拒绝和服务器保存失败。多选、限速保存、详情、添加文件以及 WebKit 的磁力任务启停均使用真实守护进程。测试地址和种子均为虚构数据。默认不访问外部 Tracker。
+
+在 macOS 上若 Playwright Firefox 无法启动，可在 Linux Docker 容器中执行以下命令。只挂载测试、构建结果和 Playwright 库，使用本项目的 Caddy 容器网络。将末尾的 `test/browser.test.mjs` 替换为 `test/rc.test.mjs` 可执行第二组。
+
+```sh
+docker run --rm --network "container:$(docker compose -f compose.test.yaml ps -q web)" \
+  -u pwuser -v "$PWD/test:/twc/test:ro" -v "$PWD/dist:/twc/dist:ro" \
+  -v "$PWD/node_modules/playwright-core:/twc/node_modules/playwright-core:ro" \
+  -w /twc -e TWC_ENGINE=firefox mcr.microsoft.com/playwright:v1.62.1-noble \
+  node --test test/browser.test.mjs
+```
+
+`test:upgrade` 默认复制当前构建作为初始界面。跨版本验收时指定 `TWC_BASELINE_WEB=/path/to/old/web npm run test:upgrade`。测试只在临时目录中安装两次并回退，Chrome 从临时目录加载静态文件，RPC 仍连接两套隔离实例。测试前后比对界面文件、任务、文件信息及 Tracker 列表。
 
 ## 测试边界
 

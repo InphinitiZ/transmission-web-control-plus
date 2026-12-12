@@ -4,7 +4,7 @@
 
 先让老用户能在 Transmission 4.x 上继续用熟悉的界面，能放心地升级和回退。保留桌面端的高密度表格、PT 站点分组和移动端入口。发布包仍是静态文件，使用者无需安装 Node.js 或额外后端。
 
-**当前本地试用版为 `v1.7.0-alpha.2`**。批量替换 Tracker、目录分组和筛选均已通过两套 4.x 实例验证。下一步检查 RPC 核心操作、安装和回退。
+**当前本地候选版为 `v1.7.0-rc.1`**。已完成两套 4.x 实例的浏览器检查和临时目录升级回退。正式发布前仍需补充目标设备验证和试用反馈。
 
 ## 一、从哪里开始
 
@@ -50,6 +50,14 @@
 
 在 `a556434` 上，原本应有 11 个目录节点的模拟用例只生成了 9 个。Chrome 158 在 4.0.5 和 4.1.5 上也都复现了同名子目录消失的问题。修复后，目录树和任务列表共用按完整路径建立的索引，桌面端增量读取 `downloadDir`。两个实例均通过包含和隐藏子目录、任务跨目录移动、空目录统计、选中节点被移除、偏好恢复的检查。单独保存隐藏子目录的设置不会发送 `session-set`。Windows 盘符与 UNC 共享路径使用模拟数据验证。
 
+### 05 的实测结果 · 2026-12-12
+
+桌面端和移动端共用刷新逻辑。启用自动刷新后，网络中断会按原周期重新读取，401/403 暂停自动尝试，409 每个请求最多重新协商一次。首次加载、恢复、任务数变化、会话变化和每隔约一分钟使用完整列表，其余常规刷新使用增量。写操作遇到超时不会自动重放。
+
+Chrome 158、Linux Firefox 153 和 WebKit 26.5 在两套实例完成[候选版检查](DEVELOPMENT.md#候选版检查)。WebKit 使用移动视口。批量编辑时不再用首个任务的限速覆盖其他任务。两版都验证了单独调整连接数后，另一任务的上传限速仍为 42 KB/s。随后把第一项改为 57 KB/s，两项回读各自保持设置。[群晖长期限速问题 #649](https://github.com/ronggang/transmission-web-control/issues/649) 仍未复现，不列为已修复。
+
+初始界面使用 `alpha.2`。在临时 `public_html/` 和 `web/` 目录分别安装 `rc.1` 两次再回退，Chrome 每次均能打开对应版本。回退后全部原始文件摘要一致，服务端任务、文件信息及 Tracker 列表一致。未在群晖或 OpenWrt 真机安装。旧版协议仅有模拟测试。
+
 ## 三、首版验收用例
 
 ### A. 批量替换 Tracker · [#630](https://github.com/ronggang/transmission-web-control/issues/630) / [#639](https://github.com/ronggang/transmission-web-control/issues/639)
@@ -71,15 +79,15 @@
 
 按 [Transmission 4.1.5 协议说明](https://github.com/transmission/transmission/blob/4.1.5/docs/rpc-spec.md)，4.0 起提供 `trackerList`，4.1 引入 JSON-RPC 2.0。4.x 仍支持旧协议，官方已将其标为弃用。首版暂用旧协议，集中处理版本差异。若目标实例实际拒绝旧协议，优先补齐该实例所需的适配并重新估时。
 
-- [ ] 对照全量加载和 `recently-active` 增量刷新，新增、暂停、恢复、删除测试任务后，列表、速度、计数与服务端一致。空列表、磁力链接元数据未就绪和断线恢复均不应卡住刷新。
-- [ ] 会话失效后更新会话 ID，重试有上限。认证失败、连接中断和 RPC 业务错误均有可见提示，操作按钮恢复可用。
-- [ ] 使用隔离目录和自建测试种子，检查添加、文件选择、详情、限速保存与回读。对 [#649](https://github.com/ronggang/transmission-web-control/issues/649) 记录触发条件，尚未复现前不承诺修复。
+- [x] 对照全量加载和 `recently-active` 增量刷新，新增、暂停、恢复、删除测试任务后，列表、速度、计数与服务端一致。空列表、磁力链接元数据未就绪和断线恢复均不应卡住刷新。
+- [x] 会话失效后更新会话 ID，重试有上限。认证失败、连接中断和 RPC 业务错误均有可见提示，操作按钮恢复可用。
+- [x] 使用隔离目录和自建测试种子，检查添加、文件选择、详情、限速保存与回读。对 [#649](https://github.com/ronggang/transmission-web-control/issues/649) 记录触发条件，尚未复现前不承诺修复。
 
 ### D. 部署、升级与回退 · [#637](https://github.com/ronggang/transmission-web-control/issues/637)
 
-- [ ] 首选独立目录加 `TRANSMISSION_WEB_HOME`，提供 Docker 挂载示例。更新[安装脚本](https://github.com/ronggang/transmission-web-control/blob/master/release/install-tr-control.sh)和页面更新检查，避免从原仓库下载旧版覆盖 Plus。首轮使用本地发布包。
-- [ ] 覆盖显式目录、`web/`、`public_html/`、两个目录并存以及目录不存在。无法唯一确定目标时停止并说明原因。替换前校验文件、备份原界面和自定义配置。重复升级不得覆盖初始备份。
-- [ ] 模拟包损坏、写入失败和手动回退。恢复后核对文件哈希并打开原界面，确认任务及下载数据未变。安装过程仅操作 Web 资源。
+- [x] 首选独立目录加 `TRANSMISSION_WEB_HOME`，提供 Docker 挂载示例。更新[安装脚本](https://github.com/ronggang/transmission-web-control/blob/master/release/install-tr-control.sh)和页面更新检查，避免从原仓库下载旧版覆盖 Plus。首轮使用本地发布包。
+- [x] 覆盖显式目录、`web/`、`public_html/`、两个目录并存以及目录不存在。无法唯一确定目标时停止并说明原因。替换前校验文件、备份原界面和自定义配置。重复升级不得覆盖初始备份。
+- [x] 模拟包损坏、写入失败和手动回退。恢复后核对文件哈希并打开原界面，确认任务及下载数据未变。安装过程仅操作 Web 资源。
 
 ## 四、测试矩阵与发布条件
 
