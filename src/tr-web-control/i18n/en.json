@@ -1,6 +1,24 @@
 {
 	"name": "en",
 	"author": "ronggang, ASAPHAANING, vodek3, DarkAlexWang, Mark eM",
+	"sequential": {
+		"title": "Sequential download",
+		"session": "Use sequential download for new torrents by default",
+		"inherit": "Use server default",
+		"inheritCurrent": "Use server default (currently %s)",
+		"on": "On",
+		"off": "Off",
+		"enable": "Enable",
+		"disable": "Disable",
+		"note": "Prioritize pieces in order for the selected torrents. Playback still depends on available pieces, download speed and file format.",
+		"loading": "Reading selected torrents…",
+		"preview": "Selected (%t) · Sequential download enabled (%n)",
+		"saving": "Saving and verifying…",
+		"result": "Updated %n of %t. Results below.",
+		"changed": "Changed or removed. Skipped.",
+		"unchanged": "No change needed",
+		"failed": "Unverified. Reopen to check."
+	},
 	"bandwidth": {
 		"title": "Bandwidth groups",
 		"manage": "Manage",
@@ -58,6 +76,8 @@
 		"result": "Saved %n of %t. See individual results below."
 	},
 	"rpc": {
+		"changed": "The selection or server default changed. Reopen to check.",
+		"unverified": "Unverified. Reopen to check.",
 		"offline": "Connection lost. Displayed data may be out of date.",
 		"auth": "Access denied. Check your login or permissions.",
 		"rejected": "Transmission rejected the request.",
@@ -429,6 +449,7 @@
 			"activityDate": "Activity Date",
 			"trackers": "Trackers",
 			"labels": "User Labels",
+			"sequential_download": "Sequential download",
 			"group": "Bandwidth groups",
 			"serverLabels": "Server labels",
 			"doneDate": "Completed Date"

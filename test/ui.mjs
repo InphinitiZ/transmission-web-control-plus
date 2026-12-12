@@ -34,6 +34,10 @@ export async function setup(t, fixture, mobile = false) {
       const method = body.method || 'challenge';
       const args = body.arguments || {};
       state.calls.push(method);
+      if (fixture.rpc < 18 && ('sequential_download' in args || args.fields?.includes('sequential_download'))) {
+        errors.push('Unsupported sequential download field in ' + method);
+        return route.abort();
+      }
       const override = state.intercept?.(method, args);
       if (override === 'offline') return route.abort();
       if (override === false) return route.continue();

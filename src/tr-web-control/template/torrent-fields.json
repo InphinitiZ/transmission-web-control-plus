@@ -24,5 +24,6 @@
 		,{"field":"doneDate","width":130,"align":"center","sortable":"true","formatter":"longtime"}
 		,{"field":"serverLabels","width":160,"align":"left","formatter":"serverLabels"}
 		,{"field":"group","width":125,"align":"left","formatter":"bandwidthGroup"}
+		,{"field":"sequential_download","width":115,"align":"center","formatter":"sequential"}
 	]
 }

@@ -7,6 +7,15 @@ import { engine, setup } from './ui.mjs';
 
 for (const fixture of fixtures) {
   const version = fixture.version;
+  const sequential = fixture.rpc >= 18;
+  const addFields = sequential ? ['labels', 'sequential_download'] : ['labels'];
+  async function chooseSequential(dialog, mode = 'on') {
+    const choice = dialog.locator('.add-sequential');
+    if (sequential) {
+      assert.equal(await choice.inputValue(), 'inherit');
+      await choice.selectOption(mode);
+    } else assert.equal(await choice.count(), 0);
+  }
   test(version + ' • connection challenge, outage, recovery and empty list', async t => {
     const { page, state, open, rpc, hashes, add } = await setup(t, fixture, engine === 'webkit');
     const name = await add();
@@ -189,12 +198,14 @@ for (const fixture of fixtures) {
     }, { name, data });
     const dialog = page.locator('#dialog-torrent-addfile');
     await dialog.locator('.add-server-labels').fill('Drop, 测试');
+    await chooseSequential(dialog);
     const response = page.waitForResponse(r => r.request().postData()?.includes('torrent-add'));
     await dialog.locator('#torrent-button-ok').click();
     const torrent = (await (await response).json()).arguments['torrent-added'];
     hashes.push(torrent.hashString);
-    const result = await rpc('torrent-get', { ids: hashes, fields: ['labels'] });
+    const result = await rpc('torrent-get', { ids: hashes, fields: addFields });
     assert.deepEqual(result.torrents[0].labels.sort(), ['Drop', '测试']);
+    if (sequential) assert.equal(result.torrents[0].sequential_download, true);
     await dialog.waitFor({ state: 'hidden' });
   });
 
@@ -215,6 +226,7 @@ for (const fixture of fixtures) {
       const dialog = page.locator('#dialog-torrent-add');
       await dialog.locator('#torrent_url').fill(input);
       await dialog.locator('.add-server-labels').fill(labels);
+      await chooseSequential(dialog, input.includes('\n') ? 'on' : 'off');
       const result = page.waitForResponse(response => {
         const body = response.request().postData();
         return body?.includes('torrent-add') && body.includes(input.split('\n').at(-1));
@@ -224,9 +236,12 @@ for (const fixture of fixtures) {
     }
     assert.ok((await submit(urls.join('\n\n'), '归档,alpha'))['torrent-added']);
     assert.ok((await submit(urls[0], '不应覆盖'))['torrent-duplicate']);
-    const { torrents } = await rpc('torrent-get', { ids: hashes, fields: ['labels'] });
+    const { torrents } = await rpc('torrent-get', { ids: hashes, fields: addFields });
     assert.equal(torrents.length, 2);
-    for (const row of torrents) assert.deepEqual(row.labels.sort(), ['alpha', '归档']);
+    for (const row of torrents) {
+      assert.deepEqual(row.labels.sort(), ['alpha', '归档']);
+      if (sequential) assert.equal(row.sequential_download, true);
+    }
     assert.ok(!state.calls.includes('torrent-set'));
   });
 
@@ -296,6 +311,7 @@ for (const fixture of fixtures) {
     await page.locator('#toolbar_add_torrents').click();
     const add = page.locator('#dialog-torrent-add');
     await add.locator('.add-server-labels').fill('电影， 4K, 电影');
+    await chooseSequential(add);
     await add.locator('#torrent_upload_file').setInputFiles({
       name: name + '.torrent', mimeType: 'application/x-bittorrent', buffer: Buffer.from(data, 'base64'),
     });
@@ -304,8 +320,9 @@ for (const fixture of fixtures) {
     const row = (await (await response).json()).arguments['torrent-added'];
     hashes.push(row.hashString);
     assert.equal(row.name, name);
-    const added = await rpc('torrent-get', { ids: hashes, fields: ['labels'] });
+    const added = await rpc('torrent-get', { ids: hashes, fields: addFields });
     assert.deepEqual(added.torrents[0].labels.sort(), ['4K', '电影']);
+    if (sequential) assert.equal(added.torrents[0].sequential_download, true);
     await page.locator('#m_list').getByText(name).first().waitFor();
     // A newly added paused torrent can still be in the initial verification queue.
     for (let i = 0; i < 50 && (await read())[0].status !== 0; ++i) await delay(100);
@@ -332,20 +349,37 @@ for (const fixture of fixtures) {
     await page.locator('a[onclick="showAddTorrent();"]').click();
     await page.locator('#torrent-url').fill(url);
     await page.locator('#mobile-server-labels').fill('Mobile,测试');
+    assert.equal(await page.locator('#mobile-sequential-field').isVisible(), sequential);
+    if (sequential) await page.locator('#mobile-sequential').selectOption('on');
     const added = page.waitForResponse(r => r.url().endsWith('/rpc') && r.request().postData()?.includes('torrent-add'));
     await page.locator('button[onclick="addUrl();"]').click();
     const row = (await (await added).json()).arguments['torrent-added'];
     assert.equal(row.hashString, hash);
     hashes.push(hash);
     ids.push(row.id);
-    const labels = await rpc('torrent-get', { ids: hashes, fields: ['labels'] });
+    const labels = await rpc('torrent-get', { ids: hashes, fields: addFields });
     assert.deepEqual(labels.torrents[0].labels.sort(), ['Mobile', '测试']);
     assert.equal((await read())[0].metadataPercentComplete, 0);
     await page.waitForFunction(id => transmission.torrents.all[id] && !system.reloading, row.id);
     await page.locator('#count-all').click();
+    const item = page.locator('label[for="torrent-' + row.id + '"]');
+    if (sequential) {
+      assert.equal(labels.torrents[0].sequential_download, true);
+      await item.locator('.sequential-marker').waitFor();
+      await item.click();
+      await page.locator('#toolbar_sequential').click();
+      const popup = page.locator('#mobile-sequential-popup');
+      await popup.getByText('关闭顺序下载', { exact: true }).click();
+      await popup.locator('[role=status]').filter({ hasText: '已更新 1 个' }).waitFor();
+      await popup.locator('button').first().click();
+      await popup.waitFor({ state: 'hidden' });
+      await item.locator('.sequential-marker').waitFor({ state: 'detached' });
+      assert.equal((await rpc('torrent-get', { ids: hashes, fields: addFields })).torrents[0].sequential_download, false);
+    }
     await page.evaluate(() => { system.config.autoReload = true; system.config.reloadStep = 1000; });
     for (const [button, active] of [['start', true], ['pause', false]]) {
-      await page.locator('label[for="torrent-' + row.id + '"]').click();
+      await item.click();
+      assert.equal(await page.locator('#toolbar_sequential').isVisible(), sequential);
       await page.locator('#toolbar_' + button).click();
       await page.waitForFunction(({ id, active }) => !system.reloading &&
         (transmission.torrents.all[id].status !== 0) === active, { id: row.id, active });

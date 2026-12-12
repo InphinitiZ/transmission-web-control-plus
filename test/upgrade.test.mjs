@@ -21,7 +21,8 @@ for (const fixture of fixtures) {
     const rpc = await connect(fixture);
     const snapshot = async () => (await rpc('torrent-get', {
       fields: ['hashString', 'name', 'status', 'downloadDir', 'totalSize', 'files', 'trackerList', 'labels',
-        'group', 'uploadLimit', 'uploadLimited', 'downloadLimit', 'downloadLimited', 'honorsSessionLimits'],
+        'group', 'uploadLimit', 'uploadLimited', 'downloadLimit', 'downloadLimited', 'honorsSessionLimits',
+        ...(fixture.rpc >= 18 ? ['sequential_download', 'sequential_download_from_piece'] : [])],
     })).torrents.sort((a, b) => a.hashString.localeCompare(b.hashString));
     const original = await snapshot();
     const work = mkdtempSync(join(tmpdir(), 'twc-upgrade-'));

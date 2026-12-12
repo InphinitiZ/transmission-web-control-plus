@@ -23,9 +23,11 @@
 	<script type="text/javascript" src="tr-web-control/script/other/ua-parser.min.js?v=20170522"></script>
 	<script type="text/javascript" src="tr-web-control/script/transmission.js"></script>
 	<script type="text/javascript" src="tr-web-control/script/transmission.torrents.js"></script>
+	<script type="text/javascript" src="tr-web-control/script/sequential.js"></script>
 	<script type="text/javascript" src="tr-web-control/script/refresh.js"></script>
 	<script type="text/javascript" src="tr-web-control/script/system.mobile.js"></script>
 	<link rel="stylesheet" type="text/css" href="tr-web-control/style/rpc.css" />
+	<link rel="stylesheet" type="text/css" href="tr-web-control/style/sequential.css" />
 </head>
 <body>
 	<!-- Home -->
@@ -72,12 +74,11 @@
 				<li data-role='list-divider'>UI</li>
 				<li><a href="#" onclick="location.href = 'index.html?devicetype=computer';"><img src="tr-web-control/style/images/computer.png" class="ui-li-icon"/><span system-lang="toolbar['ui-computer']"></span></a></li>
 			</ul>
-			<ul data-role="listview" data-divider-theme="a" data-theme="c" data-icon="false" style="margin-top:15px;">
-				<li data-role='list-divider'><span system-lang="title.status"></span></li>
-				<li id="status" style="display:none;"><span id="status-msg"></span><span id="status-count" class="ui-li-count">0</span></li>
-			</ul>
 		</div>
 		<div data-role="content" style="padding:0px;">
+			<div id="status" role="status" style="display:none;padding:12px;">
+				<span id="status-msg"></span> <span id="status-count"></span>
+			</div>
 			<!-- 种子分类列表 -->
 			<div id="content-home" style="padding:15px;">
 				<ul data-role="listview" data-count-theme="e">
@@ -107,6 +108,10 @@
 					<label for="mobile-server-labels" system-lang="serverLabels.title"></label>
 					<input id="mobile-server-labels" type="text" autocomplete="off"/>
 				</div>
+				<div id="mobile-sequential-field" style="display:none">
+					<label for="mobile-sequential" system-lang="sequential.title"></label>
+					<select id="mobile-sequential" data-mini="true"></select>
+				</div>
 				<label for="download-dir" system-lang="dialog['torrent-add']['download-dir']"></label>
 				<input id="download-dir"/>
                 <label for="used-download-dir" system-lang="dialog['torrent-add']['used-download-dir']"></label>
@@ -123,6 +128,10 @@
 				<button onclick="system.showContent('home');"><label system-lang="dialog['public']['button-cancel']"></label></button>
 			</div>
 		</div>
+		<div id="mobile-sequential-popup" data-history="false" data-role="popup" data-theme="a" data-overlay-theme="a" data-dismissible="false">
+			<h3 system-lang="sequential.title"></h3>
+			<div class="sequential-body"></div>
+		</div>
 		<div data-theme="c" data-role="footer" data-position="fixed" data-tap-toggle="false" style="background:#f3f3f3;">
 			<!-- 种子操作工具栏 -->
 			<div id="torrent-toolbar"  data-role="content" style="display:none;padding:0px 10px;" data-theme="a">
@@ -138,6 +147,9 @@
 					</a>
 					<a data-role="button" data-inline="true" id="toolbar_recheck" href="#" onclick="system.changeSelectedTorrentStatus('verify',this);">
 						<span system-lang="toolbar.recheck"></span>
+					</a>
+					<a data-role="button" data-inline="true" id="toolbar_sequential" href="#" onclick="system.openSequential();return false;" style="display:none;">
+						<span system-lang="sequential.title"></span>
 					</a>
 					<a data-role="button" data-inline="true" id="toolbar_remove" href="#dialog-torrent-remove-confirm" data-icon="delete" data-iconpos="right">
 						<span system-lang="toolbar.remove"></span>
@@ -174,6 +186,12 @@
 <script type="text/javascript">
 	function showAddTorrent()
 	{
+		$("#mobile-sequential-field").toggle(!!transmission.capabilities.sequentialDownload);
+		if (transmission.capabilities.sequentialDownload) {
+			const select = $("#mobile-sequential");
+			transmission.sequential.fill(select);
+			select.selectmenu("refresh", true);
+		}
 		$("#mobile-label-field").toggle(!!transmission.capabilities.addLabels);
 		$("#mobile-server-labels").val("").attr("placeholder", system.lang.serverLabels.addHint);
 		var autostart = system.serverConfig['start-added-torrents'];
@@ -203,11 +221,10 @@
 		var autostart = ($("#autostart").val()=="true"?true:false);
 		system.addTorrentsToServer(urls,urls.length,autostart,$("#download-dir").val(),function(){
 			$("#status").hide();
-			$("#navPanel").panel("close");
-		}, transmission.parseAddLabels($("#mobile-server-labels").val()));
+		}, transmission.parseAddLabels($("#mobile-server-labels").val()),
+			transmission.sequential.choice($("#mobile-sequential")));
 		$("#torrent-url").val("");
 		system.showContent('home');
-		$("#navPanel").panel("open");
 	}
 
 	(function(){

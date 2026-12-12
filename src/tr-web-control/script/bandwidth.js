@@ -61,50 +61,15 @@
 		return saved;
 	}
 
-	async function readMembers(hashes, allowMissing = false) {
-		requireSupport();
-		if (!Array.isArray(hashes) || !hashes.length || hashes.some(hash =>
-			typeof hash !== "string" || !/^[a-f0-9]{40}$/.test(hash))) throw new Error("invalid");
-		const ids = new Set(hashes);
-		if (ids.size !== hashes.length) throw new Error("invalid");
-		const { torrents } = await client.rpc("torrent-get", {
-			ids: hashes, fields: ["hashString", "name", "group"]
-		});
-		if (!Array.isArray(torrents)) throw new Error("invalid");
-		const rows = new Map();
-		for (const row of torrents) {
-			if (!ids.has(row?.hashString) || rows.has(row.hashString) ||
-				typeof row.name !== "string" || typeof row.group !== "string") throw new Error("invalid");
-			rows.set(row.hashString, row);
-		}
-		if (!allowMissing && rows.size !== hashes.length) throw new Error("changed");
-		return hashes.map(hash => rows.get(hash));
+	function readMembers(hashes) {
+		return client.torrents.readSelection(hashes, "group");
 	}
 
 	async function moveMembers(preview, target) {
 		requireSupport();
-		if (!Array.isArray(preview) || !preview.length || preview.some(row => typeof row?.group !== "string") ||
-			(target !== null && !valid(target))) throw new Error("invalid");
+		if (target !== null && !valid(target)) throw new Error("invalid");
 		if (target && !matches((await readGroups()).get(target.name), target)) throw new Error("changed");
-		const group = target ? target.name : "";
-		const current = await readMembers(preview.map(row => row.hashString), true);
-		const ids = [];
-		const pending = [];
-		const results = preview.map((row, i) => {
-			if (row.group !== current[i]?.group) return "changed";
-			if (row.group === group) return "unchanged";
-			ids.push(row.hashString);
-			pending.push(i);
-			return "failed";
-		});
-		if (ids.length) {
-			await write("torrent-set", { ids, group });
-			const saved = await readMembers(ids, true);
-			saved.forEach((row, i) => {
-				if (row?.group === group) results[pending[i]] = "saved";
-			});
-		}
-		return results;
+		return client.torrents.updateSelection(preview, "group", target ? target.name : "");
 	}
 
 	// The regular torrent snapshot is enough for filters. Fetch empty groups on demand.

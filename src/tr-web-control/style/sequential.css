@@ -1,0 +1,51 @@
+.no-sequential td[field="sequential_download"] { display: none; }
+.add-sequential { width: 100%; padding: 4px; box-sizing: border-box; }
+.sequential-editor {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	padding: 15px;
+	box-sizing: border-box;
+	line-height: 1.5;
+	gap: 12px;
+}
+.sequential-editor [role="status"] { font-weight: bold; }
+.sequential-editor ul { flex: 1; margin: 0; padding: 0; overflow: auto; }
+.sequential-editor li {
+	list-style: none;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 12px;
+	padding: 6px 0;
+	border-bottom: 1px solid rgba(128,128,128,.25);
+	overflow-wrap: anywhere;
+}
+.sequential-editor strong { max-width: 13em; text-align: right; }
+.sequential-actions { display: flex; align-items: center; gap: 8px; }
+.sequential-actions button { padding: 5px 12px; }
+.sequential-actions button:first-child { margin-right: auto; }
+#mobile-sequential-popup {
+	background-color: white;
+	width: min(390px, 88vw);
+	font-size: 14px;
+}
+#mobile-sequential-popup h3 { margin: 12px 15px 0; }
+#mobile-sequential-popup .sequential-editor { height: min(390px, 68vh); }
+#mobile-sequential-popup strong { max-width: 7em; }
+#mobile-sequential-popup button { font: inherit; width: auto; padding: 8px; margin-block: 0; }
+#mobile-sequential-popup button:disabled { opacity: .55; }
+#torrent-toolbar .ui-controlgroup-controls { display: flex; flex-wrap: wrap; }
+#torrent-toolbar .ui-controlgroup-controls .ui-btn { padding-inline: .65em; }
+#torrent-toolbar .ui-controlgroup-controls .ui-btn-icon-left { padding-left: 2.4em; }
+#torrent-toolbar .ui-controlgroup-controls .ui-btn-icon-right { padding-right: 2.4em; }
+.sequential-marker {
+	display: inline-block;
+	margin-right: 6px;
+	padding: 1px 5px;
+	background: #24699d;
+	color: white;
+	border-radius: 3px;
+	font: 12px/1.4 sans-serif;
+	text-shadow: none;
+	vertical-align: middle;
+}

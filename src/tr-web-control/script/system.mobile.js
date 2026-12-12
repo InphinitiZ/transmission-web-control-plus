@@ -2,7 +2,7 @@
 	移动版
 */
 var system = {
-	version: "1.8.0-alpha.2",
+	version: "1.8.0-alpha.3",
 	rootPath: "tr-web-control/",
 	codeupdate: "20261212",
 	configHead: "transmission-web-control",
@@ -121,6 +121,7 @@ var system = {
 	connect: transmission.connectUI,
 	renderSession: function (result, isinit) {
 		system.serverConfig = result;
+		$("#toolbar_sequential").toggle(!!transmission.capabilities.sequentialDownload);
 		if (result["alt-speed-enabled"] == true) {
 			$("#status_alt_speed").show();
 		} else {
@@ -354,6 +355,8 @@ var system = {
 			}
 			var data = {
 				id: torrents[index].id,
+				hashString: torrents[index].hashString,
+				sequential_download: torrents[index].sequential_download,
 				name: this.getTorrentNameBar(torrents[index]),
 				totalSize: torrents[index].totalSize,
 				percentDone: this.getTorrentProgressBar(percentDone, torrents[index]),
@@ -413,7 +416,7 @@ var system = {
 
 		// 由于不能以对象的方式来创建 listview 子项，所以只能用拼接字符串的方式
 		var templates = "<li id='li-torrent-$id$' torrentid='$id$' style='padding:0px;'><a name='torrent' style='padding:0px;margin-left:0px;'>" +
-			"<label data-corners='false' style='margin:0px;border:0px;padding:0px;'>" +
+			"<label data-corners='false' style='margin:0px;border:0px;padding:0 0 0 38px;'>" +
 			"<input type='checkbox' id='torrent-$id$'/><label for='torrent-$id$'>" +
 			"<h3 style='margin:0px;'>$name$</h3>" +
 			"<div style='padding:0px 10px 5px 0px;'>$percentDone$</div>" +
@@ -427,6 +430,10 @@ var system = {
 		});
 
 		var li = $(templates);
+		if (data.sequential_download === true) {
+			$("<span class='sequential-marker'>").text(this.lang.sequential.title).prependTo(li.find("h3"));
+		}
+		li.find("input[type=checkbox]").data("hash", data.hashString);
 		// 向右划动
 		li.on("swiperight", function (event) {
 			//system.control.torrentlist.find("#torrent-"+$(this).attr("torrentid")).click();
@@ -478,7 +485,7 @@ var system = {
 		}
 
 
-		return '<span class="' + className + '" title="' + tip + '">' + torrent.name + '</span>';
+		return $("<span>", { class: className, title: tip }).text(torrent.name)[0].outerHTML;
 	},
 	// 获取指定种子的进度条		
 	getTorrentProgressBar: function (progress, torrent) {
@@ -619,7 +626,19 @@ var system = {
 			}
 		}
 	},
-	// 开始/暂停已选择的种子	
+	openSequential: function() {
+		const selected = this.control.torrentlist.find("input:checked");
+		const hashes = selected.toArray().map(input => $(input).data("hash"));
+		const popup = $("#mobile-sequential-popup");
+		const box = popup.find(".sequential-body");
+		if (!hashes.length || !transmission.capabilities.sequentialDownload || box.data("saving")) return;
+		transmission.sequential.editor(box, hashes, () => popup.popup("close"), () => {
+			this.torrentListChecked = false;
+			this.reloadData();
+		});
+		popup.popup("open", { positionTo: "window" });
+	},
+	// 开始/暂停已选择的种子
 	changeSelectedTorrentStatus: function (status, button, options) {
 		var items = this.control.torrentlist.find("input:checked");
 		var ids = new Array();
@@ -666,7 +685,7 @@ var system = {
 		}
 	},
 	// 增加种子		
-	addTorrentsToServer: function (urls, count, autostart, savepath, callback, serverLabels) {
+	addTorrentsToServer: function (urls, count, autostart, savepath, callback, serverLabels, sequential) {
 		//this.config.autoReload = false;
 		var index = count - urls.length;
 		var url = urls.shift();
@@ -678,10 +697,10 @@ var system = {
 				callback();
 			return;
 		}
-		this.showStatus(this.lang.system.status.queue, (count - index + 1));
+		this.showStatus(this.lang.system.status.queue, (count - index));
 		transmission.addTorrentFromUrl(url, savepath, autostart, function (data) {
-			system.addTorrentsToServer(urls, count, autostart, savepath, callback, serverLabels);
-		}, serverLabels);
+			system.addTorrentsToServer(urls, count, autostart, savepath, callback, serverLabels, sequential);
+		}, serverLabels, sequential);
 	},
 	showStatus: function (msg, count) {
 		if (!msg) {

@@ -36,9 +36,10 @@ test('all advertised languages and the torrent table definition are packaged', (
   const en = json('i18n/en.json');
   for (const language of ['en', 'zh_CN', 'zh_TW']) {
     const strings = json('i18n/' + language + '.json');
+    assert.equal(strings.torrent.fields.sequential_download, strings.sequential.title);
     assert.equal(strings.torrent.fields.group, strings.bandwidth.title);
     assert.equal(strings.torrent.fields.serverLabels, strings.serverLabels.title);
-    for (const dialog of [s => s.dialog['system-replaceTracker'], s => s.serverLabels, s => s.bandwidth]) {
+    for (const dialog of [s => s.dialog['system-replaceTracker'], s => s.serverLabels, s => s.bandwidth, s => s.sequential]) {
       for (const [key, value] of Object.entries(dialog(en))) {
         const localized = dialog(strings)[key];
         assert.ok(localized, language + ' ' + key);
@@ -61,7 +62,7 @@ for (const entry of ['index.html', 'index.mobile.html']) {
     t.after(() => window.close());
     const { document } = window;
     const desktop = entry === 'index.html';
-    for (const module of ['public', 'transmission', 'transmission.torrents', 'refresh', desktop ? 'system' : 'system.mobile']) {
+    for (const module of ['public', 'transmission', 'transmission.torrents', 'sequential', 'refresh', desktop ? 'system' : 'system.mobile']) {
       assert.ok(document.querySelector(`script[src^="tr-web-control/script/min/${module}.min.js?v="]`), module);
     }
     if (!desktop) window.scrollTo = () => {}; // jsdom has no viewport.
@@ -103,12 +104,27 @@ for (const entry of ['index.html', 'index.mobile.html']) {
     assert.equal(Boolean(window.transmission.bandwidth), desktop);
     assert.ok(!mock.calls.some(request => request.method === 'group-get'));
     assert.equal(window.transmission.torrents.all[12].name, 'Demo 12');
+    assert.ok(!requested().fields.includes('sequential_download'));
     assert.equal(mock.challenges, 1);
     assert.ok(document.title.includes(version));
     if (desktop) {
       assert.equal(window.system.expandIpInfoUrl('flag/%ip', '192.0.2.1'), 'flag/192.0.2.1');
       assert.match(document.querySelector('#m_list .datagrid').textContent, /Demo 12/);
       assert.ok(document.querySelector('.bandwidth-manage'));
+      assert.ok(document.querySelector('#m_list.no-sequential'));
+      mock.rpcVersion = 19;
+      await window.system.reloadData();
+      assert.equal(requested().ids, undefined);
+      assert.ok(requested().fields.includes('sequential_download'));
+      assert.equal(document.querySelector('#m_list.no-sequential'), null);
+      mock.rpcVersion = 18;
+      await window.system.reloadData();
+      assert.ok(requested().fields.includes('sequential_download'));
+      mock.rpcVersion = 17;
+      await window.system.reloadData();
+      assert.equal(requested().ids, undefined);
+      assert.ok(!requested().fields.includes('sequential_download'));
+      assert.ok(document.querySelector('#m_list.no-sequential'));
       mock.rpcVersion = 15;
       await window.system.reloadData();
       assert.equal(requested().ids, undefined);
@@ -134,6 +150,11 @@ for (const entry of ['index.html', 'index.mobile.html']) {
       assert.ok(document.querySelector('.bandwidth-manage'));
     } else {
       assert.equal(document.querySelector('#count-all').textContent, '2');
+      const name = 'Example "demo" <HD> & archive';
+      const outer = window.system.getTorrentNameBar({ name, status: 0, error: 0 });
+      const marker = window.jQuery(outer);
+      assert.equal(marker.attr('title'), name);
+      assert.equal(marker.text(), name);
       window.system.showContent({ page: 'torrent-list', type: 'torrent-list', data: 'all' });
       assert.match(document.querySelector('#torrent-list').textContent, /Demo 12/);
     }

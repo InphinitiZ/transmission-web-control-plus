@@ -1,34 +1,13 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import test, { before, after } from 'node:test';
+import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fixtures } from './lab.mjs';
+import { isolated } from './isolated.mjs';
 import { engine, setup } from './ui.mjs';
-
-// Groups outlive their last member. Always create fresh daemons, never use the demo ports.
-const project = 'twc-groups-' + randomUUID();
-const compose = (...args) => execFileSync('docker',
-  ['compose', '-p', project, '-f', 'compose.test.yaml', '-f', '-', ...args], {
-    encoding: 'utf8', input: `services:
-  web:
-    ports: !override ["127.0.0.1::9405", "127.0.0.1::9415"]
-  tr405:
-    volumes: ["./dist:/twc:ro"]
-  tr415:
-    volumes: ["./dist:/twc:ro"]
-`,
-  }).trim();
-before(() => { compose('up', '-d', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '60'); });
-after(() => { compose('down'); });
 
 for (const fixture of fixtures) {
   test(fixture.version + ' • shared limits and batch membership in ' + engine, async t => {
-    const address = compose('port', 'web', String(fixture.port));
-    assert.match(address, /^127\.0\.0\.1:\d+$/);
-    const port = Number(address.split(':')[1]);
-    assert.ok(!fixtures.some(other => other.port === port));
-    const { page, state, hashes, rpc, open, add } = await setup(t, { ...fixture, port });
+    const { page, state, hashes, rpc, open, add } = await setup(t, isolated(fixture));
     const group = '电影 & <HD>';
     const writes = [];
     state.intercept = (method, args) => {

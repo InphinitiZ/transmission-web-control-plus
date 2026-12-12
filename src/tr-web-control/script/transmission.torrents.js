@@ -33,6 +33,7 @@ transmission.torrents = {
 		if (transmission.options.getFolders) fields.push("downloadDir");
 		const serverLabels = transmission.options.getServerLabels && transmission.capabilities.labels;
 		if (serverLabels) fields.push("labels");
+		if (transmission.capabilities.sequentialDownload) fields.push("sequential_download");
 		if (transmission.bandwidth && transmission.capabilities.bandwidthGroups) fields.push("group");
 		const args = { fields: [...new Set(fields.concat(moreFields || []))] };
 		if (!full) args.ids = incremental ? "recently-active" : ids;
@@ -55,6 +56,61 @@ transmission.torrents = {
 		this.splitid();
 		if (callback) callback(data.torrents);
 		return data.torrents;
+	},
+	// These scalar settings share the same selection and readback rules. Never
+	// accept arbitrary RPC keys or an empty ids array (which can mean all tasks).
+	selectionType: function(field) {
+		if (field === "group" && transmission.capabilities.bandwidthGroups) return "string";
+		if (field === "sequential_download" && transmission.capabilities.sequentialDownload) return "boolean";
+		throw new Error("unsupported");
+	},
+	readSelection: async function(hashes, field, allowMissing = false) {
+		const type = this.selectionType(field);
+		if (!Array.isArray(hashes) || !hashes.length || hashes.some(hash =>
+			typeof hash !== "string" || !/^[a-f0-9]{40}$/.test(hash))) throw new Error("invalid");
+		const ids = new Set(hashes);
+		if (ids.size !== hashes.length) throw new Error("invalid");
+		const { torrents } = await transmission.rpc("torrent-get", {
+			ids: hashes, fields: ["hashString", "name", field]
+		});
+		if (!Array.isArray(torrents)) throw new Error("invalid");
+		const rows = new Map();
+		for (const row of torrents) {
+			if (!ids.has(row?.hashString) || rows.has(row.hashString) ||
+				typeof row.name !== "string" || typeof row[field] !== type) throw new Error("invalid");
+			rows.set(row.hashString, row);
+		}
+		if (!allowMissing && rows.size !== hashes.length) throw new Error("changed");
+		return hashes.map(hash => rows.get(hash));
+	},
+	updateSelection: async function(preview, field, value) {
+		const type = this.selectionType(field);
+		if (typeof value !== type || !Array.isArray(preview) || !preview.length ||
+			preview.some(row => typeof row?.[field] !== type)) throw new Error("invalid");
+		const current = await this.readSelection(preview.map(row => row.hashString), field, true);
+		const ids = [];
+		const pending = [];
+		const results = preview.map((row, i) => {
+			if (row[field] !== current[i]?.[field]) return "changed";
+			if (row[field] === value) return "unchanged";
+			ids.push(row.hashString);
+			pending.push(i);
+			return "failed";
+		});
+		if (ids.length) {
+			this.selectionType(field);
+			try {
+				await transmission.rpc("torrent-set", { ids, [field]: value });
+			} catch (error) {
+				// The write may have succeeded. Read back once without replaying.
+				if (!["offline", "invalid"].includes(error.message)) throw error;
+			}
+			const saved = await this.readSelection(ids, field, true);
+			saved.forEach((row, i) => {
+				if (row?.[field] === value) results[pending[i]] = "saved";
+			});
+		}
+		return results;
 	},
 	validLabels: function(labels) {
 		return Array.isArray(labels) && labels.every(label => typeof label === "string") &&

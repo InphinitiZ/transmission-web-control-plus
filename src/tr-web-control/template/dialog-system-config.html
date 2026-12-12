@@ -482,6 +482,8 @@
 </div>
 <script type="text/javascript">
   (function (thisDialog) {
+    const previousSequential = system.serverConfig.sequential_download;
+    let sequential;
     var page = {
       selectedIndex: -1,
       init: function () {
@@ -575,6 +577,13 @@
       },
       // 初始化参数值
       initConfigValue: function () {
+        if (transmission.capabilities.sequentialDownload && typeof previousSequential === 'boolean') {
+          const row = $('<tr><td colspan="2"></td></tr>').insertAfter(thisDialog.find('#start-added-torrents').closest('tr'));
+          const label = $('<label>').appendTo(row.find('td'));
+          sequential = $('<input>', { type: 'checkbox', id: 'default-sequential' })
+            .prop('checked', previousSequential).appendTo(label);
+          label.append(document.createTextNode(' ' + system.lang.sequential.session));
+        }
         // Replace system settings
         var title = ('incomplete-dir-enabled,rename-partial-files,start-added-torrents,download-queue-enabled,seed-queue-enabled' +
           ',peer-port-random-on-start,speed-limit-down-enabled,speed-limit-up-enabled,alt-speed-enabled,idle-seeding-limit-enabled' +
@@ -753,6 +762,7 @@
 
         // 保存参数
         thisDialog.find('#system-config-button-save').click(async function () {
+          if ($(this).hasClass('l-btn-disabled')) return;
           var inputs = thisDialog.find('input');
           var config = {};
           var days = new Array();
@@ -808,7 +818,11 @@
               }
             }
           }
-          //console.log("days:",days);
+          // Compare against the value shown at open time. Auto-refresh can
+          // change serverConfig while the user is editing unrelated settings.
+          if (sequential && sequential.prop('checked') !== previousSequential) {
+            config.sequential_download = sequential.prop('checked');
+          }
           var sunday = days.pop();
           //console.log("days1:",days);
           days.unshift(sunday);
@@ -855,9 +869,7 @@
             });
             const save = $(this);
             try {
-              await transmission.rpc('session-set', config);
-              const session = await transmission.rpc('session-get');
-              if (!session || !session['rpc-version']) throw new Error('invalid');
+              const session = await transmission.saveSession(config, previousSequential);
               system.renderSession(session, false);
               saveLocalData();
               if (cuslang != system.lang.name) system.changeLanguages(cuslang);

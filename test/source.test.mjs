@@ -413,3 +413,90 @@ test('adding URLs only includes normalized labels on RPC 17+ and never patches d
   assert.equal(calls.length, 5);
   assert.ok(calls.every(req => req.method === 'torrent-add'));
 });
+
+test('sequential add respects explicit false, inheritance and the capability gate', t => {
+  const { client } = load(t);
+  for (const version of [15, 16, 17, 18, 19]) {
+    client.capabilities = client.rpcCapabilities({ 'rpc-version': version });
+    for (const choice of [true, false, undefined, 'false', 1]) {
+      const args = client.addOptions(['keep'], choice);
+      assert.equal('labels' in args, version >= 17);
+      if (version >= 18 && typeof choice === 'boolean') assert.equal(args.sequential_download, choice);
+      else assert.ok(!('sequential_download' in args));
+    }
+  }
+});
+
+test('session default handles stale values, ignored writes and lost acknowledgements without replay', async t => {
+  const { client } = load(t);
+  const session = enabled => ({ 'rpc-version': 19, sequential_download: enabled });
+  client.capabilities = client.rpcCapabilities(session(false));
+  for (const mode of ['changed', 'ignored', 'lost', 'auth', 'ok']) {
+    const calls = [];
+    let current = mode === 'changed';
+    client.rpc = async (method, args) => {
+      calls.push(method);
+      if (method === 'session-get') return session(current);
+      assert.equal(method, 'session-set');
+      assert.deepEqual(args, { sequential_download: true });
+      if (mode === 'auth') throw new Error('auth');
+      current = mode !== 'ignored';
+      if (mode === 'lost') throw new Error('offline');
+    };
+    const saving = client.saveSession({ sequential_download: true }, false);
+    if (mode === 'changed' || mode === 'auth') await assert.rejects(saving, { message: mode });
+    else if (mode === 'ignored') await assert.rejects(saving, /unverified/);
+    else assert.equal((await saving).sequential_download, true);
+    assert.equal(calls.filter(method => method === 'session-set').length, mode === 'changed' ? 0 : 1);
+  }
+  client.capabilities = client.rpcCapabilities({ 'rpc-version': 17 });
+  client.rpc = () => assert.fail('unsupported setting sent');
+  await assert.rejects(client.saveSession({ sequential_download: true }, false), /invalid/);
+});
+
+test('sequential changes skip stale or removed selections and verify only written hashes', async t => {
+  const { client } = load(t);
+  const list = client.torrents;
+  const field = 'sequential_download';
+  client.capabilities = client.rpcCapabilities({ 'rpc-version': 18 });
+  const rows = Array.from('abcde', name => ({ name, hashString: name.repeat(40), [field]: name !== 'a' }));
+  let current = [...rows];
+  const writes = [];
+  client.rpc = async (method, args) => {
+    if (method === 'torrent-get') {
+      assert.deepEqual(Array.from(args.fields), ['hashString', 'name', field]);
+      return { torrents: current.filter(row => args.ids.includes(row.hashString)).reverse() };
+    }
+    assert.equal(method, 'torrent-set');
+    writes.push(structuredClone(args));
+    current = [{ ...rows[3], [field]: false }, rows[4]];
+    throw new Error('offline');
+  };
+  const preview = await list.readSelection(rows.map(row => row.hashString), field);
+  current = [rows[0], { ...rows[1], [field]: false }, rows[3], rows[4]];
+  assert.deepEqual(Array.from(await list.updateSelection(preview, field, false)),
+    ['unchanged', 'changed', 'changed', 'saved', 'failed']);
+  assert.deepEqual(writes, [{ ids: [rows[3].hashString, rows[4].hashString], sequential_download: false }]);
+});
+
+test('invalid selections and sequential readback types cannot trigger writes', async t => {
+  const { client } = load(t);
+  const list = client.torrents;
+  const row = { hashString: '1'.repeat(40), name: 'One', sequential_download: false };
+  const field = 'sequential_download';
+  client.rpc = () => assert.fail('unexpected request');
+  await assert.rejects(list.updateSelection([row], field, true), /unsupported/);
+  client.capabilities = client.rpcCapabilities({ 'rpc-version': 19 });
+  await assert.rejects(list.updateSelection([row], 'sequential_download_from_piece', 2), /unsupported/);
+  await assert.rejects(list.updateSelection([row], field, 'false'), /invalid/);
+  for (const selection of [[], [row, row], [{ ...row, hashString: '' }]]) {
+    await assert.rejects(list.updateSelection(selection, field, true), /invalid/);
+  }
+  for (const value of [undefined, null, 0, 'true']) {
+    client.rpc = async method => {
+      assert.equal(method, 'torrent-get');
+      return { torrents: [{ ...row, [field]: value }] };
+    };
+    await assert.rejects(list.updateSelection([row], field, true), /invalid/);
+  }
+});

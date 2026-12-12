@@ -154,11 +154,40 @@ var transmission = {
 	parseAddLabels: function(text) {
 		return [...new Set(text.split(/[,，]/).map(value => value.trim()).filter(Boolean))];
 	},
-	addLabelArguments: function(labels) {
-		return this.capabilities.addLabels && labels?.length ? { labels } : {};
+	addOptions: function(labels, sequential) {
+		const options = {};
+		if (this.capabilities.addLabels && labels?.length) options.labels = labels;
+		// Omit the field to inherit the daemon's current default, even for queued URLs.
+		if (this.capabilities.sequentialDownload && typeof sequential === "boolean") {
+			options.sequential_download = sequential;
+		}
+		return options;
+	},
+	saveSession: async function(config, previousSequential) {
+		const changingDefault = Object.prototype.hasOwnProperty.call(config, "sequential_download");
+		if (changingDefault) {
+			if (!this.capabilities.sequentialDownload || typeof config.sequential_download !== "boolean" ||
+				typeof previousSequential !== "boolean") throw new Error("invalid");
+			const current = await this.rpc("session-get");
+			if (!this.rpcCapabilities(current).sequentialDownload ||
+				current.sequential_download !== previousSequential) throw new Error("changed");
+		}
+		try {
+			await this.rpc("session-set", config);
+		} catch (error) {
+			// Only a single setting can be verified here after an ambiguous failure.
+			if (!changingDefault || Object.keys(config).length !== 1 ||
+				!["offline", "invalid"].includes(error.message)) throw error;
+		}
+		const session = await this.rpc("session-get");
+		if (!session?.["rpc-version"]) throw new Error("invalid");
+		if (changingDefault && session.sequential_download !== config.sequential_download) {
+			throw new Error("unverified");
+		}
+		return session;
 	},
 	// 添加种子
-	addTorrentFromUrl: function(url, savepath, autostart, callback, labels) {
+	addTorrentFromUrl: function(url, savepath, autostart, callback, labels, sequential) {
 		// 磁性连接（代码来自原版WEBUI）
 		if (url.match(/^[0-9a-f]{40}$/i)) {
 			url = 'magnet:?xt=urn:btih:' + url;
@@ -167,7 +196,7 @@ var transmission = {
 			method: "torrent-add",
 			arguments: {
 				filename: url,
-				...this.addLabelArguments(labels),
+				...this.addOptions(labels, sequential),
 				paused: (!autostart)
 			}
 		};
@@ -206,7 +235,7 @@ var transmission = {
 		});
 	},
 	// 从文件内容增加种子
-	addTorrentFromFile: function(file, savePath, paused, callback, filecount, labels) {
+	addTorrentFromFile: function(file, savePath, paused, callback, filecount, labels, sequential) {
 		var fileReader = new FileReader();
 		fileReader.onerror = fileReader.onabort = function() {
 			if (transmission.on.postError) transmission.on.postError("invalid");
@@ -223,7 +252,7 @@ var transmission = {
 				method: "torrent-add",
 				arguments: {
 					metainfo: metainfo,
-					...transmission.addLabelArguments(labels),
+					...transmission.addOptions(labels, sequential),
 					"download-dir": savePath,
 					paused: paused
 				}

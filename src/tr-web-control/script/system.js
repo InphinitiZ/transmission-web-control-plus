@@ -1,6 +1,6 @@
 // Current system global object
 var system = {
-	version: "1.8.0-alpha.2",
+	version: "1.8.0-alpha.3",
 	rootPath: "tr-web-control/",
 	codeupdate: "20261212",
 	configHead: "transmission-web-control",
@@ -493,7 +493,7 @@ var system = {
 				options: {
 					title: system.lang.toolbar["add-torrent"],
 					width: 620,
-					height: (system.config.nav.labels ? 500 : 300) + (transmission.capabilities.addLabels ? 50 : 0),
+					height: (system.config.nav.labels ? 500 : 300) + system.addOptionsHeight(),
 					resizable: true
 				},
 				datas: {
@@ -874,6 +874,7 @@ var system = {
 			var fields = system.control.torrentlist.datagrid('getColumnFields');
 			for (var i = 0; i < fields.length; i++) {
 				var field = fields[i];
+				if (field === "sequential_download" && !transmission.capabilities.sequentialDownload) continue;
 				if (field === "group" && !transmission.capabilities.bandwidthGroups) continue;
 				if (field === "serverLabels" && !transmission.capabilities.labels) continue;
 				var col = system.control.torrentlist.datagrid('getColumnOption', field);
@@ -932,6 +933,7 @@ var system = {
 
 				if (transmission.capabilities.labels) menus.push("serverLabels");
 				if (transmission.capabilities.bandwidthGroups) menus.push("bandwidth");
+				if (transmission.capabilities.sequentialDownload) menus.push("sequential");
 				// 是否显示标签菜单
 				if (this.config.nav.labels) {
 					menus.push("-");
@@ -1002,6 +1004,24 @@ var system = {
 	 */
 	getContentMenuWithKey: function(key, parent) {
 		switch (key) {
+			case "sequential":
+				return {
+					id: "sequential",
+					text: system.lang.sequential.title,
+					iconCls: "iconfont tr-icon-queue-move",
+					disabled: !this.checkedRows.length,
+					onclick: function() {
+						const hashes = system.checkedRows.map(row => row.hashString);
+						if (!hashes.length || !transmission.capabilities.sequentialDownload) return;
+						const box = $("<div id='dialog-sequential'>").appendTo(document.body);
+						box.dialog({
+							title: system.lang.sequential.title, width: 490, height: 335, modal: true,
+							onBeforeClose: () => !box.data("saving"),
+							onClose: () => box.dialog("destroy")
+						});
+						transmission.sequential.editor(box, hashes, () => box.dialog("close"), () => system.reloadData());
+					}
+				};
 			case "bandwidth":
 				return {
 					id: "bandwidth",
@@ -1319,7 +1339,7 @@ var system = {
 					options: {
 						title: system.lang.toolbar["add-torrent"],
 						width: 620,
-						height: (system.config.nav.labels ? 600 : 400) + (transmission.capabilities.addLabels ? 50 : 0),
+						height: (system.config.nav.labels ? 600 : 400) + system.addOptionsHeight(),
 						resizable: true
 					}
 				});
@@ -1617,7 +1637,8 @@ var system = {
 	renderSession: function (result, isinit) {
 		system.serverConfig = result;
 		$("#m_list").toggleClass("no-server-labels", !transmission.capabilities.labels)
-			.toggleClass("no-bandwidth-groups", !transmission.capabilities.bandwidthGroups);
+			.toggleClass("no-bandwidth-groups", !transmission.capabilities.bandwidthGroups)
+			.toggleClass("no-sequential", !transmission.capabilities.sequentialDownload);
 		// Version Information
 		$("#status_version").html("Transmission " + system.lang.statusbar.version + result["version"] + ", RPC: " + result["rpc-version"] +
 			", WEB Control: " + system.version + "(" + system.codeupdate + ")");
@@ -2563,6 +2584,18 @@ var system = {
 		progress = progress + "%";
 		return '<div class="torrent-progress" title="' + progress + '"><div class="torrent-progress-text">' + progress + '</div><div class="torrent-progress-bar ' + className + '" style="width:' + progress + ';"></div></div>';
 	},
+	addOptionsHeight: function() {
+		return (transmission.capabilities.addLabels ? 50 : 0) + (transmission.capabilities.sequentialDownload ? 40 : 0);
+	},
+	addSequentialField: function(dialog) {
+		if (!transmission.capabilities.sequentialDownload) return () => undefined;
+		const row = $("<tr>").insertBefore(dialog.find("#chkautostart").closest("tr"));
+		const id = dialog.attr("id") + "-sequential";
+		$("<label>", { for: id }).text(this.lang.sequential.title).appendTo($("<td class='title'>").appendTo(row));
+		const select = $("<select>", { id, class: "add-sequential" }).appendTo($("<td>").appendTo(row));
+		transmission.sequential.fill(select);
+		return () => transmission.sequential.choice(select);
+	},
 	addServerLabelField: function(dialog) {
 		if (!transmission.capabilities.addLabels) return () => [];
 		const strings = this.lang.serverLabels;
@@ -2574,7 +2607,7 @@ var system = {
 		return () => transmission.parseAddLabels(input.val());
 	},
 	// Add torrent
-	addTorrentsToServer: function (urls, count, autostart, savepath, labels, serverLabels) {
+	addTorrentsToServer: function (urls, count, autostart, savepath, labels, serverLabels, sequential) {
 		//this.config.autoReload = false;
 		var index = count - urls.length;
 		var url = urls.shift();
@@ -2590,8 +2623,8 @@ var system = {
 		transmission.addTorrentFromUrl(url, savepath, autostart, function (data) {
 			if(labels != null && data.hashString != null)
 				system.saveLabelsConfig(data.hashString, labels);
-			system.addTorrentsToServer(urls, count, autostart, savepath, labels, serverLabels);
-		}, serverLabels);
+			system.addTorrentsToServer(urls, count, autostart, savepath, labels, serverLabels, sequential);
+		}, serverLabels, sequential);
 	},
 	// Starts / pauses the selected torrent
 	changeSelectedTorrentStatus: function (status, button, method) {
@@ -3120,6 +3153,12 @@ var system = {
 					};
 					break;
 
+				case "sequential":
+					field.formatter = function(value) {
+						if (typeof value !== "boolean") return "—";
+						return value ? system.lang.sequential.on : system.lang.sequential.off;
+					};
+					break;
 				case "bandwidthGroup":
 					field.formatter = function(value) {
 						const text = typeof value === "string" ? value || system.lang.bandwidth["bw-empty"] :
@@ -3254,12 +3293,12 @@ var system = {
 		window.localStorage[this.configHead] = JSON.stringify(this.userConfig);
 	},
 	// Upload the torrent file		
-	uploadTorrentFile: function (fileInputId, savePath, paused, callback, serverLabels) {
+	uploadTorrentFile: function (fileInputId, savePath, paused, callback, serverLabels, sequential) {
 		// Determines whether the FileReader interface is supported
 		if (window.FileReader) {
 			var files = $("input[id='" + fileInputId + "']")[0].files;
 			$.each(files, function (index, file) {
-				transmission.addTorrentFromFile(file, savePath, paused, callback, files.length, serverLabels);
+				transmission.addTorrentFromFile(file, savePath, paused, callback, files.length, serverLabels, sequential);
 			});
 		} else {
 			alert(system.lang["public"]["text-browsers-not-support-features"]);

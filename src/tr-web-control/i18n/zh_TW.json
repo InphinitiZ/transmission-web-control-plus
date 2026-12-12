@@ -1,6 +1,24 @@
 {
 	"name": "zh-TW",
 	"author": "Sean, vodek3, Csineneo",
+	"sequential": {
+		"title": "循序下載",
+		"session": "新任務預設使用循序下載",
+		"inherit": "使用伺服器預設值",
+		"inheritCurrent": "使用伺服器預設值（目前%s）",
+		"on": "開啟",
+		"off": "關閉",
+		"enable": "開啟循序下載",
+		"disable": "關閉循序下載",
+		"note": "優先依序下載所選任務的分段。能否邊下載邊播放，仍取決於分段來源、下載速度和檔案格式。",
+		"loading": "正在讀取所選任務…",
+		"preview": "已選 %t 個任務，其中 %n 個已開啟。",
+		"saving": "正在儲存並核對…",
+		"result": "已更新 %n 個，共 %t 個。詳情見下方。",
+		"changed": "已變更或移除，略過",
+		"unchanged": "無需變更",
+		"failed": "無法確認，請重新開啟核對。"
+	},
 	"bandwidth": {
 		"title": "頻寬群組",
 		"manage": "管理",
@@ -58,6 +76,8 @@
 		"result": "已儲存 %n 項，共 %t 項。各任務結果如下。"
 	},
 	"rpc": {
+		"changed": "任務或伺服器預設值已變更，請重新開啟核對。",
+		"unverified": "無法確認，請重新開啟核對。",
 		"offline": "連線中斷，目前資料可能已過期。",
 		"auth": "存取遭拒，請檢查登入狀態或權限。",
 		"rejected": "Transmission 拒絕了這次請求。",
@@ -431,6 +451,7 @@
 			"activityDate": "最後使用時間",
 			"trackers": "伺服器",
 			"labels": "使用者標籤",
+			"sequential_download": "循序下載",
 			"group": "頻寬群組",
 			"serverLabels": "伺服器標籤",
 			"doneDate": "完成時間"

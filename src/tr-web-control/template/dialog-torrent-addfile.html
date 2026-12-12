@@ -149,6 +149,7 @@
 		};
 		labelPage.init();
 		const readServerLabels = system.addServerLabelField(thisDialog);
+		const readSequential = system.addSequentialField(thisDialog);
 
 		// Confirm
 		thisDialog.find("#torrent-button-ok").click(function()
@@ -187,6 +188,7 @@
 
 			var files = thisDialog.data("files");
 			const serverLabels = readServerLabels();
+			const sequential = readSequential();
 			var uploaded = 0;
 			var islabelChange = false;
 			$.each(files,function(i,item){
@@ -209,7 +211,7 @@
 							system.saveConfig();
 					}
 					system.reloadData();
-				}, files.length, serverLabels);
+				}, files.length, serverLabels, sequential);
 			});
 			
 			//thisDialog.dialog("close");
