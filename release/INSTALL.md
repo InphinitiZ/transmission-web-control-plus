@@ -1,5 +1,7 @@
 # Transmission Web Control Plus 安装与回退
 
+> 以下命令以公开稳定版 `1.7.0` 为例。本地构建的 `1.8.0-dev.0` 仅供隔离测试，请在命令和目录名中将 `1.7.0` 替换为 `1.8.0-dev.0`，使用同一次构建生成的安装脚本、网页包和校验文件。
+
 从 [v1.7.0 发布页](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0) 下载 `twc-plus-1.7.0-SHA256SUMS` 和以下任意一个包，放在同一目录。推荐在独立目录安装，保留原界面的位置和挂载配置。下列命令在 macOS 或 Linux 的终端执行。Linux 也可以把 `shasum -a 256` 换成 `sha256sum`。
 
 ## 核对下载

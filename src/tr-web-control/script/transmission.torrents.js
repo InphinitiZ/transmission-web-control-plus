@@ -31,6 +31,8 @@ transmission.torrents = {
 		const incremental = !full && ids == null;
 		const fields = (full ? this.fields.base : this.fields.status).split(",");
 		if (transmission.options.getFolders) fields.push("downloadDir");
+		const serverLabels = transmission.options.getServerLabels && transmission.capabilities.labels;
+		if (serverLabels) fields.push("labels");
 		const args = { fields: [...new Set(fields.concat(moreFields || []))] };
 		if (!full) args.ids = incremental ? "recently-active" : ids;
 		const data = await transmission.rpc("torrent-get", args);
@@ -38,6 +40,11 @@ transmission.torrents = {
 			!row || !Number.isInteger(row.id) || typeof row.name !== "string" ||
 			!Number.isFinite(row.totalSize) || !Number.isInteger(row.status)) ||
 			(data.removed != null && !Array.isArray(data.removed))) throw new Error("invalid");
+		// The existing "labels" column holds browser-local numeric indices.
+		for (const row of data.torrents) {
+			if (serverLabels) row.serverLabels = this.validLabels(row.labels) ? row.labels : null;
+			delete row.labels;
+		}
 		if (full) {
 			this.all = {};
 			this.datas = {};
@@ -47,6 +54,68 @@ transmission.torrents = {
 		this.splitid();
 		if (callback) callback(data.torrents);
 		return data.torrents;
+	},
+	validLabels: function(labels) {
+		return Array.isArray(labels) && labels.every(label => typeof label === "string") &&
+			new Set(labels).size === labels.length;
+	},
+	readServerLabels: async function(hashes) {
+		if (!transmission.capabilities.labels || !Array.isArray(hashes) || !hashes.length ||
+			hashes.some(hash => typeof hash !== "string" || !/^[a-f0-9]{40}$/i.test(hash)) ||
+			new Set(hashes).size !== hashes.length) throw new Error("invalid");
+		const { torrents } = await transmission.rpc("torrent-get", {
+			ids: hashes, fields: ["hashString", "name", "labels"]
+		});
+		const byHash = new Map(torrents.map(row => [row.hashString, row]));
+		if (torrents.length !== hashes.length || hashes.some(hash => !byHash.has(hash))) {
+			throw new Error("changed");
+		}
+		return hashes.map(hash => {
+			const row = byHash.get(hash);
+			if (!this.validLabels(row.labels) || typeof row.name !== "string") throw new Error("invalid");
+			return row;
+		});
+	},
+	changeServerLabels: async function(preview, action, label) {
+		if (!transmission.capabilities.labels || !Array.isArray(preview) || !preview.length ||
+			!["add", "remove"].includes(action) || typeof label !== "string" || !label.trim()) {
+			throw new Error("invalid");
+		}
+		const equal = (a, b) => a.length === b.length && a.every(value => b.includes(value));
+		const results = [];
+		for (const row of preview) {
+			const ids = [row.hashString];
+			try {
+				// torrent-set replaces the entire array. Recheck each individual
+				// torrent just before writing to preserve edits by other clients.
+				const [current] = await this.readServerLabels(ids);
+				if (!equal(current.labels, row.labels)) {
+					results.push("changed");
+					continue;
+				}
+				const labels = action === "add" ? [...new Set([...current.labels, label])] :
+					current.labels.filter(value => value !== label);
+				if (equal(current.labels, labels)) {
+					results.push("unchanged");
+					continue;
+				}
+				try {
+					await transmission.rpc("torrent-set", { ids, labels });
+				} catch (error) {
+					if (error.message !== "offline") throw error;
+					// The write may have succeeded. Verify it without replaying.
+				}
+				const [saved] = await this.readServerLabels(ids);
+				results.push(equal(saved.labels, labels) ? "saved" : "failed");
+			} catch (error) {
+				if (error.message === "offline" || error.message === "auth") {
+					// Stop the batch if the server is unreachable or the session is denied.
+					return results.concat(Array(preview.length - results.length).fill("failed"));
+				}
+				results.push(error.message === "changed" ? "changed" : "failed");
+			}
+		}
+		return results;
 	},
 	splitid: function() {
 		// Downloading

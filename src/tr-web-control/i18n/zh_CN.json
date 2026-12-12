@@ -1,6 +1,24 @@
 {
 	"name": "zh-CN",
 	"author": "栽培者, vodek3",
+	"serverLabels": {
+		"title": "服务端标签",
+		"note": "修改会同步到连接此服务器的其他客户端。浏览器里的用户标签保持不变。",
+		"action": "操作",
+		"name": "标签名称",
+		"add": "添加",
+		"remove": "移除",
+		"apply": "应用",
+		"loading": "正在读取标签…",
+		"saving": "正在保存并核对…",
+		"count": "已选 %n 个任务",
+		"empty": "暂无标签",
+		"saved": "已保存",
+		"unchanged": "无需修改",
+		"changed": "任务已变更或移除，已跳过",
+		"failed": "未能确认，请刷新核对",
+		"result": "已保存 %n 项，共 %t 项。各任务结果如下。"
+	},
 	"rpc": {
 		"offline": "连接中断，当前数据可能已过期。",
 		"auth": "访问被拒绝，请检查登录状态或权限。",
@@ -375,6 +393,7 @@
 			"activityDate": "最后活动于",
 			"trackers": "服务器",
 			"labels": "用户标签",
+			"serverLabels": "服务端标签",
 			"doneDate": "完成时间"
 		},
 		"status-text": {

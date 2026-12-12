@@ -2,7 +2,7 @@
 	移动版
 */
 var system = {
-	version: "1.7.0",
+	version: "1.8.0-dev.0",
 	rootPath: "tr-web-control/",
 	codeupdate: "20261212",
 	configHead: "transmission-web-control",
@@ -84,6 +84,7 @@ var system = {
 	init: function (lang, islocal) {
 		this.readConfig();
 		transmission.options.getFolders = false;
+		transmission.options.getServerLabels = false;
 		if (this.lang == null) {
 			this.setlang(lang, function () {
 				system.initdata()

@@ -1,6 +1,24 @@
 {
 	"name": "zh-TW",
 	"author": "Sean, vodek3, Csineneo",
+	"serverLabels": {
+		"title": "伺服器標籤",
+		"note": "變更會同步到連線至此伺服器的其他用戶端。瀏覽器中的使用者標籤保持不變。",
+		"action": "操作",
+		"name": "標籤名稱",
+		"add": "新增",
+		"remove": "移除",
+		"apply": "套用",
+		"loading": "正在讀取標籤…",
+		"saving": "正在儲存並核對…",
+		"count": "已選取 %n 個任務",
+		"empty": "尚無標籤",
+		"saved": "已儲存",
+		"unchanged": "無需修改",
+		"changed": "任務已變更或移除，已略過",
+		"failed": "無法確認，請重新整理後核對",
+		"result": "已儲存 %n 項，共 %t 項。各任務結果如下。"
+	},
 	"rpc": {
 		"offline": "連線中斷，目前資料可能已過期。",
 		"auth": "存取遭拒，請檢查登入狀態或權限。",
@@ -375,6 +393,7 @@
 			"activityDate": "最後使用時間",
 			"trackers": "伺服器",
 			"labels": "使用者標籤",
+			"serverLabels": "伺服器標籤",
 			"doneDate": "完成時間"
 		},
 		"status-text": {

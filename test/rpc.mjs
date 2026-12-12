@@ -7,7 +7,7 @@ const stats = { uploadedBytes: 0, downloadedBytes: 0, filesAdded: 2, sessionCoun
 
 function torrent(id, trackerId) {
   return {
-    id, name: 'Demo ' + id, hashString: String(id).padStart(40, '0'),
+    id, name: 'Demo ' + id, hashString: String(id).padStart(40, '0'), labels: [],
     status: 4, totalSize: 4096, leftUntilDone: 2048, percentDone: 0.5,
     downloadDir: '/demo', rateDownload: 128, rateUpload: 0, uploadRatio: 0,
     downloadedEver: 2048, uploadedEver: 0, error: 0, errorString: '',
@@ -26,13 +26,13 @@ function torrent(id, trackerId) {
 // All requests finish in memory. The real jQuery code handles parsing, headers and retries.
 export function mockTransport(window, directory) {
   const mock = {
-    token: 'session-1', challenges: 0, calls: [], errors: [],
+    token: 'session-1', challenges: 0, calls: [], errors: [], rpcVersion: 17,
     rows: [torrent(11, 37), torrent(12, 92)], removed: [],
   };
   function rpc({ method, arguments: args }) {
     switch (method) {
       case 'session-get':
-        return { 'download-dir': '/demo', 'rpc-version': 17, version: '4.0.5', 'alt-speed-enabled': false };
+        return { 'download-dir': '/demo', 'rpc-version': mock.rpcVersion, version: '4.0.5', 'alt-speed-enabled': false };
       case 'session-stats':
         return { activeTorrentCount: mock.rows.length, pausedTorrentCount: 0,
           torrentCount: mock.rows.length, downloadSpeed: 256, uploadSpeed: 0,
@@ -48,7 +48,9 @@ export function mockTransport(window, directory) {
         assert.equal(args.ids.length, 1);
         const row = mock.rows.find(item => item.hashString === args.ids[0]);
         assert.ok(row);
-        if (args.trackerList !== undefined) {
+        if (args.labels !== undefined) {
+          row.labels = args.labels;
+        } else if (args.trackerList !== undefined) {
           row.trackerList = args.trackerList;
         } else {
           for (let i = 0; i < args.trackerReplace.length; i += 2) {

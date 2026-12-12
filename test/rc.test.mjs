@@ -117,6 +117,60 @@ for (const fixture of fixtures) {
     await page.waitForFunction(() => transmission.torrents.count > 0 && !system.reloading);
   });
 
+  if (engine !== 'webkit') test(version + ' • server labels coexist with local labels and respect other clients', async t => {
+    const { page, state, open, rpc, hashes, add } = await setup(t, fixture);
+    const first = await add(), second = await add();
+    const set = (i, labels) => rpc('torrent-set', { ids: [hashes[i]], labels });
+    const read = async () => {
+      const { torrents } = await rpc('torrent-get', { ids: hashes, fields: ['hashString', 'labels'] });
+      return hashes.map(hash => torrents.find(row => row.hashString === hash).labels.sort());
+    };
+    await set(0, ['电影 <HD>']);
+    await set(1, ['B']);
+    await open();
+    const row = name => page.locator('#m_list .datagrid-view2 tr.datagrid-row').filter({ hasText: name });
+    await row(first).waitFor();
+    await page.evaluate(async hash => {
+      system.config.labels = [{ name: '本地', color: '#346699' }];
+      system.config.labelMaps[hash] = [0];
+      system.saveConfig();
+      system.lastSnapshot = 0;
+      await system.reloadData();
+    }, hashes[0]);
+    const cell = row(first).locator('td[field=serverLabels]');
+    assert.equal(await cell.innerText(), '电影 <HD>');
+    assert.equal(await cell.locator('hd').count(), 0);
+    assert.match(await row(first).locator('td[field=labels]').innerText(), /本地/);
+    const editor = page.locator('#dialog-serverLabels');
+    const edit = async () => {
+      await page.evaluate(() => { system.control.torrentlist.datagrid('uncheckAll'); });
+      for (const name of [first, second]) await row(name).locator('input[type=checkbox]').click();
+      await row(first).locator('td[field=name]').click({ button: 'right' });
+      await page.locator('#serverLabels').click();
+      await editor.locator('li').nth(1).waitFor();
+    };
+    await edit();
+    await editor.locator('input').fill('Shared');
+    const apply = editor.locator('button[type=submit]');
+    await apply.dblclick();
+    await editor.locator('.label-summary').filter({ hasText: '已保存 2 项' }).waitFor();
+    assert.deepEqual(await read(), [['Shared', '电影 <HD>'], ['B', 'Shared']]);
+    assert.equal(state.calls.filter(x => x === 'torrent-set').length, 2);
+    await editor.locator('button[type=button]').click();
+    await cell.filter({ hasText: 'Shared' }).waitFor();
+    await edit();
+    await editor.locator('[name=action]').selectOption('remove');
+    await editor.locator('[name=existing]').selectOption('Shared');
+    await set(1, ['edited', 'Shared']);
+    await apply.click();
+    await editor.locator('li').filter({ hasText: '已跳过' }).waitFor();
+    assert.deepEqual(await read(), [['电影 <HD>'], ['Shared', 'edited']]);
+    assert.equal(state.calls.filter(x => x === 'torrent-set').length, 3);
+    const local = await page.evaluate(() => JSON.parse(localStorage['transmission-web-control.system']));
+    assert.deepEqual(local.labelMaps[hashes[0]], [0]);
+    assert.equal(local.labels[0].name, '本地');
+  });
+
   if (engine !== 'webkit') test(version + ' • multi-select, partial limit edits and failure recovery', async t => {
     const { page, state, open, rpc, hashes, add, read } = await setup(t, fixture);
     const first = await add(), second = await add();

@@ -1,6 +1,6 @@
 // Current system global object
 var system = {
-	version: "1.7.0",
+	version: "1.8.0-dev.0",
 	rootPath: "tr-web-control/",
 	codeupdate: "20261212",
 	configHead: "transmission-web-control",
@@ -928,6 +928,7 @@ var system = {
 										"magnetLink"
 										);
 
+				if (transmission.capabilities.labels) menus.push("serverLabels");
 				// 是否显示标签菜单
 				if (this.config.nav.labels) {
 					menus.push("-");
@@ -998,6 +999,25 @@ var system = {
 	 */
 	getContentMenuWithKey: function(key, parent) {
 		switch (key) {
+			case "serverLabels":
+				return {
+					id: "serverLabels",
+					text: system.lang.serverLabels.title,
+					iconCls: "iconfont tr-icon-labels",
+					disabled: !this.checkedRows.length,
+					onclick: function() {
+						const hashes = system.checkedRows.map(row => row.hashString);
+						if (!hashes.length || !transmission.capabilities.labels) return;
+						system.openDialogFromTemplate({
+							id: "dialog-serverLabels",
+							options: {
+								title: system.lang.serverLabels.title, width: 500, height: 350,
+								onBeforeClose: function() { return !$(this).data("savingLabels"); }
+							},
+							datas: { hashes }
+						});
+					}
+				};
 			case "setLabels":
 				return {
 					id: "setLabels",
@@ -1583,6 +1603,7 @@ var system = {
 	connect: transmission.connectUI,
 	renderSession: function (result, isinit) {
 		system.serverConfig = result;
+		$("#m_list").toggleClass("no-server-labels", !transmission.capabilities.labels);
 		// Version Information
 		$("#status_version").html("Transmission " + system.lang.statusbar.version + result["version"] + ", RPC: " + result["rpc-version"] +
 			", WEB Control: " + system.version + "(" + system.codeupdate + ")");
@@ -2966,6 +2987,11 @@ var system = {
 					};
 					break;
 
+				case "serverLabels":
+					field.formatter = function(value) {
+						return Array.isArray(value) ? $("<span>").text(value.join(" · ")).html() : "";
+					};
+					break;
 				case "labels":
 					field.formatter = function(value, row, index) {
 						return system.formetTorrentLabels(value, row.hashString);

@@ -231,3 +231,109 @@ test('desktop and mobile polling can start empty, recover and coalesce overlappi
   assert.equal(mock.calls.at(-1).arguments.ids, 'recently-active');
   assert.deepEqual(mock.errors, []);
 });
+
+test('RPC capabilities distinguish labels on existing torrents from labels at add time', t => {
+  const { client } = load(t);
+  for (const version of [14, 15, 16, 17, 18, 19]) {
+    const caps = client.rpcCapabilities({ 'rpc-version': version });
+    assert.equal(caps.labels, version >= 16);
+    assert.equal(caps.addLabels, version >= 17);
+    assert.equal(caps.bandwidthGroups, version >= 17);
+    assert.equal(caps.sequentialDownload, version >= 18);
+    assert.equal(caps.jsonRpc2, version >= 18);
+  }
+  assert.equal(client.rpcCapabilities({ 'rpc-version-semver': '5.3.0' }).labels, true);
+  assert.equal(client.rpcCapabilities({ rpc_version_semver: '6.0.1' }).jsonRpc2, true);
+  assert.equal(client.rpcCapabilities({ 'rpc-version': 15, 'rpc-version-semver': '6.0.1' }).labels, false);
+  assert.equal(client.rpcCapabilities({ 'rpc-version-semver': 'invalid' }).labels, false);
+});
+
+test('only capable desktop sessions fetch labels and the local column stays independent', async t => {
+  const { client, mock, call } = load(t);
+  await call(done => client.init({}, done));
+  const list = client.torrents;
+  mock.rows[0].labels = ['电影', '007'];
+  for (const version of [15, 16, 17, 19, 15]) {
+    client.capabilities = client.rpcCapabilities({ 'rpc-version': version });
+    await list.getallids(null, null, null, true);
+    assert.equal(mock.calls.at(-1).arguments.fields.includes('labels'), version >= 16);
+    assert.equal(list.all[11].labels, undefined);
+    if (version >= 16) assert.deepEqual(Array.from(list.all[11].serverLabels), mock.rows[0].labels);
+    else assert.equal(list.all[11].serverLabels, undefined);
+  }
+  client.capabilities = client.rpcCapabilities({ 'rpc-version': 19 });
+  mock.rows[0].labels = ['updated'];
+  await list.getallids();
+  assert.deepEqual(Array.from(list.all[11].serverLabels), ['updated']);
+  client.options.getServerLabels = false;
+  await list.getallids();
+  assert.ok(!mock.calls.at(-1).arguments.fields.includes('labels'));
+});
+
+async function labelFixture(t) {
+  const { client, mock, call } = load(t);
+  await call(done => client.init({}, done));
+  client.capabilities = client.rpcCapabilities({ 'rpc-version': 16 });
+  mock.rows[0].labels = ['a', 'Shared'];
+  mock.rows[1].labels = ['b'];
+  const hashes = mock.rows.map(row => row.hashString);
+  const list = client.torrents;
+  const preview = await list.readServerLabels(hashes);
+  const writes = () => mock.calls.filter(row => row.method === 'torrent-set');
+  return { client, mock, list, hashes, preview, writes };
+}
+
+test('batch label deltas preserve distinct labels and skip no-ops', async t => {
+  const { mock, list, hashes, preview, writes } = await labelFixture(t);
+  const result = await list.changeServerLabels(preview, 'add', 'Shared');
+  assert.deepEqual(Array.from(result), ['unchanged', 'saved']);
+  assert.deepEqual(mock.rows.map(row => row.labels), [['a', 'Shared'], ['b', 'Shared']]);
+  assert.deepEqual(writes().map(row => row.arguments), [{ ids: [hashes[1]], labels: ['b', 'Shared'] }]);
+  await list.changeServerLabels(await list.readServerLabels(hashes), 'remove', 'Shared');
+  assert.deepEqual(mock.rows.map(row => row.labels), [['a'], ['b']]);
+  await list.changeServerLabels(await list.readServerLabels([hashes[1]]), 'remove', 'b');
+  assert.deepEqual(mock.rows[1].labels, []);
+});
+
+test('label writes fail closed for old RPC, empty selections, missing fields and changed tasks', async t => {
+  const { client, mock, list, hashes, preview, writes } = await labelFixture(t);
+  await assert.rejects(list.readServerLabels([]));
+  await assert.rejects(list.readServerLabels(['']));
+  await assert.rejects(list.changeServerLabels(preview, 'add', '   '));
+  await assert.rejects(list.changeServerLabels(preview, 'replace', 'test'));
+  client.capabilities = client.rpcCapabilities({ 'rpc-version': 15 });
+  await assert.rejects(list.changeServerLabels(preview, 'add', 'test'));
+  client.capabilities = client.rpcCapabilities({ 'rpc-version': 17 });
+  mock.rows[0].labels = ['external'];
+  mock.rows.pop();
+  assert.deepEqual(Array.from(await list.changeServerLabels(preview, 'add', 'new')), ['changed', 'changed']);
+  delete mock.rows[0].labels;
+  await assert.rejects(list.readServerLabels([hashes[0]]));
+  assert.equal(writes().length, 0);
+});
+
+test('uncertain label writes are verified once, never replayed', async t => {
+  const { client, mock, list, preview } = await labelFixture(t);
+  const rpc = client.rpc.bind(client);
+  let writes = 0;
+  client.rpc = async (method, args) => {
+    if (method !== 'torrent-set') return rpc(method, args);
+    if (++writes === 1) await rpc(method, args);
+    throw new Error('offline');
+  };
+  assert.deepEqual(Array.from(await list.changeServerLabels(preview, 'add', 'new')), ['saved', 'failed']);
+  assert.equal(writes, 2);
+  assert.deepEqual(mock.rows[1].labels, ['b']);
+});
+
+test('lost access aborts the remaining batch without sending further writes', async t => {
+  const { client, list, preview, writes } = await labelFixture(t);
+  let calls = 0;
+  client.rpc = async () => {
+    calls++;
+    throw new Error('auth');
+  };
+  assert.deepEqual(Array.from(await list.changeServerLabels(preview, 'add', 'new')), ['failed', 'failed']);
+  assert.equal(calls, 1);
+  assert.equal(writes().length, 0);
+});

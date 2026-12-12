@@ -33,12 +33,16 @@ test('all advertised languages and the torrent table definition are packaged', (
   for (const language of languages) {
     assert.ok(json('i18n/' + language.replace('-', '_') + '.json').system, language);
   }
-  const dialog = locale => json('i18n/' + locale + '.json').dialog['system-replaceTracker'];
-  for (const language of ['zh_CN', 'zh_TW']) {
-    for (const [key, value] of Object.entries(dialog('en'))) {
-      const localized = dialog(language)[key];
-      assert.ok(localized, language + ' ' + key);
-      assert.deepEqual(localized.match(/%[a-z]/g), value.match(/%[a-z]/g), language + ' ' + key);
+  const en = json('i18n/en.json');
+  for (const language of ['en', 'zh_CN', 'zh_TW']) {
+    const strings = json('i18n/' + language + '.json');
+    assert.equal(strings.torrent.fields.serverLabels, strings.serverLabels.title);
+    for (const dialog of [s => s.dialog['system-replaceTracker'], s => s.serverLabels]) {
+      for (const [key, value] of Object.entries(dialog(en))) {
+        const localized = dialog(strings)[key];
+        assert.ok(localized, language + ' ' + key);
+        assert.deepEqual(localized.match(/%[a-z]/g), value.match(/%[a-z]/g), language + ' ' + key);
+      }
     }
   }
   assert.ok(json('template/torrent-fields.json').fields.length);
@@ -92,12 +96,23 @@ for (const entry of ['index.html', 'index.mobile.html']) {
     }
     assert.equal(window.system.version, version);
     assert.equal(window.system.serverConfig?.['rpc-version'], 17);
+    const requested = () => mock.calls.filter(req => req.method === 'torrent-get').at(-1).arguments;
+    assert.equal(requested().fields.includes('labels'), desktop);
     assert.equal(window.transmission.torrents.all[12].name, 'Demo 12');
     assert.equal(mock.challenges, 1);
     assert.ok(document.title.includes(version));
     if (desktop) {
       assert.equal(window.system.expandIpInfoUrl('flag/%ip', '192.0.2.1'), 'flag/192.0.2.1');
       assert.match(document.querySelector('#m_list .datagrid').textContent, /Demo 12/);
+      mock.rpcVersion = 15;
+      await window.system.reloadData();
+      assert.equal(requested().ids, undefined);
+      assert.ok(!requested().fields.includes('labels'));
+      assert.ok(document.querySelector('#m_list.no-server-labels'));
+      mock.rpcVersion = 16;
+      await window.system.reloadData();
+      assert.ok(requested().fields.includes('labels'));
+      assert.equal(document.querySelector('#m_list.no-server-labels'), null);
     } else {
       assert.equal(document.querySelector('#count-all').textContent, '2');
       window.system.showContent({ page: 'torrent-list', type: 'torrent-list', data: 'all' });

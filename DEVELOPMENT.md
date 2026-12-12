@@ -29,8 +29,21 @@
 建议先用下方隔离实例和演示任务验证。下载 [v1.7.0 发布包](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0)，按[安装与回退说明](release/INSTALL.md)校验后使用。只下载其中一个包时，按文件名筛选对应的校验行。若在本地用 `npm run package:web` 同时生成了两个包，可以在仓库根目录验证全部文件。
 
 ```sh
-(cd artifacts && shasum -a 256 -c twc-plus-1.7.0-SHA256SUMS)
+version=$(node -p "require('./package.json').version")
+(cd artifacts && shasum -a 256 -c "twc-plus-$version-SHA256SUMS")
 ```
+
+### 服务端标签
+
+`1.8.0-dev.0` 开始支持在桌面端管理已有任务的服务端标签。连接 RPC 16 及以上实例后，可横向滚动到任务表最右侧查看「服务端标签」。该列与浏览器的「用户标签」列相互独立，无需先开启本地标签。旧版本不请求该字段，移动端本轮没有新增入口。
+
+1. 勾选一个或多个测试任务，右键选择「服务端标签」。弹窗从服务器读取所选任务的名称和当前标签。
+2. 选择「添加」并输入一个名称，或选择「移除」和某个已有标签。点击「应用」，逐项检查结果。重复添加、移除不存在的标签均不发写请求。
+3. 用另一个客户端修改其中一个任务的标签，再尝试应用此前打开的弹窗。已变更或移除的任务会被跳过。已有本地标签、其他服务端标签及未选中的任务应保持不变。
+
+Transmission 的标签接口按任务写回整个数组。界面以任务哈希定位，每项写入前复核，写入后回读，超时后不自动重放。复核与写入之间仍有时间差，请避免同时编辑相同任务。部分成功时已完成的修改会保留。仅回退 Web 界面不会撤销服务端改动。
+
+从隔离环境运行 `node --test --test-name-pattern='server labels' test/rc.test.mjs` 可单独验证以上流程。测试只写入临时任务。加种时直接设置原生标签和本地迁移留到下一阶段。
 
 ### 桌面端目录筛选
 
@@ -86,7 +99,7 @@ TWC_ENGINE=webkit npm run test:rc
 npm run test:upgrade
 ```
 
-`test:rc` 会在浏览器中拦截指定的 RPC 请求，模拟 401、重复 409、断线、空列表、业务拒绝和服务器保存失败。多选、限速保存、详情、添加文件以及 WebKit 的磁力任务启停均使用真实守护进程。测试地址和种子均为虚构数据。默认不访问外部 Tracker。
+`test:rc` 会在浏览器中拦截指定的 RPC 请求，模拟 401、重复 409、断线、空列表、业务拒绝和服务器保存失败。服务端标签、多选、限速保存、详情、添加文件以及 WebKit 的磁力任务启停均使用真实守护进程。测试地址和种子均为虚构数据。默认不访问外部 Tracker。
 
 在 macOS 上若 Playwright Firefox 无法启动，可在 Linux Docker 容器中执行以下命令。只挂载测试、构建结果和 Playwright 库，使用本项目的 Caddy 容器网络。将末尾的 `test/browser.test.mjs` 替换为 `test/rc.test.mjs` 可执行第二组。
 

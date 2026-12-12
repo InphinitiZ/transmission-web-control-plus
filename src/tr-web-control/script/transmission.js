@@ -34,7 +34,29 @@ var transmission = {
 	},
 	options: {
 		getFolders: true,
+		getServerLabels: true,
 		getTarckers: true
+	},
+	// Server capabilities, independent of the protocol used for this request.
+	// Older daemons only report an integer. If both signals exist, require both.
+	capabilities: {},
+	rpcCapabilities: function(session) {
+		const version = session["rpc-version"] ?? session.rpc_version;
+		const semver = session["rpc-version-semver"] ?? session.rpc_version_semver;
+		const parts = typeof semver === "string" && /^(\d+)\.(\d+)\.\d+$/.exec(semver);
+		const supports = (integer, major, minor) => {
+			const numbered = Number.isInteger(version);
+			if (!numbered && !parts) return false;
+			if (numbered && version < integer) return false;
+			return !parts || +parts[1] > major || (+parts[1] === major && +parts[2] >= minor);
+		};
+		return {
+			labels: supports(16, 5, 2),
+			addLabels: supports(17, 5, 3),
+			bandwidthGroups: supports(17, 5, 3),
+			sequentialDownload: supports(18, 6, 0),
+			jsonRpc2: supports(18, 6, 0)
+		};
 	},
 	headers: {},
 	trackers: {},

@@ -1,0 +1,85 @@
+<form class="server-label-editor">
+	<div class="label-note"></div>
+	<div class="label-controls">
+		<select name="action"></select>
+		<input name="label" type="text" autocomplete="off">
+		<select name="existing" hidden></select>
+	</div>
+	<div class="label-summary" role="status" aria-live="polite"></div>
+	<ul></ul>
+	<div class="label-actions">
+		<button type="button"></button>
+		<button type="submit" disabled></button>
+	</div>
+</form>
+<script>
+(function(dialog) {
+	const form = dialog.find("form");
+	const strings = system.lang.serverLabels;
+	const action = form.find("[name=action]");
+	const input = form.find("[name=label]");
+	const existing = form.find("[name=existing]");
+	const save = form.find("[type=submit]");
+	const close = form.find("[type=button]");
+	const message = form.find(".label-summary");
+	const list = form.find("ul");
+	const hashes = dialog.data("hashes");
+	let preview;
+	form.find(".label-note").text(strings.note);
+	for (const value of ["add", "remove"]) {
+		$("<option>").val(value).text(strings[value]).appendTo(action);
+	}
+	action.attr("aria-label", strings.action);
+	input.attr({ placeholder: strings.name, "aria-label": strings.name });
+	existing.attr("aria-label", strings.name);
+	save.text(strings.apply);
+	close.text(system.lang.dialog.public["button-close"]).on("click", () => dialog.dialog("close"));
+	function update() {
+		const adding = action.val() === "add";
+		input.prop("hidden", !adding);
+		existing.prop("hidden", adding);
+		save.prop("disabled", !preview || !(adding ? input.val().trim() : existing.val()));
+	}
+	action.on("change", update);
+	input.on("input", update);
+	message.text(strings.loading);
+	transmission.torrents.readServerLabels(hashes).then(rows => {
+		preview = rows;
+		message.text(strings.count.replace("%n", rows.length));
+		const choices = new Set();
+		for (const row of rows) {
+			const item = $("<li>").appendTo(list);
+			$("<strong>").text(row.name).appendTo(item);
+			$("<span>").text(row.labels.join(" · ") || strings.empty).appendTo(item);
+			for (const label of row.labels) choices.add(label);
+		}
+		for (const label of choices) $("<option>").val(label).text(label).appendTo(existing);
+		action.find("[value=remove]").prop("disabled", !choices.size);
+		update();
+	}).catch(error => message.text(strings[error.message] || strings.failed));
+
+	form.on("submit", async event => {
+		event.preventDefault();
+		if (save.prop("disabled") || dialog.data("savingLabels")) return;
+		const label = action.val() === "add" ? input.val().trim() : existing.val();
+		dialog.data("savingLabels", true);
+		form.find("input,select,button").prop("disabled", true);
+		message.text(strings.saving);
+		try {
+			const results = await transmission.torrents.changeServerLabels(preview, action.val(), label);
+			list.children().each(function(i) {
+				$(this).find("span").text(strings[results[i]]);
+			});
+			message.text(strings.result.replace("%n", results.filter(result => result === "saved").length)
+				.replace("%t", results.length));
+			system.lastSnapshot = 0;
+			system.reloadData();
+		} catch (error) {
+			message.text(strings.failed);
+		} finally {
+			dialog.data("savingLabels", false);
+			close.prop("disabled", false).focus();
+		}
+	});
+})($("#dialog-serverLabels"));
+</script>

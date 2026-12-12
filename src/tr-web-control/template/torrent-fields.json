@@ -22,5 +22,6 @@
 		,{"field":"activityDate","width":130,"align":"center","sortable":true,"formatter":"longtime"}
 		,{"field":"labels","width":130,"align":"left", "formatter": "labels"}
 		,{"field":"doneDate","width":130,"align":"center","sortable":"true","formatter":"longtime"}
+		,{"field":"serverLabels","width":160,"align":"left","formatter":"serverLabels"}
 	]
 }

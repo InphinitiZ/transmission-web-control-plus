@@ -420,3 +420,28 @@ html, body {
 	border-radius: 3px;
 	color: white;
 }
+
+.no-server-labels td[field="serverLabels"] { display: none; }
+.server-label-editor {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	padding: 14px;
+	box-sizing: border-box;
+	gap: 12px;
+}
+.server-label-editor .label-controls { display: flex; gap: 8px; }
+.server-label-editor input, .server-label-editor select { padding: 5px; min-width: 0; }
+.server-label-editor [name="label"], .server-label-editor [name="existing"] { flex: 1; }
+.server-label-editor .label-summary { font-weight: bold; }
+.server-label-editor ul { flex: 1; margin: 0; padding: 0; overflow: auto; }
+.server-label-editor li {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+	border-bottom: 1px solid rgba(128, 128, 128, .25);
+	padding: 6px 0;
+	overflow-wrap: anywhere;
+}
+.server-label-editor .label-actions { text-align: right; }
+.server-label-editor button { padding: 4px 12px; }

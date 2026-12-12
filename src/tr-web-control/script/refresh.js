@@ -41,6 +41,9 @@
 				throw new Error("invalid");
 			}
 			const list = client.torrents;
+			const capabilities = client.rpcCapabilities(session);
+			if (capabilities.labels !== client.capabilities.labels) ui.lastSnapshot = 0;
+			client.capabilities = capabilities;
 			const previous = { trackers: client.trackers, folders: list.folders };
 			const full = !ui.lastSnapshot || Date.now() - ui.lastSnapshot > 60000 ||
 				client.SessionId !== ui.lastSessionId || stats.torrentCount !== list.count;

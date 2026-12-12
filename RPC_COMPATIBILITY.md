@@ -70,6 +70,10 @@
 
 BitTorrent v2、混合种子、IPv6 Tracker 支持及下载引擎优化属于守护进程。单独记录 UI 能展示或配置的部分，不把内核支持计为网页操作已完成。
 
+## 1.8 开发进度
+
+`1.8.0-dev.0` 已在桌面端接入已有任务的服务端标签，支持查看、批量添加和移除。单独使用 `serverLabels` 存放字符串，保留浏览器原有的 `labels` 列。按 RPC 整数与可用的语义版本取共同支持的能力。带宽组、顺序下载和 JSON-RPC 2.0 目前只识别版本，客户端继续使用旧协议。详见[试用步骤](DEVELOPMENT.md#服务端标签)。
+
 ## 后续开发与验收
 
 | 优先级 | 工作 | 通过标准 |
@@ -89,3 +93,46 @@ BitTorrent v2、混合种子、IPv6 Tracker 支持及下载引擎优化属于守
 4. 发布时更新版本行、方法状态、验收环境与未完成项。将已验证的工作从开发进度移到对应发布版。
 
 2026-12-12 在隔离环境完成只读核对。4.0.5 和 4.1.5 的旧协议均返回原生标签、带宽组、Tracker 分组文本和分片可用性，均可调用带宽组查询。4.1.5 还以 JSON-RPC 2.0 成功读取顺序下载、传输偏好与分片区间。这个结果只说明守护进程提供相应字段。2.x 与 3.00 尚无真机结果。
+
+## 附录 · 字段索引与版本检查
+
+用目标版本的 `docs/rpc-spec.md` 在仓库根目录运行以下命令。脚本只读取本地文件，核对方法名、每张参数表的字段名与数量。升级后若规范改版，请先人工检查章节和表格顺序。类型、默认值、弃用语义及正文中的参数仍需人工对照。
+
+```sh
+python3 scripts/check-rpc-doc.py /path/to/transmission/docs/rpc-spec.md
+```
+
+正文补充项包括任务动作的 `ids`，任务查询的 `ids/fields/format` 与 `torrents/removed`，添加结果 `torrent_added/torrent_duplicate`，改名结果 `id/path/name`，会话查询 `fields`，更新屏蔽列表的 `blocklist_size`，端口测试的 `ip_protocol` 与组查询的 `name`。会话参数表同时列出只读属性，写入前按规范 4.1.1 节排除只读项。
+
+<details>
+<summary>展开 4.1.5 规范中全部 23 张字段表，按规范顺序排列</summary>
+
+字段索引用于检查协议变化。每项功能的实际支持状态见上方对照表。
+
+| 对象 | 字段数 | 字段 |
+| --- | ---: | --- |
+| `torrent_set` | 27 | `bandwidth_priority` `download_limit` `download_limited` `files_unwanted` `files_wanted` `group` `honors_session_limits` `ids` `labels` `location` `peer_limit` `priority_high` `priority_low` `priority_normal` `queue_position` `seed_idle_limit` `seed_idle_mode` `seed_ratio_limit` `seed_ratio_mode` `sequential_download` `sequential_download_from_piece` `tracker_add` `tracker_list` `tracker_remove` `tracker_replace` `upload_limit` `upload_limited` |
+| `torrent_get` | 79 | `activity_date` `added_date` `availability` `bandwidth_priority` `bytes_completed` `comment` `corrupt_ever` `creator` `date_created` `desired_available` `done_date` `download_dir` `download_limit` `download_limited` `downloaded_ever` `edit_date` `error` `error_string` `eta` `eta_idle` `file_count` `file_stats` `files` `group` `hash_string` `have_unchecked` `have_valid` `honors_session_limits` `id` `is_finished` `is_private` `is_stalled` `labels` `left_until_done` `magnet_link` `manual_announce_time` `max_connected_peers` `metadata_percent_complete` `name` `peer_limit` `peers` `peers_connected` `peers_from` `peers_getting_from_us` `peers_sending_to_us` `percent_complete` `percent_done` `piece_count` `piece_size` `pieces` `primary_mime_type` `priorities` `queue_position` `rate_download` `rate_upload` `recheck_progress` `seconds_downloading` `seconds_seeding` `seed_idle_limit` `seed_idle_mode` `seed_ratio_limit` `seed_ratio_mode` `sequential_download` `sequential_download_from_piece` `size_when_done` `start_date` `status` `torrent_file` `total_size` `tracker_list` `tracker_stats` `trackers` `upload_limit` `upload_limited` `upload_ratio` `uploaded_ever` `wanted` `webseeds` `webseeds_sending_to_us` |
+| `torrent_get.files` | 5 | `begin_piece` `bytes_completed` `end_piece` `length` `name` |
+| `torrent_get.file_stats` | 3 | `bytes_completed` `priority` `wanted` |
+| `torrent_get.peers` | 19 | `address` `bytes_to_client` `bytes_to_peer` `client_is_choked` `client_is_interested` `client_name` `flag_str` `is_downloading_from` `is_encrypted` `is_incoming` `is_uploading_to` `is_utp` `peer_id` `peer_is_choked` `peer_is_interested` `port` `progress` `rate_to_client` `rate_to_peer` |
+| `torrent_get.peers_from` | 7 | `from_cache` `from_dht` `from_incoming` `from_lpd` `from_ltep` `from_pex` `from_tracker` |
+| `torrent_get.trackers` | 5 | `announce` `id` `scrape` `sitename` `tier` |
+| `torrent_get.tracker_stats` | 28 | `announce` `announce_state` `download_count` `downloader_count` `has_announced` `has_scraped` `host` `id` `is_backup` `last_announce_peer_count` `last_announce_result` `last_announce_start_time` `last_announce_succeeded` `last_announce_time` `last_announce_timed_out` `last_scrape_result` `last_scrape_start_time` `last_scrape_succeeded` `last_scrape_time` `last_scrape_timed_out` `leecher_count` `next_announce_time` `next_scrape_time` `scrape` `scrape_state` `seeder_count` `sitename` `tier` |
+| `torrent_add` | 15 | `bandwidth_priority` `cookies` `download_dir` `filename` `files_unwanted` `files_wanted` `labels` `metainfo` `paused` `peer_limit` `priority_high` `priority_low` `priority_normal` `sequential_download` `sequential_download_from_piece` |
+| `torrent_remove` | 2 | `delete_local_data` `ids` |
+| `torrent_set_location` | 3 | `ids` `location` `move` |
+| `torrent_rename_path` | 3 | `ids` `name` `path` |
+| `session_get/set` | 61 | `alt_speed_down` `alt_speed_enabled` `alt_speed_time_begin` `alt_speed_time_day` `alt_speed_time_enabled` `alt_speed_time_end` `alt_speed_up` `anti_brute_force_enabled` `blocklist_enabled` `blocklist_size` `blocklist_url` `cache_size_mib` `config_dir` `default_trackers` `dht_enabled` `download_dir` `download_dir_free_space` `download_queue_enabled` `download_queue_size` `encryption` `idle_seeding_limit` `idle_seeding_limit_enabled` `incomplete_dir` `incomplete_dir_enabled` `lpd_enabled` `peer_limit_global` `peer_limit_per_torrent` `peer_port` `peer_port_random_on_start` `pex_enabled` `port_forwarding_enabled` `preferred_transports` `queue_stalled_enabled` `queue_stalled_minutes` `rename_partial_files` `reqq` `rpc_version` `rpc_version_minimum` `rpc_version_semver` `script_torrent_added_enabled` `script_torrent_added_filename` `script_torrent_done_enabled` `script_torrent_done_filename` `script_torrent_done_seeding_enabled` `script_torrent_done_seeding_filename` `seed_queue_enabled` `seed_queue_size` `seed_ratio_limit` `seed_ratio_limited` `sequential_download` `session_id` `speed_limit_down` `speed_limit_down_enabled` `speed_limit_up` `speed_limit_up_enabled` `start_added_torrents` `tcp_enabled` `trash_original_torrent_files` `units` `utp_enabled` `version` |
+| `session_get.units` | 6 | `memory_bytes` `memory_units` `size_bytes` `size_units` `speed_bytes` `speed_units` |
+| `session_stats` | 7 | `active_torrent_count` `cumulative_stats` `current_stats` `download_speed` `paused_torrent_count` `torrent_count` `upload_speed` |
+| `session_stats.current/cumulative` | 5 | `downloaded_bytes` `files_added` `seconds_active` `session_count` `uploaded_bytes` |
+| `port_test.result` | 2 | `ip_protocol` `port_is_open` |
+| `queue_move_*` | 1 | `ids` |
+| `free_space.params` | 1 | `path` |
+| `free_space.result` | 3 | `path` `size_bytes` `total_size` |
+| `group_set` | 6 | `honors_session_limits` `name` `speed_limit_down` `speed_limit_down_enabled` `speed_limit_up` `speed_limit_up_enabled` |
+| `group_get.result` | 1 | `group` |
+| `group_get.group` | 6 | `honors_session_limits` `name` `speed_limit_down` `speed_limit_down_enabled` `speed_limit_up` `speed_limit_up_enabled` |
+
+</details>

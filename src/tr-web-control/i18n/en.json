@@ -1,6 +1,24 @@
 {
 	"name": "en",
 	"author": "ronggang, ASAPHAANING, vodek3, DarkAlexWang, Mark eM",
+	"serverLabels": {
+		"title": "Server labels",
+		"note": "Changes apply to the selected torrents on Transmission. Local labels are kept separately.",
+		"action": "Action",
+		"name": "Label name",
+		"add": "Add",
+		"remove": "Remove",
+		"apply": "Apply",
+		"loading": "Loading labels…",
+		"saving": "Saving and verifying…",
+		"count": "Selected torrents (%n)",
+		"empty": "No labels",
+		"saved": "Saved",
+		"unchanged": "No change",
+		"changed": "Changed or removed. Skipped.",
+		"failed": "Could not verify. Refresh and check.",
+		"result": "Saved %n of %t. See individual results below."
+	},
 	"rpc": {
 		"offline": "Connection lost. Displayed data may be out of date.",
 		"auth": "Access denied. Check your login or permissions.",
@@ -373,6 +391,7 @@
 			"activityDate": "Activity Date",
 			"trackers": "Trackers",
 			"labels": "User Labels",
+			"serverLabels": "Server labels",
 			"doneDate": "Completed Date"
 		},
 		"status-text": {
