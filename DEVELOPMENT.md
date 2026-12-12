@@ -1,5 +1,7 @@
 # 本地开发
 
+[Transmission RPC 功能对照](RPC_COMPATIBILITY.md)列出协议版本、24 个方法、字段差异和后续验收标准。
+
 使用 Node.js 24 和 npm。首次在干净的工作目录运行 `npm ci`，随后运行 `npm run check`。日常修改不需要运行 Transmission、Docker 或安装脚本。
 
 | 命令 | 验证内容 |
