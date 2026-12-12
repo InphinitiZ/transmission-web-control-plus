@@ -1,0 +1,168 @@
+<form class="bandwidth-editor" novalidate>
+	<div data-text="scope"></div>
+	<div class="group-picker">
+		<select name="group"></select>
+		<input name="name" type="text" autocomplete="off">
+	</div>
+	<div class="group-limits"></div>
+	<div class="group-controls">
+		<label><input type="checkbox" name="honor"> <span data-text="honor"></span></label>
+		<button type="submit"></button>
+	</div>
+	<div role="status" aria-live="polite"></div>
+	<div class="group-preview"></div>
+	<ul></ul>
+	<div class="group-actions">
+		<button type="button" name="remove" data-text="remove"></button>
+		<button type="button" name="assign" data-text="assign"></button>
+		<button type="button" name="close"></button>
+	</div>
+</form>
+<script>
+(function(dialog) {
+	const form = dialog.find("form");
+	const api = transmission.bandwidth;
+	const strings = system.lang.bandwidth;
+	const hashes = dialog.data("hashes");
+	const picker = form.find("[name=group]");
+	const name = form.find("[name=name]");
+	const honor = form.find("[name=honor]");
+	const save = form.find("[type=submit]");
+	const assign = form.find("[name=assign]");
+	const remove = form.find("[name=remove]");
+	const close = form.find("[name=close]");
+	const message = form.find("[role=status]");
+	const list = form.find("ul");
+	let groups, preview, selected;
+	form.find("[data-text]").each(function() { $(this).text(strings[this.dataset.text]); });
+	picker.attr("aria-label", strings.title);
+	name.attr({ "aria-label": strings.name, placeholder: strings.name });
+	close.text(system.lang.dialog.public["button-close"]).on("click", () => dialog.dialog("close"));
+	const limits = ["down", "up"].map(direction => {
+		const key = "speed-limit-" + direction;
+		const box = $("<div>").appendTo(form.find(".group-limits"));
+		const label = $("<label>").appendTo(box);
+		const enabled = $("<input>", { type: "checkbox", name: key + "-enabled" }).appendTo(label);
+		label.append(document.createTextNode(" " + strings[direction]));
+		const value = $("<input>", { type: "number", name: key, min: 1, max: 2147483647, step: 1,
+			"aria-label": strings[direction] + " (kB/s)" }).appendTo(box);
+		box.append(document.createTextNode(" kB/s"));
+		return { key, enabled, value };
+	});
+
+	function draft() {
+		const group = { name: selected?.name ?? name.val().trim(), honorsSessionLimits: honor.prop("checked") };
+		for (const { key, enabled, value } of limits) {
+			const active = enabled.prop("checked");
+			group[key + "-enabled"] = active;
+			group[key] = active ? value[0].valueAsNumber : selected?.[key] ?? 0;
+		}
+		return group;
+	}
+
+	function update() {
+		const group = draft();
+		const dirty = !selected || Object.keys(group).some(key => group[key] !== selected[key]);
+		const duplicate = !selected && groups.has(group.name);
+		let invalid = false;
+		for (const { key, value } of limits) {
+			value.prop("disabled", !group[key + "-enabled"]);
+			if (group[key + "-enabled"] && (!group[key] ||
+				(group[key] !== selected?.[key] && !value[0].validity.valid))) invalid = true;
+		}
+		save.prop("disabled", !dirty || !group.name || duplicate || invalid);
+		assign.prop("disabled", dirty || !preview.some(row => row.group !== group.name));
+		remove.prop("disabled", !preview.some(row => row.group) || (dirty && !!group.name));
+		message.text(duplicate ? strings.duplicate : invalid ? strings.badLimit :
+			dirty && hashes.length ? strings.dirty : "");
+	}
+
+	function showGroup() {
+		selected = groups.get(picker.val());
+		name.val("").prop("hidden", !!selected);
+		honor.prop("checked", selected?.honorsSessionLimits ?? true);
+		for (const { key, enabled, value } of limits) {
+			enabled.prop("checked", !!selected?.[key + "-enabled"]);
+			value.val(selected?.[key] || "");
+		}
+		save.text(selected ? strings.save : strings.create);
+		update();
+	}
+
+	function selectGroup(preferred) {
+		picker.empty();
+		for (const key of groups.keys()) $("<option>").val(key).text(key).appendTo(picker);
+		$("<option>").val("").text(strings.new).appendTo(picker);
+		if (groups.has(preferred)) picker.val(preferred);
+		showGroup();
+	}
+
+	function lock(writing) {
+		dialog.data("savingGroup", writing);
+		form.find("input,select,button").prop("disabled", true);
+		close.prop("disabled", writing);
+		message.text(writing ? strings.saving : strings.loading);
+	}
+
+	function failure(error) {
+		message.text(strings[error.message] || system.lang.rpc[error.message] || strings.failed);
+	}
+
+	async function load() {
+		lock(false);
+		try {
+			[groups, preview] = await Promise.all([api.readGroups(), hashes.length ? api.readMembers(hashes) : []]);
+			const common = preview.length && preview.every(row => row.group === preview[0].group) && preview[0].group;
+			selectGroup(common || dialog.data("groupName"));
+			form.find(".group-preview").text(hashes.length ? strings.preview.replace("%n", hashes.length) : strings.tip);
+			for (const row of preview) {
+				const item = $("<li>").appendTo(list);
+				$("<strong>").text(row.name).appendTo(item);
+				$("<span>").text(row.group || strings["bw-empty"]).appendTo(item);
+			}
+			form.find("input,select").prop("disabled", false);
+			update();
+		} catch (error) {
+			failure(error);
+		}
+	}
+
+	async function apply(action) {
+		if (action.prop("disabled") || dialog.data("savingGroup")) return;
+		const group = draft();
+		lock(true);
+		try {
+			if (action === save) {
+				const saved = await api.saveGroup(selected, group);
+				groups.set(saved.name, saved);
+				form.find("input,select").prop("disabled", false);
+				selectGroup(saved.name);
+				message.text(strings.verified);
+			} else {
+				const results = await api.moveMembers(preview, action === assign ? selected : null);
+				list.children().each(function(i) {
+					const status = results[i];
+					$(this).find("span").text(strings[status === "changed" ? "skipped" : status]);
+				});
+				message.text(strings.result.replace("%n", results.filter(s => s === "saved").length)
+					.replace("%t", results.length));
+			}
+		} catch (error) {
+			failure(error);
+		} finally {
+			dialog.data("savingGroup", false);
+			close.prop("disabled", false);
+			system.lastSnapshot = 0;
+			system.reloadData();
+		}
+	}
+
+	picker.on("change", showGroup);
+	form.find("input").on("input change", update);
+	form.on("submit", event => { event.preventDefault(); apply(save); });
+	assign.on("click", () => apply(assign));
+	remove.on("click", () => apply(remove));
+	if (!hashes.length) assign.add(remove).hide();
+	load();
+})($("#dialog-bandwidth"));
+</script>

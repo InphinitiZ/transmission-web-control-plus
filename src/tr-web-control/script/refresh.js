@@ -42,7 +42,8 @@
 			}
 			const list = client.torrents;
 			const capabilities = client.rpcCapabilities(session);
-			if (capabilities.labels !== client.capabilities.labels) ui.lastSnapshot = 0;
+			if (capabilities.labels !== client.capabilities.labels ||
+				capabilities.bandwidthGroups !== client.capabilities.bandwidthGroups) ui.lastSnapshot = 0;
 			client.capabilities = capabilities;
 			const previous = { trackers: client.trackers, folders: list.folders };
 			const full = !ui.lastSnapshot || Date.now() - ui.lastSnapshot > 60000 ||

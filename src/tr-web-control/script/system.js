@@ -1,6 +1,6 @@
 // Current system global object
 var system = {
-	version: "1.8.0-alpha.1",
+	version: "1.8.0-alpha.2",
 	rootPath: "tr-web-control/",
 	codeupdate: "20261212",
 	configHead: "transmission-web-control",
@@ -831,9 +831,8 @@ var system = {
 				onHeaderContextMenu: function (e, field) {
 					//console.log("onHeaderContextMenu");
 					e.preventDefault();
-					if (!headContextMenu) {
-						createHeadContextMenu();
-					}
+					// Available columns can change when reconnecting to a different daemon.
+					createHeadContextMenu();
 					headContextMenu.menu('show', {
 						left: e.pageX,
 						top: e.pageY
@@ -850,7 +849,7 @@ var system = {
 		// Create a header right-click menu
 		function createHeadContextMenu() {
 			if (headContextMenu) {
-				$(headContextMenu).remove();
+				headContextMenu.menu("destroy");
 			}
 			headContextMenu = $('<div/>').appendTo('body');
 			headContextMenu.menu({
@@ -875,6 +874,8 @@ var system = {
 			var fields = system.control.torrentlist.datagrid('getColumnFields');
 			for (var i = 0; i < fields.length; i++) {
 				var field = fields[i];
+				if (field === "group" && !transmission.capabilities.bandwidthGroups) continue;
+				if (field === "serverLabels" && !transmission.capabilities.labels) continue;
 				var col = system.control.torrentlist.datagrid('getColumnOption', field);
 				if (col.allowCustom != false && col.allowCustom != "false") {
 					headContextMenu.menu('appendItem', {
@@ -930,6 +931,7 @@ var system = {
 										);
 
 				if (transmission.capabilities.labels) menus.push("serverLabels");
+				if (transmission.capabilities.bandwidthGroups) menus.push("bandwidth");
 				// 是否显示标签菜单
 				if (this.config.nav.labels) {
 					menus.push("-");
@@ -1000,6 +1002,16 @@ var system = {
 	 */
 	getContentMenuWithKey: function(key, parent) {
 		switch (key) {
+			case "bandwidth":
+				return {
+					id: "bandwidth",
+					text: system.lang.bandwidth.title,
+					iconCls: "iconfont tr-icon-speedlimit",
+					disabled: !this.checkedRows.length,
+					onclick: function() {
+						if (system.checkedRows.length) system.openBandwidth(system.checkedRows);
+					}
+				};
 			case "serverLabels":
 				return {
 					id: "serverLabels",
@@ -1604,7 +1616,8 @@ var system = {
 	connect: transmission.connectUI,
 	renderSession: function (result, isinit) {
 		system.serverConfig = result;
-		$("#m_list").toggleClass("no-server-labels", !transmission.capabilities.labels);
+		$("#m_list").toggleClass("no-server-labels", !transmission.capabilities.labels)
+			.toggleClass("no-bandwidth-groups", !transmission.capabilities.bandwidthGroups);
 		// Version Information
 		$("#status_version").html("Transmission " + system.lang.statusbar.version + result["version"] + ", RPC: " + result["rpc-version"] +
 			", WEB Control: " + system.version + "(" + system.codeupdate + ")");
@@ -1655,6 +1668,7 @@ var system = {
 	reloadTorrentBaseInfos: transmission.refresh,
 	resetTorrentInfos: function (oldInfos) {
 		this.resetNavServerLabels();
+		this.resetNavBandwidth();
 		this.resetNavTorrentStatus();
 		this.resetNavServers(oldInfos);
 		this.resetNavStatistics();
@@ -1920,14 +1934,40 @@ var system = {
 		for (const c of id) hash = (31 * hash + c.charCodeAt(0)) >>> 0;
 		return palette[hash % palette.length];
 	},
-	resetNavServerLabels: function() {
+	openBandwidth: function(rows = []) {
+		if (!transmission.capabilities.bandwidthGroups) return;
+		const id = this.panel.left.tree("getSelected")?.id;
+		this.openDialogFromTemplate({
+			id: "dialog-bandwidth",
+			options: {
+				title: this.lang.bandwidth.title, width: 540, height: 490,
+				onBeforeClose: function() { return !$(this).data("savingGroup"); }
+			},
+			datas: {
+				hashes: rows.map(row => row.hashString),
+				groupName: transmission.torrents.bandwidthViews.get(id)?.name || ""
+			}
+		});
+		// The dialog is reused between the manager and the per-torrent preview.
+		$("#dialog-bandwidth").dialog("resize", { height: rows.length ? 490 : 370 }).dialog("center");
+	},
+	resetNavBandwidth: function() {
+		const strings = this.lang.bandwidth;
+		const root = this.syncNavViews("bandwidth", "bw-", "iconfont tr-icon-speedlimit",
+			transmission.torrents.bandwidthViews, strings);
+		if (!root || $(".bandwidth-manage", root.target).length) return;
+		$("<button>", { type: "button", class: "bandwidth-manage" }).text(strings.manage)
+			.on("mousedown click", event => {
+				event.stopPropagation();
+				if (event.type === "click") this.openBandwidth();
+			}).appendTo($(".tree-title", root.target));
+	},
+	syncNavViews: function(rootId, prefix, iconCls, views, strings) {
 		const tree = this.panel.left;
-		const views = transmission.torrents.labelViews;
-		const strings = this.lang.serverLabels;
 		const selected = tree.tree("getSelected");
-		let root = tree.tree("find", "server-labels");
-		if (selected && ((selected.id.startsWith("sl-") && !views.has(selected.id)) ||
-			(selected.id === "server-labels" && !views.size))) {
+		let root = tree.tree("find", rootId);
+		if (selected && ((selected.id.startsWith(prefix) && !views.has(selected.id)) ||
+			(selected.id === rootId && !views.size))) {
 			tree.tree("select", tree.tree("find", "torrent-all").target);
 		}
 		if (!views.size) {
@@ -1936,9 +1976,9 @@ var system = {
 		}
 		if (!root) {
 			this.appendTreeNode(null, [{
-				id: "server-labels", text: strings.title, iconCls: "iconfont tr-icon-labels"
+				id: rootId, text: strings.title, iconCls
 			}]);
-			root = tree.tree("find", "server-labels");
+			root = tree.tree("find", rootId);
 		}
 		const nodes = new Map(tree.tree("getChildren", root.target).map(node => [node.id, node]));
 		if (selected && views.has(selected.id) && this.checkedRows.length) {
@@ -1956,10 +1996,18 @@ var system = {
 			const text = $("<span>").text(title).html() +
 				this.showNodeMoreInfos(view.torrents.length, view.size, true);
 			const node = nodes.get(id);
-			if (!node) pending.push({ id, text, iconCls: "iconfont tr-icon-labels" });
+			if (!node) pending.push({ id, text, iconCls });
 			else if (node.text !== text) tree.tree("update", { target: node.target, text });
 		}
 		if (pending.length) this.appendTreeNode(root, pending);
+		return root;
+	},
+	resetNavServerLabels: function() {
+		const tree = this.panel.left;
+		const views = transmission.torrents.labelViews;
+		const strings = this.lang.serverLabels;
+		const root = this.syncNavViews("server-labels", "sl-", "iconfont tr-icon-labels", views, strings);
+		if (!root) return;
 		// Use a separate local preference. Transmission stores names, not colours.
 		for (const node of tree.tree("getChildren", root.target)) {
 			const view = views.get(node.id);
@@ -2128,6 +2176,9 @@ var system = {
 		this.panel.left.data("currentNodeId", currentNodeId);
 
 		switch (parent.id) {
+			case "bandwidth":
+				torrents = transmission.torrents.bandwidthViews.get(config.node.id)?.torrents || [];
+				break;
 			case "server-labels":
 				torrents = transmission.torrents.labelViews.get(config.node.id)?.torrents || [];
 				break;
@@ -2143,6 +2194,7 @@ var system = {
 				switch (config.node.id) {
 					case "torrent-all":
 					case "server-labels":
+					case "bandwidth":
 					case "servers":
 						torrents = transmission.torrents.all;
 						break;
@@ -3068,6 +3120,13 @@ var system = {
 					};
 					break;
 
+				case "bandwidthGroup":
+					field.formatter = function(value) {
+						const text = typeof value === "string" ? value || system.lang.bandwidth["bw-empty"] :
+							system.lang.bandwidth["bw-unknown"];
+						return $("<span>").text(text).html();
+					};
+					break;
 				case "serverLabels":
 					field.formatter = function(value) {
 						if (!Array.isArray(value)) return "";

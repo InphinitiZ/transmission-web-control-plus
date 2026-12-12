@@ -36,8 +36,9 @@ test('all advertised languages and the torrent table definition are packaged', (
   const en = json('i18n/en.json');
   for (const language of ['en', 'zh_CN', 'zh_TW']) {
     const strings = json('i18n/' + language + '.json');
+    assert.equal(strings.torrent.fields.group, strings.bandwidth.title);
     assert.equal(strings.torrent.fields.serverLabels, strings.serverLabels.title);
-    for (const dialog of [s => s.dialog['system-replaceTracker'], s => s.serverLabels]) {
+    for (const dialog of [s => s.dialog['system-replaceTracker'], s => s.serverLabels, s => s.bandwidth]) {
       for (const [key, value] of Object.entries(dialog(en))) {
         const localized = dialog(strings)[key];
         assert.ok(localized, language + ' ' + key);
@@ -98,26 +99,39 @@ for (const entry of ['index.html', 'index.mobile.html']) {
     assert.equal(window.system.serverConfig?.['rpc-version'], 17);
     const requested = () => mock.calls.filter(req => req.method === 'torrent-get').at(-1).arguments;
     assert.equal(requested().fields.includes('labels'), desktop);
+    assert.equal(requested().fields.includes('group'), desktop);
+    assert.equal(Boolean(window.transmission.bandwidth), desktop);
+    assert.ok(!mock.calls.some(request => request.method === 'group-get'));
     assert.equal(window.transmission.torrents.all[12].name, 'Demo 12');
     assert.equal(mock.challenges, 1);
     assert.ok(document.title.includes(version));
     if (desktop) {
       assert.equal(window.system.expandIpInfoUrl('flag/%ip', '192.0.2.1'), 'flag/192.0.2.1');
       assert.match(document.querySelector('#m_list .datagrid').textContent, /Demo 12/);
+      assert.ok(document.querySelector('.bandwidth-manage'));
       mock.rpcVersion = 15;
       await window.system.reloadData();
       assert.equal(requested().ids, undefined);
       assert.ok(!requested().fields.includes('labels'));
       assert.ok(document.querySelector('#m_list.no-server-labels'));
       assert.equal(window.system.panel.left.tree('find', 'server-labels'), null);
+      assert.ok(!requested().fields.includes('group'));
+      assert.ok(document.querySelector('#m_list.no-bandwidth-groups'));
+      assert.equal(window.system.panel.left.tree('find', 'bandwidth'), null);
       mock.rpcVersion = 16;
       await window.system.reloadData();
       assert.ok(requested().fields.includes('labels'));
+      assert.ok(!requested().fields.includes('group'));
       assert.equal(document.querySelector('#m_list.no-server-labels'), null);
       assert.ok(window.system.panel.left.tree('find', 'sl-empty'));
       const add = window.jQuery('<div><table><tr><td><input id="chkautostart"></td></tr></table></div>');
       window.system.addServerLabelField(add);
       assert.equal(add.find('.add-server-labels').length, 0);
+      mock.rpcVersion = 17;
+      await window.system.reloadData();
+      assert.equal(requested().ids, undefined);
+      assert.ok(requested().fields.includes('group'));
+      assert.ok(document.querySelector('.bandwidth-manage'));
     } else {
       assert.equal(document.querySelector('#count-all').textContent, '2');
       window.system.showContent({ page: 'torrent-list', type: 'torrent-list', data: 'all' });

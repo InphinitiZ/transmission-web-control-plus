@@ -470,3 +470,46 @@ html, body {
 .add-server-labels { width: 100%; box-sizing: border-box; padding: 4px; }
 .migration-delta { display: none; }
 .label-migration .migration-delta { display: block; font-size: inherit; font-weight: bold; }
+
+.no-bandwidth-groups td[field="group"] { display: none; }
+.bandwidth-manage {
+	background: transparent;
+	color: inherit;
+	margin-left: 8px;
+	padding: 0 4px;
+	border: 1px solid currentColor;
+	border-radius: 3px;
+	cursor: pointer;
+	font: inherit;
+}
+.bandwidth-editor {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	box-sizing: border-box;
+	padding: 16px;
+	gap: 12px;
+	line-height: 1.5;
+}
+.bandwidth-editor .group-picker, .bandwidth-editor .group-limits,
+.bandwidth-editor .group-controls, .bandwidth-editor .group-actions {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.bandwidth-editor .group-controls, .bandwidth-editor .group-limits { justify-content: space-between; }
+.bandwidth-editor .group-actions { justify-content: flex-end; }
+.bandwidth-editor .group-picker > * { flex: 1; min-width: 0; padding: 5px; }
+.bandwidth-editor input[type="number"] { width: 84px; margin-left: 6px; padding: 4px; }
+.bandwidth-editor button { padding: 4px 12px; }
+.bandwidth-editor [role="status"] { min-height: 1.5em; font-weight: bold; }
+.bandwidth-editor .group-preview { padding-top: 10px; border-top: 1px solid rgba(128,128,128,.35); }
+.bandwidth-editor ul { flex: 1; overflow: auto; margin: 0; padding: 0; }
+.bandwidth-editor li {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+	padding: 5px 0;
+	overflow-wrap: anywhere;
+	border-bottom: 1px solid rgba(128,128,128,.2);
+}

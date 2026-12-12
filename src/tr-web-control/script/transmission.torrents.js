@@ -33,6 +33,7 @@ transmission.torrents = {
 		if (transmission.options.getFolders) fields.push("downloadDir");
 		const serverLabels = transmission.options.getServerLabels && transmission.capabilities.labels;
 		if (serverLabels) fields.push("labels");
+		if (transmission.bandwidth && transmission.capabilities.bandwidthGroups) fields.push("group");
 		const args = { fields: [...new Set(fields.concat(moreFields || []))] };
 		if (!full) args.ids = incremental ? "recently-active" : ids;
 		const data = await transmission.rpc("torrent-get", args);
@@ -60,8 +61,11 @@ transmission.torrents = {
 			new Set(labels).size === labels.length;
 	},
 	labelId: function(name) {
+		return this.viewId("sl", name);
+	},
+	viewId: function(prefix, name) {
 		// Stable, selector-safe IDs. Do not case-fold or strip path separators.
-		return "sl-key-" + Array.from(name, ch => ch.codePointAt(0).toString(16)).join("-");
+		return prefix + "-key-" + Array.from(name, ch => ch.codePointAt(0).toString(16)).join("-");
 	},
 	indexServerLabels: function() {
 		const views = new Map();
@@ -291,6 +295,7 @@ transmission.torrents = {
 		}
 		transmission.downloadDirs = transmission.downloadDirs.sort();
 		this.labelViews = this.indexServerLabels();
+		if (transmission.bandwidth) this.bandwidthViews = transmission.bandwidth.index(this.all);
 
 	},
 	// Build each prefix once. Labels and native download paths are separate from
