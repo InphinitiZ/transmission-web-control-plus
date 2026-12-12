@@ -1,8 +1,10 @@
 # Transmission Web Control Plus
 
-这是基于 [栽培者的 Transmission Web Control](https://github.com/ronggang/transmission-web-control) 的社区维护分支。当前为本地试用版 **v1.7.0-alpha.1**。已在隔离的 Transmission 4.0.5 和 4.1.5 上用 Chrome 验证桌面端的批量替换 Tracker 功能。
+这是基于 [栽培者的 Transmission Web Control](https://github.com/ronggang/transmission-web-control) 的社区维护分支。当前为本地试用版 **v1.7.0-alpha.2**。已在隔离的 Transmission 4.0.5 和 4.1.5 上用 Chrome 验证桌面端的目录筛选和批量替换 Tracker 功能。
 
-打开「扩展功能/插件」→「替换 Tracker」，输入新旧完整地址。先预览匹配的任务，再确认替换。**匹配范围是全部任务**，包括当前筛选条件下看不到的任务。结果会列出跳过和失败的原因。试用步骤及限制见[开发说明](DEVELOPMENT.md#试用-v170-alpha1)。
+在左侧「数据目录」选择目录，默认会列出其子目录中的任务。若只想看直属任务，可在「服务器参数设置」→「额外设置」开启隐藏子目录的选项。目录旁的任务数和容量会随之更新。升级后若原来选中的是旧版目录节点，页面会回到「全部」，请重新选择一次。
+
+打开「扩展功能/插件」→「替换 Tracker」，输入新旧完整地址。先预览匹配的任务，再确认替换。**匹配范围是全部任务**，包括当前筛选条件下看不到的任务。结果会列出跳过和失败的原因。试用步骤及限制见[开发说明](DEVELOPMENT.md#本地试用)。
 
 开发环境推荐使用 Node.js 24。在仓库根目录运行以下命令。
 

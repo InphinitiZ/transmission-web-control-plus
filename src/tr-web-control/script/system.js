@@ -1,6 +1,6 @@
 // Current system global object
 var system = {
-	version: "1.7.0-alpha.1",
+	version: "1.7.0-alpha.2",
 	rootPath: "tr-web-control/",
 	codeupdate: "20261212",
 	configHead: "transmission-web-control",
@@ -667,22 +667,12 @@ var system = {
 			}
 		}
 
-		// 是否显示数据目录
-		// if (!this.config.foldersShow) {
-		// 	var node = this.panel.left.tree("find", "folders");
-		// 	$(node.target).parent().hide();
-		// }
-
-		// node that specifies the default selection
+		// A saved folder ID from an older build or a removed path cannot be
+		// resolved safely. Keep other preferences and select All instead.
 		if (this.config.defaultSelectNode) {
-			var node = this.panel.left.tree("find", this.config.defaultSelectNode);
-			// 当不显示目录时，如果最后选择的为目录，则显示所有种子；
-			if (node && (this.config.foldersShow || this.config.defaultSelectNode.indexOf("folders")==-1)) {
-				this.panel.left.tree("select", node.target);
-			} else {
-				node = this.panel.left.tree("find", "torrent-all");
-				this.panel.left.tree("select", node.target);
-			}
+			var node = this.panel.left.tree("find", this.config.defaultSelectNode)
+				|| this.panel.left.tree("find", "torrent-all");
+			this.panel.left.tree("select", node.target);
 		}
 
 		// 恢复尺寸
@@ -1945,13 +1935,15 @@ var system = {
 			}
 			return;
 		}
-		for (var index in transmission.torrents.folders) {
-			var item = transmission.torrents.folders[index];
-			oldInfos.folders[item.nodeid] = null;
+		const selected = this.panel.left.tree("getSelected");
+		const folders = transmission.torrents.folders;
+		if (selected && selected.id.startsWith("folders-") && !folders[selected.id]) {
+			this.panel.left.tree("select", this.panel.left.tree("find", "torrent-all").target);
 		}
-
-		// Loads the directory listing
-		this.loadFolderList(oldInfos.folders);
+		for (const id in oldInfos.folders) {
+			if (!folders[id]) this.removeTreeNode(id);
+		}
+		this.loadFolderList();
 	},
 	/**
 	 * 重置导航栏用户标签信息
@@ -1998,13 +1990,13 @@ var system = {
 		}
 	},
 	// Displays the current torrent count and size
-	showNodeMoreInfos: function (count, size) {
+	showNodeMoreInfos: function (count, size, showEmpty) {
 		var result = "";
-		if (count > 0) {
+		if (count > 0 || showEmpty) {
 			result = " <span class='nav-torrents-number'>(" + count + ")</span>";
 		}
-		if (size > 0) {
-			result += "<span class='nav-total-size'>[" + formatSize(size) + "]</span>";
+		if (size > 0 || showEmpty) {
+			result += "<span class='nav-total-size'>[" + (size ? formatSize(size) : "0 B") + "]</span>";
 		}
 
 		return result;
@@ -2186,21 +2178,9 @@ var system = {
 
 					default:
 						// Categories
-						if (config.node.id.indexOf("folders-") != -1) {
-							var folder = transmission.torrents.folders[config.node.id];
-							if (folder) {
-								if (!this.config.hideSubfolders) {
-									torrents = folder.torrents;
-								} else {
-									torrents = [];
-									for (var index = 0; index < folder.torrents.length; index++) {
-										var element = folder.torrents[index];
-										if (element.downloadDir.replace(/[\\|\/]/g,"")==config.node.path) {
-											torrents.push(element);
-										}
-									}
-								}
-							}
+						if (config.node.id.startsWith("folders-")) {
+							const view = transmission.torrents.folderView(config.node.id, this.config.hideSubfolders);
+							torrents = view ? view.torrents : [];
 						} else if (config.node.id.indexOf("label-") != -1) {
 							var labelIndex = parseInt(config.node.labelIndex);
 							torrents = [];
@@ -3095,83 +3075,42 @@ var system = {
 		// enable all icons
 		// this.checkTorrentRow("all", false);
 	},
-	// Loads the directory listing		
-	loadFolderList: function (oldFolders) {
+	// Each parent sorts ahead of its children. Use the same live index as
+	// filtering, without rebuilding the tree from historical download choices.
+	loadFolderList: function () {
 		this.removeTreeNode("folders-loading");
-		// Delete the directory that does not exist
-		for (var index in oldFolders) {
-			var item = oldFolders[index];
-			if (item) {
-				system.removeTreeNode(item.nodeid);
-			}
-		}
-		if (transmission.downloadDirs.length == 0) {
+		const folders = Object.values(transmission.torrents.folders);
+		if (!folders.length) {
+			this.initUIStatus();
 			return;
 		}
-
-		timedChunk(transmission.downloadDirs, this.appendFolder, this, 10, function () {
-			// FF browser displays the total size, will be moved down a row, so a separate treatment
-			// 新版本已无此问题
+		folders.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+		timedChunk(folders, this.appendFolder, this, 10, function () {
 			if ($.ua.browser.name == "Firefox" && $.ua.browser.major < 60) {
-				system.panel.left.find("span.nav-total-size").css({
-					"margin-top": "-19px"
-				});
+				system.panel.left.find("span.nav-total-size").css("margin-top", "-19px");
 			}
-
 			system.initUIStatus();
 		});
-		/*
-		for (var index in transmission.downloadDirs)
-		{
-			var parentkey = rootkey;
-			var fullkey = transmission.downloadDirs[index];
-
-		}*/
 	},
-	appendFolder: function (fullkey) {
-		if (!fullkey) return;
-
-		var rootkey = "folders";
-		var parentkey = rootkey;
-		var folder = fullkey.replace(/\\/g,"/").split("/");
-		var key = rootkey + "-";
-		var path = "";
-		for (var i in folder) {
-			var name = folder[i];
-			if (name == "") {
-				continue;
-			}
-			//key += "--" + text.replace(/\./g,"。") + "--";
-			path += name;
-			var _key = this.B64.encode(name);
-			key += _key.replace(/[+|\/|=]/g,"0");
-			var node = this.panel.left.tree("find", key);
-			var folderinfos = transmission.torrents.folders[key];
-			if (folderinfos) {
-				var text = name + this.showNodeMoreInfos(folderinfos.count, folderinfos.size);
-
-				if (!node) {
-					this.appendTreeNode(parentkey, [{
-						id: key,
-						path: path,
-						downDir: fullkey,
-						text: text,
-						iconCls: "iconfont tr-icon-file"
-					}]);
-					if (parentkey != rootkey) {
-						node = this.panel.left.tree("find", parentkey);
-						this.panel.left.tree("collapse", node.target);
-					}
-				} else {
-					this.updateTreeNodeText(key, text);
-				}
-				parentkey = key;
-			} else {
-				this.debug("appendFolder:key", key);
-				this.debug("appendFolder:name", name);
-				this.debug("appendFolder:node", node);
-			}
+	appendFolder: function (folder) {
+		const id = folder.nodeid;
+		// A refresh may have removed this folder while the chunk was queued.
+		const view = transmission.torrents.folderView(id, this.config.hideSubfolders);
+		if (!view) return;
+		const label = $("<span>").text(folder.name).html();
+		const text = label + this.showNodeMoreInfos(view.torrents.length, view.size, true);
+		const tree = this.panel.left;
+		if (tree.tree("find", id)) {
+			this.updateTreeNodeText(id, text);
+			return;
 		}
+		const parent = tree.tree("find", folder.parentid);
+		if (!parent) return;
+		const firstChild = tree.tree("isLeaf", parent.target);
+		this.appendTreeNode(parent, [{
+			id, text, downDir: folder.downDir, iconCls: "iconfont tr-icon-file"
+		}]);
+		if (firstChild && folder.parentid !== "folders") tree.tree("collapse", parent.target);
 	},
 	replaceURI: function (text) {
 		var reg = /(http|https|ftp):\/\/([^/:]+)(:\d*)?([^# ]*)/ig;

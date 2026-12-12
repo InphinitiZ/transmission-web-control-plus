@@ -36,6 +36,8 @@ transmission.torrents = {
 			tmp = this.fields.status;
 
 		var fields = tmp.split(",");
+		// A second client can move an existing torrent between refreshes.
+		if (transmission.options.getFolders && !fields.includes("downloadDir")) fields.push("downloadDir");
 		if ($.isArray(moreFields)) {
 			$.unique($.merge(fields, moreFields));
 		}
@@ -102,7 +104,8 @@ transmission.torrents = {
 		this.folders = {};
 		this.count = 0;
 
-		var B64 = new Base64();
+		const byPath = new Map();
+		const encoder = new Base64();
 
 		// Merge two numbers
 		for (var index in this.recently) {
@@ -190,39 +193,11 @@ transmission.torrents = {
 
 			this.all[item.id] = item;
 
-			// Set the directory
-			if ($.inArray(item.downloadDir, transmission.downloadDirs) == -1) {
+			if (item.downloadDir && $.inArray(item.downloadDir, transmission.downloadDirs) == -1) {
 				transmission.downloadDirs.push(item.downloadDir);
 			}
-
-			if (transmission.options.getFolders) {
-				if (item.downloadDir) {
-					// 统一使用 / 来分隔目录
-					var folder = item.downloadDir.replace(/\\/g,"/").split("/");
-					var folderkey = "folders-";
-					for (var i in folder) {
-						var text = folder[i];
-						if (text == "") {
-							continue;
-						}
-						var key = B64.encode(text);
-						// 去除特殊字符
-						folderkey += key.replace(/[+|\/|=]/g,"0");
-						var node = this.folders[folderkey];
-						if (!node) {
-							node = {
-								count: 0,
-								torrents: new Array(),
-								size: 0,
-								nodeid: folderkey
-							};
-						}
-						node.torrents.push(item);
-						node.count++;
-						node.size += item.totalSize;
-						this.folders[folderkey] = node;
-					}
-				}
+			if (transmission.options.getFolders && item.downloadDir) {
+				this.addFolder(item, byPath, encoder);
 			}
 
 			this.count++;
@@ -234,6 +209,47 @@ transmission.torrents = {
 		if (this.newIds.length > 0) {
 			this.getallids(null, this.newIds);
 		}
+	},
+	// Build each prefix once. Labels and native download paths are separate from
+	// the normalized path used for matching and its URL-safe EasyUI identifier.
+	addFolder: function(item, byPath, encoder) {
+		const dir = item.downloadDir.replace(/\\/g, "/");
+		const parts = dir.split("/").filter(Boolean);
+		const unc = dir.startsWith("//") && !dir.startsWith("///") && parts.length;
+		let path = unc ? "//" : dir.startsWith("/") ? "/" : "";
+		if (!parts.length) parts.push("/");
+		let parentid = "folders";
+		for (const [index, name] of parts.entries()) {
+			if (name !== "/") {
+				if (path && !path.endsWith("/")) path += "/";
+				path += name;
+				if (!index && /^[a-z]:\//i.test(dir)) path += "/";
+			}
+			let folder = byPath.get(path);
+			if (!folder) {
+				// Encode the entire path including separators. Do not collapse +, / and = to one character.
+				const key = encoder.encode(JSON.stringify(path)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+				folder = {
+					nodeid: "folders-v2-" + key, parentid, path, name,
+					downDir: item.downloadDir.includes("\\") ? path.replace(/\//g, "\\") : path,
+					get count() { return this.torrents.length; },
+					torrents: [], size: 0, direct: { torrents: [], size: 0 }
+				};
+				byPath.set(path, folder);
+				this.folders[folder.nodeid] = folder;
+			}
+			folder.torrents.push(item);
+			folder.size += item.totalSize;
+			if (index === parts.length - 1) {
+				folder.direct.torrents.push(item);
+				folder.direct.size += item.totalSize;
+			}
+			parentid = folder.nodeid;
+		}
+	},
+	folderView: function(id, hideSubfolders) {
+		const folder = this.folders[id];
+		return folder && hideSubfolders ? folder.direct : folder;
 	},
 	addTracker: function(item) {
 		var trackerStats = item.trackerStats;

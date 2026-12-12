@@ -51,10 +51,100 @@ test('initial list, recently-active changes and removal preserve cached fields',
   mock.rows[0].rateDownload = 512;
   await call(done => list.getallids(done));
   assert.equal(mock.calls[1].arguments.ids, 'recently-active');
-  assert.ok(!mock.calls[1].arguments.fields.includes('downloadDir'));
+  assert.ok(mock.calls[1].arguments.fields.includes('downloadDir'));
   assert.deepEqual(Object.keys(list.all), ['12']);
   assert.equal(list.all[12].downloadDir, '/demo');
   assert.equal(list.all[12].rateDownload, 512);
   assert.equal(list.totalSize, 4096);
   assert.equal(list.count, 1);
+});
+
+async function directoryFixture(t, paths) {
+  const { client, mock, call } = load(t);
+  await call(done => client.init({}, done));
+  mock.rows = paths.map((downloadDir, index) => ({
+    ...mock.rows[0], id: index + 1, downloadDir, totalSize: 1024 * (index + 1),
+  }));
+  const list = client.torrents;
+  const refresh = () => call(done => list.getallids(done));
+  await refresh();
+  const find = path => Object.values(list.folders).find(folder => folder.path === path);
+  return { list, mock, refresh, find };
+}
+
+test('folder boundaries survive grouping, exact filtering and subtree totals', async t => {
+  const { list, find } = await directoryFixture(t, [
+    '/下载/电影', '/下载电影', '/下载/电影/新片', '/下载/电影/', '/abc/def', '/abcdef',
+    '/other/电影', '/abc//def/season', '/abc/definitely',
+  ]);
+  assert.equal(Object.keys(list.folders).length, 11);
+  const check = (path, ids, direct) => {
+    const folder = find(path);
+    assert.match(folder.nodeid, /^folders-v2-[\w-]+$/);
+    for (const [hide, expected] of [[false, ids], [true, direct]]) {
+      const view = list.folderView(folder.nodeid, hide);
+      assert.deepEqual(Array.from(view.torrents, item => item.id), expected, path);
+      assert.equal(view.size, 1024 * expected.reduce((a, b) => a + b, 0), path);
+    }
+  };
+  check('/下载', [1, 3, 4], []);
+  check('/下载/电影', [1, 3, 4], [1, 4]);
+  check('/下载电影', [2], [2]);
+  check('/abc/def', [5, 8], [5]);
+  check('/abcdef', [6], [6]);
+  check('/other/电影', [7], [7]);
+  assert.equal(find('/下载/电影').parentid, find('/下载').nodeid);
+  assert.equal(find('/下载').downDir, '/下载');
+});
+
+test('Windows, UNC, relative and literal folder names keep distinct identities', async t => {
+  const { list, find } = await directoryFixture(t, [
+    'D:\\abc\\def\\', 'D:/abc/def', '\\\\server\\share\\电影', '/server/share/电影',
+    'abc/def', '/abc/def', '/a|b', '/ab', '/Aa', '/aa', '/<片单>&🎬', '/a', '/a4', '/',
+  ]);
+  assert.equal(find('D:/abc/def').torrents.length, 2);
+  assert.equal(find('D:/abc').downDir, 'D:\\abc');
+  assert.equal(find('D:/').downDir, 'D:\\');
+  assert.equal(find('//server/share/电影').downDir, '\\\\server\\share\\电影');
+  for (const path of ['//server/share/电影', '/server/share/电影', 'abc/def', '/abc/def',
+    '/a|b', '/ab', '/Aa', '/aa', '/<片单>&🎬', '/a', '/a4', '/']) {
+    assert.equal(list.folderView(find(path).nodeid, true).torrents.length, 1, path);
+  }
+});
+
+test('incremental directory changes and removals rebuild only live folder membership', async t => {
+  const { list, mock, refresh, find } = await directoryFixture(t, ['/abc/def', '/abcdef', '/keep']);
+  const id = find('/keep').nodeid;
+  mock.rows[0].downloadDir = '/keep';
+  mock.removed = [2];
+  mock.rows = mock.rows.slice(0, 1);
+  await refresh();
+  assert.equal(find('/abc'), undefined);
+  assert.equal(find('/abcdef'), undefined);
+  assert.equal(find('/keep').nodeid, id);
+  assert.equal(find('/keep').size, 4096);
+  assert.deepEqual(Array.from(find('/keep').torrents, row => row.id), [1, 3]);
+  mock.removed = [1, 3];
+  mock.rows = [];
+  await refresh();
+  assert.equal(Object.keys(list.folders).length, 0);
+});
+
+test('distinct Base64 symbols cannot collapse into a single folder ID', async t => {
+  // The original encoding turned YWE+, YWE/, YWE= and YWE0 all into YWE0.
+  const paths = ['/aa>', '/aa?', '/aa', '/aa4'];
+  const { find } = await directoryFixture(t, paths);
+  assert.equal(new Set(paths.map(path => find(path).nodeid)).size, paths.length);
+  for (const path of paths) assert.equal(find(path).count, 1);
+});
+
+test('mobile can skip the folder index without losing cached paths', async t => {
+  const { client, mock, call } = load(t);
+  client.options.getFolders = false;
+  await call(done => client.init({}, done));
+  await call(done => client.torrents.getallids(done));
+  await call(done => client.torrents.getallids(done));
+  assert.ok(!mock.calls[1].arguments.fields.includes('downloadDir'));
+  assert.equal(client.torrents.all[11].downloadDir, '/demo');
+  assert.equal(Object.keys(client.torrents.folders).length, 0);
 });

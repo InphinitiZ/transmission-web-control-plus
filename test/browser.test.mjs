@@ -138,3 +138,131 @@ for (const fixture of fixtures) {
     assert.deepEqual(errors, []);
   });
 }
+
+for (const fixture of fixtures) {
+  test('Transmission ' + fixture.version + ' • folder selection and refresh in Chrome', async t => {
+    const rpc = await connect(fixture);
+    const origin = 'http://127.0.0.1:' + fixture.port;
+    const token = randomUUID();
+    const base = fixture.directory + '/' + token;
+    const hashes = [];
+    const browser = await chromium.launch({ channel: 'chrome', headless: true });
+    t.after(async () => {
+      await browser.close();
+      if (hashes.length) await rpc('torrent-remove', { ids: hashes, 'delete-local-data': false });
+    });
+    const dirs = ['下载', '下载/电影', '下载电影', '下载/电影/片单', '另一个/电影', '书籍 & <新书>'];
+    const names = dirs.map((_, i) => 'Folders-' + token + '-' + i);
+    for (const [i, dir] of dirs.entries()) {
+      const result = await rpc('torrent-add', {
+        metainfo: metainfo(names[i]), paused: true, 'download-dir': base + '/' + dir,
+      });
+      hashes.push(result['torrent-added'].hashString);
+    }
+    const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1440, height: 900 } });
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route('**/*', route => {
+      const req = route.request();
+      const url = new URL(req.url());
+      if (url.origin !== origin) return route.abort();
+      if (url.pathname.endsWith('/rpc') && req.postData()) {
+        const { method } = JSON.parse(req.postData());
+        if (!['session-get', 'session-stats', 'free-space', 'torrent-get'].includes(method)) {
+          errors.push('Unexpected RPC in folder UI: ' + method);
+          return route.abort();
+        }
+      }
+      return route.continue();
+    });
+    await page.addInitScript(hash => {
+      const key = 'transmission-web-control.system';
+      if (localStorage[key]) return;
+      localStorage[key] = JSON.stringify({
+        defaultSelectNode: 'folders-5LiL6L2955S15b2x', autoReload: false, pageSize: 50,
+        labels: [{ name: '保留标签', color: '#345678' }], labelMaps: { [hash]: [0] },
+      });
+      localStorage['dictionary.folders'] = '/saved';
+    }, hashes[0]);
+
+    const selected = () => page.locator('.tree-node-selected .tree-title');
+    const title = name => page.locator('.tree-title').filter({ hasText: new RegExp('^' + name + ' \\(') });
+    async function rows(indices) {
+      const expected = indices.map(i => names[i]).sort();
+      const actual = await page.evaluate(() => system.control.torrentlist.datagrid('getRows').map(r => r.name).sort());
+      assert.deepEqual(actual, expected);
+    }
+    async function expand() {
+      await page.waitForFunction(() => window.system?.uiIsInitialized);
+      await page.evaluate(() => {
+        const tree = system.panel.left;
+        tree.tree('expandAll', tree.tree('find', 'folders').target);
+      });
+    }
+    async function counts(node, count) {
+      await node.filter({ hasText: '(' + count + ')' }).waitFor();
+      assert.equal(await node.locator('.nav-total-size').textContent(), count ? '[' + count + '.00 KB]' : '[0 B]');
+    }
+    await page.goto(origin + '/transmission/web/index.html?lang=zh-CN');
+    await expand();
+    assert.match(await selected().textContent(), /^全部/);
+    assert.equal(await title('电影').count(), 2);
+    await title('电影').filter({ hasText: '(2)' }).click();
+    await rows([1, 3]);
+    await title('电影').filter({ hasText: '(1)' }).click();
+    await rows([4]);
+    await counts(title('下载电影'), 1);
+    await title('下载电影').click();
+    await rows([2]);
+    await page.locator('.tree-title').filter({ hasText: /^书籍 & <新书>/ }).click();
+    await rows([5]);
+    await counts(title('下载'), 3);
+    await title('下载').click();
+    await rows([0, 1, 3]);
+    assert.equal(await page.evaluate(() => system.currentListDir), base + '/下载');
+
+    // Change only the local preference, with periodic refresh disabled.
+    async function toggleSubfolders() {
+      await page.locator('#toolbar_config').click();
+      await page.locator('#system-config-tabs .tabs-title').filter({ hasText: '额外设置' }).click();
+      await page.locator('#hide-subfolders + .switchbutton').click();
+      await page.locator('#system-config-button-save').click();
+      await page.locator('#system-config-button-save').waitFor({ state: 'hidden' });
+    }
+    await toggleSubfolders();
+    await counts(title('下载'), 1);
+    await rows([0]);
+    await page.reload();
+    await expand();
+    assert.match(await selected().textContent(), /^下载 \(/);
+    await rows([0]);
+    const prefs = await page.evaluate(() => JSON.parse(localStorage['transmission-web-control.system']));
+    assert.equal(prefs.pageSize, 50);
+    assert.equal(prefs.hideSubfolders, true);
+    assert.equal(prefs.labels[0].name, '保留标签');
+    assert.deepEqual(prefs.labelMaps[hashes[0]], [0]);
+    assert.equal(await page.evaluate(() => localStorage['dictionary.folders']), '/saved');
+
+    // Move only a temporary torrent via a separate RPC client, then refresh the open page.
+    await rpc('torrent-set-location', { ids: [hashes[1]], location: base + '/下载', move: false });
+    await page.locator('#toolbar_reload').click();
+    await counts(title('下载'), 2);
+    await rows([0, 1]);
+    await counts(title('另一个'), 0);
+    await title('另一个').click();
+    await rows([]);
+    await toggleSubfolders();
+    await counts(title('另一个'), 1);
+    await rows([4]);
+    await title('片单').click();
+    await rows([3]);
+    await rpc('torrent-remove', { ids: [hashes[3]], 'delete-local-data': false });
+    hashes.splice(3, 1);
+    await page.locator('#toolbar_reload').click();
+    await selected().filter({ hasText: /^全部/ }).waitFor();
+    assert.equal(await title('片单').count(), 0);
+    assert.equal(await title('电影').count(), 1);
+    assert.deepEqual(errors, []);
+  });
+}

@@ -801,7 +801,9 @@
                   break;
               }
 
-              if (value != system.serverConfig[input.id] && value != null) {
+              // Ignore generated EasyUI inputs and browser-only preferences.
+              if (value != null && Object.prototype.hasOwnProperty.call(system.serverConfig, input.id)
+                  && value != system.serverConfig[input.id]) {
                 config[input.id] = value;
               }
             }
@@ -824,12 +826,16 @@
             config['download-dir'] = value;
           }
 
-          system.config.showBTServers = thisDialog.find('#show-bt-servers').prop('checked');
-          system.config.hideSubfolders = thisDialog.find('#hide-subfolders').prop('checked');
-          system.config.simpleCheckMode = thisDialog.find('#simpleCheckMode').prop('checked');
-          system.config.ipInfoToken = thisDialog.find('#ipInfoToken').val();
-          system.config.ipInfoFlagUrl = thisDialog.find('#ipInfoFlagUrl').val();
-          system.config.ipInfoDetailUrl = thisDialog.find('#ipInfoDetailUrl').val();
+          const local = {
+            showBTServers: thisDialog.find('#show-bt-servers').prop('checked'),
+            hideSubfolders: thisDialog.find('#hide-subfolders').prop('checked'),
+            simpleCheckMode: thisDialog.find('#simpleCheckMode').prop('checked'),
+            ipInfoToken: thisDialog.find('#ipInfoToken').val(),
+            ipInfoFlagUrl: thisDialog.find('#ipInfoFlagUrl').val(),
+            ipInfoDetailUrl: thisDialog.find('#ipInfoDetailUrl').val()
+          };
+          const folderFilterChanged = local.hideSubfolders !== system.config.hideSubfolders;
+          const localChanged = Object.keys(local).some(key => local[key] !== system.config[key]);
 
           var _temp = JSON.stringify(system.config.nav);
           for (var key in system.config.nav) {
@@ -888,7 +894,7 @@
           else if (cuslang != system.lang.name) {
             system.changeLanguages(cuslang);
           } else {
-            if (system.dictionary.folders == thisDialog.find('#local-storage-dictionary-folders').val()) {
+            if (!localChanged && !reloadPage && system.dictionary.folders == thisDialog.find('#local-storage-dictionary-folders').val()) {
               thisDialog.find('#system-config-nochange').fadeInAndOut();
               return;
             }
@@ -898,6 +904,7 @@
 
           // Save the local data
           function saveLocalData () {
+            $.extend(system.config, local);
             if (thisDialog.find('#local-storage-dictionary-folders').val().replace(/^\s*[\r\n]/gm, '').length == 0) {
               system.dictionary.folders = '';
             } else {
@@ -907,6 +914,14 @@
             if (reloadPage) {
               location.href = location.href;
             } else {
+              if (folderFilterChanged && system.config.nav.folders) {
+                system.loadFolderList();
+                const node = system.panel.left.tree('getSelected');
+                if (node && node.id.startsWith('folders-')) {
+                  system.panel.left.removeData('currentNodeId');
+                  system.loadTorrentToList({ node });
+                }
+              }
               thisDialog.dialog('close');
             }
           }
