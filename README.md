@@ -1,4 +1,19 @@
-## 注意：项目不再维护
+# Transmission Web Control Plus
+
+这是基于 [栽培者的 Transmission Web Control](https://github.com/ronggang/transmission-web-control) 的社区维护分支。当前为开发版，用于验证构建和测试流程。Transmission 4.x 的实机兼容性仍待验证。
+
+开发环境推荐使用 Node.js 24。在仓库根目录运行以下命令。
+
+```sh
+npm ci
+npm run check
+```
+
+检查通过后，桌面端入口为 `dist/index.html`，移动端入口为 `dist/index.mobile.html`。静态包使用同源的 `../rpc`，测试时由内存中的模拟服务响应。详见[开发说明](DEVELOPMENT.md)和[开发计划](DEVELOPMENT_PLAN.md)。
+
+**以下为原作者的归档说明与历史文档。** 原有安装脚本、下载链接和版本徽章均指向上游项目，请勿用于安装 Plus。
+
+## 上游项目归档说明
 > 因项目时间久远，所涉及的技术已过于陈旧，加上本人已没有精力在本项目上进行更新，现决定归档本项目，大家可以使用其他替代项目。
 >
 > 如您还需要继续使用本项目，目前最好的方式是在 Docker 里使用 2.94 版本，然后设定环境变量指定WebUI，具体可参考（https://www.cnblogs.com/ronggang/p/18788723 ）；或者使用其他已集成的项目。

@@ -1,0 +1,84 @@
+# Transmission Web Control Plus 开发计划
+
+2026-12-12 · 社区维护版 · 首个目标版本 `v1.7.0`
+
+先让老用户能在 Transmission 4.x 上继续用熟悉的界面，能放心地升级和回退。保留桌面端的高密度表格、PT 站点分组和移动端入口。发布包仍是静态文件，使用者无需安装 Node.js 或额外后端。
+
+**第一个里程碑是能试用的 `v1.7.0-alpha.1`**。先让源码稳定生成网页实际加载的文件，再用批量替换 Tracker 验证从复现、修复到打包的全过程。正式版还要修复目录筛选，验证安装与回退。
+
+## 一、从哪里开始
+
+- 以原仓库归档时的 [master · 054e2ed](https://github.com/ronggang/transmission-web-control/commit/054e2edf7ee1ec859cec3ee5661a550481321a27) 为起点，保留 Git 历史、MIT 许可、原作者及第三方声明。将原仓库设为 `upstream`，在 `plus/1.7` 分支开发。首轮在本地完成。
+- 用 [最后发布标签 v1.6.1-update1 · c26a076](https://github.com/ronggang/transmission-web-control/commit/c26a0761e3a8fe3cff2480735ec363dc253c5105) 做行为对照。两个版本的入口、脚本和安装程序均有差异。先记录原版行为，再引入改动。
+- 参考 [uuunit](https://github.com/uuunit/transmission-web-control) 的构建方式和 [helixzz](https://github.com/helixzz/transmission-web-control) 的协议适配。按问题逐项评估，采用外部补丁时记录来源、许可和测试结果。
+
+## 二、按什么顺序做
+
+按一人投入估算，共约 **7–10 个开发日**。前提是能启动隔离的 Transmission 测试实例。真机等待和用户试用时间另计。每项单独提交，复现用例先于修复。
+
+| 顺序 | 工作与预计投入 | 完成标准 |
+| --- | --- | --- |
+| 01 | 建立基线和构建流程，1–2 日 | 在全新工作目录中可以安装锁定的开发依赖、运行测试、生成静态包。桌面和移动入口都从发布包加载成功。 |
+| 02 | 搭建模拟 RPC 与隔离实例，1 日 | 固定测试数据可回放首次加载、增量刷新、任务移除与会话过期。记录原版在两套 4.x 实例上的结果。 |
+| 03 | 修复批量替换 Tracker，2 日 | 通过下方用例 A。生成 `v1.7.0-alpha.1` 本地试用包，附构建记录和已知限制。 |
+| 04 | 修复目录分组和筛选，1 日 | 通过用例 B。两个入口共用的数据处理逻辑有回归测试。 |
+| 05 | 完成 4.x 兼容修复与安装回退，1–2 日 | 通过用例 C、D。在隔离实例演练安装、重复升级、失败回退，形成 `v1.7.0-rc.1`。 |
+| 06 | 验收候选包，1–2 日 | 用同一份候选包跑完测试矩阵，记录结果。通过后准备 `v1.7.0` 静态包、校验值、变更与回退说明。 |
+
+### 01 的具体交付
+
+本地开发版 `1.7.0-dev.0` 已生成。源码、内存模拟 RPC 和两个入口共 6 项检查通过。当前环境使用锁定版本的本机依赖，`npm ci` 仅完成安装预检。联网干净安装、真实浏览器和两套 4.x 隔离实例仍待验证。详细流程见[开发说明](DEVELOPMENT.md)。
+
+- [x] 对比 [桌面入口](https://github.com/ronggang/transmission-web-control/blob/master/src/index.html)、[移动入口](https://github.com/ronggang/transmission-web-control/blob/master/src/index.mobile.html) 引用的 `script/min/` 与源码。例如 `system.js` 定义了 `expandIpInfoUrl`，当前 `system.min.js` 缺少对应逻辑，见 [#638](https://github.com/ronggang/transmission-web-control/issues/638)。记录差异，避免一次重压缩引入未经检查的行为变化。
+- [x] 调整上游忽略 `package.json` 的规则，提交依赖清单和锁文件。使用 npm、esbuild、Node 内置测试工具和 jsdom。开发流程统一为 `npm ci` → `npm test` → `npm run build` → `npm run test:dist`。可通过 `npm run check` 一次执行安装之后的三步。
+- [x] 构建到 `dist/`，自动生成项目自有脚本的压缩文件并更新两个入口的缓存版本。保留第三方资源、模板和语言包。检查资源引用、版本号及关键行为，连续两次干净构建的文件清单和内容哈希应一致。
+- [ ] 用全新环境执行 `npm ci` 和 `npm run check`。已编写 GitHub Actions 工作流，等待首次运行。
+
+## 三、首版验收用例
+
+### A. 批量替换 Tracker · [#630](https://github.com/ronggang/transmission-web-control/issues/630) / [#639](https://github.com/ronggang/transmission-web-control/issues/639)
+
+[原版替换逻辑](https://github.com/ronggang/transmission-web-control/blob/master/src/tr-web-control/script/transmission.torrents.js#L444-L496) 用数组位置代替服务端 Tracker ID。模拟两个任务的首项 ID 分别为 37 和 92，原版为两者都发送了 0。只改 ID 仍可能触发多次回调，导致弹窗提前关闭。
+
+- [ ] 先用上面两条任务复现，再加入同一地址位于不同位置、零匹配、多个分组及部分请求失败的用例。
+- [ ] 按原版规则在全部任务中匹配完整地址，确认前显示受影响的任务数。在 4.x 上预览时读取各任务的 `trackerList`，写入前复核。仅替换匹配行，保留其他地址、顺序和分组空行。内容已变化时跳过并提示。旧版路径按真实 ID 处理。
+- [ ] 所有请求结束后只汇总一次，区分成功、跳过和失败。回读服务端验证，未匹配任务零写入。超时先回读，避免重复写入。测试和日志均使用虚构地址或脱敏值，隐藏 PT passkey。
+
+### B. 目录分组与筛选 · [#648](https://github.com/ronggang/transmission-web-control/issues/648)
+
+原版把路径分段编码后直接拼接。按该算法，`/下载/电影` 与 `/下载电影` 都得到 `folders-5LiL6L2955S15b2x`。筛选时还会去掉路径分隔符。
+
+- [ ] 在 `transmission.torrents.js` 和 `system.js` 共用保留路径层级的标识生成函数。显示文字、节点标识和路径比较分开处理。
+- [ ] 用上述中文路径、`/abc/def` 与 `/abcdef`、同名子目录和反斜杠路径测试。分别验证包含和隐藏子目录时的任务集合、数量、容量及刷新结果。旧节点选中状态失效时回到有效节点，保留标签和其他偏好。
+
+### C. RPC 与核心操作
+
+按 [Transmission 4.1.5 协议说明](https://github.com/transmission/transmission/blob/4.1.5/docs/rpc-spec.md)，4.0 起提供 `trackerList`，4.1 引入 JSON-RPC 2.0。4.x 仍支持旧协议，官方已将其标为弃用。首版暂用旧协议，集中处理版本差异。若目标实例实际拒绝旧协议，优先补齐该实例所需的适配并重新估时。
+
+- [ ] 对照全量加载和 `recently-active` 增量刷新，新增、暂停、恢复、删除测试任务后，列表、速度、计数与服务端一致。空列表、磁力链接元数据未就绪和断线恢复均不应卡住刷新。
+- [ ] 会话失效后更新会话 ID，重试有上限。认证失败、连接中断和 RPC 业务错误均有可见提示，操作按钮恢复可用。
+- [ ] 使用隔离目录和自建测试种子，检查添加、文件选择、详情、限速保存与回读。对 [#649](https://github.com/ronggang/transmission-web-control/issues/649) 记录触发条件，尚未复现前不承诺修复。
+
+### D. 部署、升级与回退 · [#637](https://github.com/ronggang/transmission-web-control/issues/637)
+
+- [ ] 首选独立目录加 `TRANSMISSION_WEB_HOME`，提供 Docker 挂载示例。更新[安装脚本](https://github.com/ronggang/transmission-web-control/blob/master/release/install-tr-control.sh)和页面更新检查，避免从原仓库下载旧版覆盖 Plus。首轮使用本地发布包。
+- [ ] 覆盖显式目录、`web/`、`public_html/`、两个目录并存以及目录不存在。无法唯一确定目标时停止并说明原因。替换前校验文件、备份原界面和自定义配置。重复升级不得覆盖初始备份。
+- [ ] 模拟包损坏、写入失败和手动回退。恢复后核对文件哈希并打开原界面，确认任务及下载数据未变。安装过程仅操作 Web 资源。
+
+## 四、测试矩阵与发布条件
+
+| 环境 | 检查重点 | 首版要求 |
+| --- | --- | --- |
+| Transmission 4.0.5 | 复现 #639，验证 Tracker 分组、目录及基础操作 | 隔离实例必测 |
+| Transmission 4.1.5 | 旧协议兼容、任务刷新、批量操作、升级回退 | 隔离实例必测 |
+| Transmission 2.94 / 3.00 | 旧字段、Tracker ID、基础操作 | 先做模拟回归，单独标记实测状态 |
+| 桌面 Chromium、Firefox | 发布包加载、表格多选、详情、筛选与设置 | 两套 4.x 都执行 |
+| 移动端 WebKit | 移动入口、列表、添加、暂停与恢复 | 记录模拟浏览器和真机的区别 |
+| 群晖 DSM 7、OpenWrt | 套件路径、权限、升级与回退 | 先测目录样例，真机通过后再列为已验证 |
+
+每次验收记录提交号、包哈希、服务端版本、浏览器、步骤、预期和实测结果。**误改任务、配置丢失、无法回退、必测环境核心操作失败，任一项都阻止正式发布。** 只在模拟数据上通过的功能单列说明。全程使用隔离实例和虚构数据。
+
+## 五、首版之后
+
+- **v1.8 候选** · [服务端原生标签与本地标签共存](https://github.com/ronggang/transmission-web-control/issues/640)、JSON-RPC 2.0 适配、大量种子下的刷新性能。根据试用反馈排优先级。
+- **v2.0 评估** · 移动端与桌面端共用逻辑、主题和布局更新。先记录常用操作和性能基线，再决定是否换框架。
