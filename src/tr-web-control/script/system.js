@@ -1,6 +1,6 @@
 // Current system global object
 var system = {
-	version: "1.7.0-alpha.2",
+	version: "1.7.0-rc.1",
 	rootPath: "tr-web-control/",
 	codeupdate: "20261212",
 	configHead: "transmission-web-control",
@@ -59,7 +59,6 @@ var system = {
 	dictionary: {
 		folders: null
 	},
-	checkUpdateScript: "https://api.github.com/repos/ronggang/transmission-web-control/releases/latest",
 	contextMenus: {},
 	panel: null,
 	lang: null,
@@ -325,8 +324,6 @@ var system = {
 		this.initTorrentTable();
 		this.connect();
 		this.initEvent();
-		// Check for updates
-		this.checkUpdate();
 	},
 	/**
 	 * 初始化相关事件
@@ -1316,7 +1313,7 @@ var system = {
 						iconCls: icon,
 						disabled: false
 					});
-					button = null;
+					if (data.result === "success") system.reloadData();
 				});
 			});
 
@@ -1341,7 +1338,7 @@ var system = {
 						iconCls: icon,
 						disabled: false
 					});
-					button = null;
+					if (data.result === "success") system.reloadData();
 				});
 			});
 
@@ -1511,6 +1508,7 @@ var system = {
 			.click(function () {
 				var button = $(this);
 				var options = button.linkbutton("options");
+				const previousIcon = options.iconCls;
 				var enabled = false;
 				if (options.iconCls == "iconfont tr-icon-rocket") {
 					enabled = true;
@@ -1521,7 +1519,8 @@ var system = {
 						"alt-speed-enabled": enabled
 					}
 				}, function (data) {
-					if (data.result == "success") {
+					if (data.result !== "success") button.linkbutton({ iconCls: previousIcon });
+					else {
 						system.serverConfig["alt-speed-enabled"] = enabled;
 						button.linkbutton({
 							iconCls: "iconfont tr-icon-" + (enabled?"woniu":"rocket")//"icon-alt-speed-" + enabled.toString()
@@ -1581,65 +1580,45 @@ var system = {
 		this.panel.statusbar.find("#status_title_uploadspeed").html(this.lang.statusbar.uploadspeed);
 	},
 	// connect to the server
-	connect: function () {
-		this.showStatus(this.lang.system.status.connect, 0);
+	connect: transmission.connectUI,
+	renderSession: function (result, isinit) {
+		system.serverConfig = result;
+		// Version Information
+		$("#status_version").html("Transmission " + system.lang.statusbar.version + result["version"] + ", RPC: " + result["rpc-version"] +
+			", WEB Control: " + system.version + "(" + system.codeupdate + ")");
+		if (result["alt-speed-enabled"] == true) {
+			system.panel.toolbar.find("#toolbar_alt_speed").linkbutton({
+				iconCls: "iconfont tr-icon-woniu"
+			});
+			$("#status_alt_speed").show();
+		} else {
+			system.panel.toolbar.find("#toolbar_alt_speed").linkbutton({
+				iconCls: "iconfont tr-icon-rocket"
+			});
+			$("#status_alt_speed").hide();
+		}
 
-		// When the total torrent number is changed, the torrent information is retrieved
-		transmission.on.torrentCountChange = function () {
-			system.reloadTorrentBaseInfos();
-		};
-		// When submitting an error
-		transmission.on.postError = function () {
-			//system.reloadTorrentBaseInfos();
-		};
-		// Initialize the connection
-		transmission.init({
-			islocal: true
-		}, function () {
-			system.reloadSession(true);
-			system.getServerStatus();
-		});
-	},
-	// Reload the server information
-	reloadSession: function (isinit) {
-		transmission.getSession(function (result) {
-			system.serverConfig = result;
-			// Version Information
-			$("#status_version").html("Transmission " + system.lang.statusbar.version + result["version"] + ", RPC: " + result["rpc-version"] +
-				", WEB Control: " + system.version + "(" + system.codeupdate + ")");
-			if (result["alt-speed-enabled"] == true) {
-				system.panel.toolbar.find("#toolbar_alt_speed").linkbutton({
-					iconCls: "iconfont tr-icon-woniu"
-				});
-				$("#status_alt_speed").show();
-			} else {
-				system.panel.toolbar.find("#toolbar_alt_speed").linkbutton({
-					iconCls: "iconfont tr-icon-rocket"
-				});
-				$("#status_alt_speed").hide();
-			}
+		system.downloadDir = result["download-dir"];
 
-			system.downloadDir = result["download-dir"];
+		// Always push default download dir to the Dirs array
+		if (transmission.downloadDirs.length == 0) {
+			transmission.downloadDirs.push(system.downloadDir);
+		}
 
-			// Always push default download dir to the Dirs array
-			if (transmission.downloadDirs.length == 0) {
-				transmission.downloadDirs.push(system.downloadDir);
-			}
+		// Rpc-version version 15, no longer provide download-dir-free-space parameters, to be obtained from the new method
+		if (parseInt(system.serverConfig["rpc-version"]) >= 15) {
+			transmission.getFreeSpace(system.downloadDir, function (datas) {
+				if (datas.result !== "success") return;
+				system.serverConfig["download-dir-free-space"] = datas.arguments["size-bytes"];
+				system.showFreeSpace(datas.arguments["size-bytes"]);
+			});
+		} else {
+			system.showFreeSpace(system.serverConfig["download-dir-free-space"]);
+		}
 
-			// Rpc-version version 15, no longer provide download-dir-free-space parameters, to be obtained from the new method
-			if (parseInt(system.serverConfig["rpc-version"]) >= 15) {
-				transmission.getFreeSpace(system.downloadDir, function (datas) {
-					system.serverConfig["download-dir-free-space"] = datas.arguments["size-bytes"];
-					system.showFreeSpace(datas.arguments["size-bytes"]);
-				});
-			} else {
-				system.showFreeSpace(system.serverConfig["download-dir-free-space"]);
-			}
-
-			if (isinit) {
-				system.showStatus(system.lang.system.status.connected);
-			}
-		});
+		if (isinit) {
+			system.showStatus(system.lang.system.status.connected);
+		}
 	},
 	showFreeSpace: function (size) {
 		var tmp = size;
@@ -1651,36 +1630,7 @@ var system = {
 		$("#status_freespace").text(system.lang.dialog["system-config"]["download-dir-free-space"] + " " + tmp);
 	},
 	// Retrieve the torrent information again
-	reloadTorrentBaseInfos: function (ids, moreFields) {
-		if (this.reloading) return;
-		clearTimeout(this.autoReloadTimer);
-		this.reloading = true;
-		var oldInfos = {
-			trackers: transmission.trackers,
-			folders: transmission.torrents.folders
-		}
-
-		// Gets all the torrent id information
-		transmission.torrents.getallids(function (resultTorrents) {
-			var ignore = new Array();
-			for (var index in resultTorrents) {
-				var item = resultTorrents[index];
-				ignore.push(item.id);
-			}
-
-			// Error numbered list
-			var errorIds = transmission.torrents.getErrorIds(ignore, true);
-
-			if (errorIds.length > 0) {
-				transmission.torrents.getallids(function () {
-					system.resetTorrentInfos(oldInfos);
-				}, errorIds);
-			} else {
-				system.resetTorrentInfos(oldInfos);
-			}
-		}, ids, moreFields);
-	},
-	// refresh the tree
+	reloadTorrentBaseInfos: transmission.refresh,
 	resetTorrentInfos: function (oldInfos) {
 		this.resetNavTorrentStatus();
 		this.resetNavServers(oldInfos);
@@ -1800,13 +1750,7 @@ var system = {
 			system.control.torrentlist.datagrid("selectRecord", currentTorrentId);
 		}
 
-		system.reloading = false;
 
-		if (system.config.autoReload) {
-			system.autoReloadTimer = setTimeout(function () {
-				system.reloadData();
-			}, system.config.reloadStep);
-		}
 
 		// Total count
 		system.updateTreeNodeText("torrent-all", system.lang.tree.all + this.showNodeMoreInfos(transmission.torrents.count, transmission.torrents.totalSize));
@@ -2002,28 +1946,7 @@ var system = {
 		return result;
 	},
 	// Gets the current state of the server
-	getServerStatus: function () {
-		if (this.reloading) return;
-		clearTimeout(this.autoReloadTimer);
-
-		this.reloading = true;
-		transmission.getStatus(function (data) {
-			system.reloading = false;
-			//system.updateTreeNodeText("torrent-all",system.lang.tree.all+" ("+data["torrentCount"]+")");
-			//system.updateTreeNodeText("paused",system.lang.tree.paused+(data["pausedTorrentCount"]==0?"":" ("+data["pausedTorrentCount"]+")"));
-			//system.updateTreeNodeText("sending",system.lang.tree.sending+(data["activeTorrentCount"]==0?"":" ("+data["activeTorrentCount"]+")"));
-			$("#status_downloadspeed").html(formatSize(data["downloadSpeed"], false, "speed"));
-			$("#status_uploadspeed").html(formatSize(data["uploadSpeed"], false, "speed"));
-			system.serverSessionStats = data;
-			if (data["torrentCount"] == 0) {
-				var serversNode = system.panel.left.tree("find", "servers");
-				if (serversNode) {
-					system.panel.left.tree('remove', serversNode.target);
-				}
-				system.updateTreeNodeText("torrent-all", system.lang.tree.all);
-			}
-		});
-	},
+	getServerStatus: transmission.refresh,
 	// Displays status information
 	showStatus: function (msg, outtime) {
 		if ($("#m_status").panel("options").collapsed) {
@@ -2122,7 +2045,7 @@ var system = {
 				if (config.node.id=="btservers") {
 					torrents = transmission.torrents.btItems;
 				} else {
-					torrents = transmission.trackers[config.node.id].torrents;
+					torrents = transmission.trackers[config.node.id]?.torrents || [];
 				}
 				break;
 			default:
@@ -2547,9 +2470,10 @@ var system = {
 			}, function (data) {
 				if (button) {
 					button.linkbutton({
-						iconCls: icon
+						iconCls: icon, disabled: false
 					});
 				}
+				if (data.result !== "success") return;
 				system.control.torrentlist.datagrid("uncheckAll");
 				system.reloadTorrentBaseInfos();
 			});
@@ -2604,6 +2528,7 @@ var system = {
 		if (!this.panel.attribute.panel("options").collapsed) {
 			//this.panel.attribute.panel({iconCls:"icon-loading"});
 			var torrent = transmission.torrents.all[id];
+			if (!torrent) return;
 			torrent.infoIsLoading = true;
 			var fields = "fileStats,trackerStats,peers,leftUntilDone,status,rateDownload,rateUpload,uploadedEver,uploadRatio,error,errorString,pieces,pieceCount,pieceSize";
 			// If this is the first time to load this torrent information, load more information
@@ -2615,7 +2540,7 @@ var system = {
 			transmission.torrents.getMoreInfos(fields, id, function (result) {
 				torrent.infoIsLoading = false;
 				//system.panel.attribute.panel({iconCls:""});
-				if (result == null) return;
+				if (!result?.length || transmission.torrents.all[id] !== torrent) return;
 				// Merge the currently returned value to the current torrent
 				jQuery.extend(torrent, result[0]);
 				if (system.currentTorrentId == 0 || system.currentTorrentId != id) {
@@ -2943,9 +2868,9 @@ var system = {
 			return;
 		}
 		transmission.torrents.getConfig(torrent.id, function (result) {
-			if (result == null) return;
+			if (!result?.length || system.currentTorrentId !== torrent.id ||
+				transmission.torrents.all[torrent.id] !== torrent) return;
 
-			var torrent = transmission.torrents.all[system.currentTorrentId];
 			// Merge the currently returned value to the current torrent
 			jQuery.extend(torrent, result[0]);
 			if (system.currentTorrentId == 0) return;
@@ -3062,18 +2987,13 @@ var system = {
 	// Reload the data		
 	reloadData: function () {
 		if (this.popoverCount>0) {
-			setTimeout(function(){
+			clearTimeout(this.autoReloadTimer);
+			this.autoReloadTimer = setTimeout(function(){
 				system.reloadData();
 			}, 2000);
 			return;
 		}
-		this.reloadSession();
-		this.reloading = false;
-		this.getServerStatus();
-		this.reloading = false;
-		this.reloadTorrentBaseInfos();
-		// enable all icons
-		// this.checkTorrentRow("all", false);
+		return transmission.refresh();
 	},
 	// Each parent sorts ahead of its children. Use the same live index as
 	// filtering, without rebuilding the tree from historical download choices.
@@ -3170,51 +3090,6 @@ var system = {
 		} else {
 			alert(system.lang["public"]["text-browsers-not-support-features"]);
 		}
-	},
-	checkUpdate: function () {
-		$.ajax({
-			url: this.checkUpdateScript,
-			dataType: "json",
-			success: function (result) {
-				if (result && result.tag_name) {
-					var update = result.created_at.substr(0,10).replace(/-/g,"");
-					var version = result.tag_name;
-					if ($.inArray(version, system.config.ignoreVersion)!=-1) {
-						return;
-					}
-					if (system.codeupdate < update) {
-						$("#area-update-infos").show();
-						$("#msg-updateInfos").html(update + " -> " + result.name);
-						var content = $("<div/>");
-						var html = result.body.replace(/\r\n/g,"<br/>");
-
-						var toolbar = $("<div style='text-align:right;'/>").appendTo(content);
-						$('<a href="https://github.com/ronggang/transmission-web-control/releases/latest" target="_blank" class="easyui-linkbutton" data-options="iconCls:\'iconfont tr-icon-github\'"/>').html(result.name + " ("+update+")").appendTo(toolbar).linkbutton();
-						$("<span/>").html(" ").appendTo(toolbar);
-						$('<a href="https://github.com/ronggang/transmission-web-control/wiki" target="_blank" class="easyui-linkbutton" data-options="iconCls:\'iconfont tr-icon-help\'"/>').html(system.lang["public"]["text-how-to-update"]).appendTo(toolbar).linkbutton();
-						$("<span/>").html(" ").appendTo(toolbar);
-						$('<button onclick="javascript:system.addIgnoreVersion(\''+version+'\');" class="easyui-linkbutton" data-options="iconCls:\'iconfont tr-icon-cancel-checked\'"/>').html(system.lang["public"]["text-ignore-this-version"]).appendTo(toolbar).linkbutton();
-						$("<hr/>").appendTo(content);
-						$("<div/>").html(html).appendTo(content);
-
-						$('#button-download-update').webuiPopover({
-							content: content.html(),
-							backdrop: true
-						});
-					} else {
-						$("#area-update-infos").hide();
-					}
-				}
-			}
-		});
-	},
-	addIgnoreVersion: function(version) {
-		if ($.inArray(version, system.config.ignoreVersion)==-1) {
-			this.config.ignoreVersion.push(version);
-			this.saveConfig();
-		}
-		$('#button-download-update').webuiPopover("hide");
-		$("#area-update-infos").hide();
 	},
 	// Set the language to reload the page		
 	changeLanguages: function (lang) {

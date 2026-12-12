@@ -632,7 +632,7 @@
 							break;
 					}
 
-					if (value!=torrent[input.id]&&value!=null)
+					if (value != null && transmission.torrents.fields.config.split(",").includes(input.id) && value != torrent[input.id])
 					{
 						config[input.id] = value;
 					}
@@ -642,8 +642,7 @@
 			// 如果参数有改变则保存
 			if (!$.isEmptyObject(config))
 			{
-				jQuery.extend(torrent,config);
-				config["ids"] = torrent.id;
+				config["ids"] = [torrent.hashString];
 				$(this).linkbutton({text:system.lang.dialog["system-config"].saving,disabled:true});
 				// 开始设置参数
 				transmission.exec(
@@ -655,6 +654,8 @@
 						thisLayout.find("#torrent-attribute-config-button-save").linkbutton({text:system.lang.dialog["public"]["button-save"],disabled:false});
 						if (data.result=="success")
 						{
+							delete config.ids;
+							jQuery.extend(torrent, config);
 							thisLayout.find("#torrent-attribute-config-saved").fadeInAndOut();
 						}
 					}

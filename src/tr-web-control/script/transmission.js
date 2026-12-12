@@ -9,7 +9,6 @@ var transmission = {
 	rpcpath: "../rpc",
 	fullpath: "",
 	on: {
-		torrentCountChange: null,
 		postError: null
 	},
 	username: "",
@@ -42,109 +41,81 @@ var transmission = {
 	islocal: false,
 	// The list of directories that currently exist
 	downloadDirs: new Array(),
-	getSessionId: function(me, callback) {
-		var settings = {
-			type: "POST",
-			url: this.fullpath,
-			error: function(request, event, settings) {
-				var SessionId = "";
-				if (request.status === 409 && (SessionId = request.getResponseHeader('X-Transmission-Session-Id'))) {
-					me.isInitialized = true;
-					me.SessionId = SessionId;
-					me.headers["X-Transmission-Session-Id"] = SessionId;
-					if (callback) {
-						callback();
-					}
-				}
-			},
-			headers: this.headers
-
-		};
-		jQuery.ajax(settings);
+	// Only a session challenge can cause an RPC to be sent a second time.
+	// Never expose the response body, which may contain private announce URLs.
+	acceptSession: function(request) {
+		const header = "X-Transmission-Session-Id";
+		const id = request.status === 409 && request.getResponseHeader(header);
+		if (!id) return false;
+		this.isInitialized = true;
+		this.SessionId = this.headers[header] = id;
+		return true;
 	},
-	init: function(config, callback) {
+	errorKind: function(request, event) {
+		if (request.status === 401 || request.status === 403) return "auth";
+		if (request.status === 409 || event === "parsererror") return "invalid";
+		return "offline";
+	},
+	init: function(config, callback, onError) {
 		jQuery.extend(this, config);
-
-		/*
-		if (this.fullpath=="")
-		{
-			this.fullpath = this.host + (this.port?":"+this.port:"") + this.path;
-		}*/
 		if (this.username && this.password) {
-			this.headers["Authorization"] = "Basic " + (new Base64()).encode(this.username + ":" + this.password);
+			this.headers.Authorization = "Basic " + new Base64().encode(this.username + ":" + this.password);
 		}
-
 		this.fullpath = this.rpcpath;
-		this.getSessionId(this, callback);
+		this.isInitialized = false;
+		delete this.headers["X-Transmission-Session-Id"];
+		const fail = onError || this.on.postError || jQuery.noop;
+		jQuery.ajax({
+			type: "POST", url: this.fullpath, headers: this.headers, timeout: 15000,
+			success: () => fail("invalid"),
+			error: (request, event) => {
+				if (this.acceptSession(request)) {
+					if (callback) callback();
+				} else fail(this.errorKind(request, event));
+			}
+		});
 	},
-	/**
-	 * 执行指定的命令
-	 * @param  {[type]}   config   [description]
-	 * @param  {Function} callback [description]
-	 * @param  {[type]}   tags     [description]
-	 * @param  {Function} [onError] Handle transport errors locally with a 15s timeout.
-	 * @return {[type]}            [description]
-	 */
 	exec: function(config, callback, tags, onError) {
+		const fail = kind => {
+			if (onError) return onError(kind);
+			if (this.on.postError) this.on.postError(kind);
+			// Legacy actions release their busy state in the completion callback.
+			if (callback) callback({ result: "error", arguments: {} }, tags);
+		};
 		if (!this.isInitialized) {
+			fail("offline");
 			return false;
 		}
-		var data = {
-			method: "",
-			arguments: {},
-			tag: ""
-		};
-
-		jQuery.extend(data, config);
-
-		var renewed = false;
-		var settings = {
-			type: "POST",
-			url: this.fullpath,
-			timeout: onError ? 15000 : 0,
-			dataType: 'json',
-			data: JSON.stringify(data),
-			success: function(resultData, textStatus) {
-				if (callback) {
-					callback(resultData, tags);
-				}
+		let renewed = false;
+		const settings = {
+			type: "POST", url: this.fullpath, headers: this.headers,
+			timeout: 15000, dataType: "json",
+			data: JSON.stringify(jQuery.extend({ arguments: {}, tag: "" }, config)),
+			success: reply => {
+				if (!reply || typeof reply.result !== "string") return fail("invalid");
+				if (reply.result !== "success") return fail("rejected");
+				if (config.method.endsWith("-get") && !reply.arguments) return fail("invalid");
+				if (config.method === "torrent-get" && !Array.isArray(reply.arguments.torrents)) return fail("invalid");
+				if (callback) callback(reply, tags);
 			},
-			error: function(request, event, page) {
-				var SessionId = "";
-				if (!renewed && request.status === 409 && (SessionId = request.getResponseHeader('X-Transmission-Session-Id'))) {
+			error: (request, event) => {
+				if (!renewed && this.acceptSession(request)) {
 					renewed = true;
-					transmission.SessionId = SessionId;
-					transmission.headers["X-Transmission-Session-Id"] = SessionId;
 					jQuery.ajax(settings);
-				} else {
-					if (onError) {
-						onError();
-					} else if (transmission.on.postError) {
-						transmission.on.postError(request);
-					}
-				}
-			},
-			headers: this.headers
+				} else fail(this.errorKind(request, event));
+			}
 		};
 		jQuery.ajax(settings);
 	},
+	rpc: function(method, args = {}) {
+		return new Promise((resolve, reject) => {
+			this.exec({ method, arguments: args }, data => resolve(data.arguments), null,
+				kind => reject(new Error(kind)));
+		});
+	},
 	getStatus: function(callback) {
-		this.exec({
-			method: "session-stats"
-		}, function(data) {
-			if (data.result == "success") {
-				if (callback) {
-					callback(data.arguments);
-				}
-
-				if (transmission.torrents.count != data.arguments.torrentCount || transmission.torrents.activeTorrentCount != data.arguments.activeTorrentCount || transmission.torrents.pausedTorrentCount != data.arguments.pausedTorrentCount) {
-					// Current total number of torrents
-					transmission.torrents.count = data.arguments.torrentCount;
-					transmission.torrents.activeTorrentCount = data.arguments.activeTorrentCount;
-					transmission.torrents.pausedTorrentCount = data.arguments.pausedTorrentCount;
-					transmission._onTorrentCountChange();
-				}
-			}
+		this.exec({ method: "session-stats" }, function(data) {
+			if (data.result === "success" && callback) callback(data.arguments);
 		});
 	},
 	getSession: function(callback) {
@@ -208,14 +179,15 @@ var transmission = {
 	// 从文件内容增加种子
 	addTorrentFromFile: function(file, savePath, paused, callback, filecount) {
 		var fileReader = new FileReader();
-
+		fileReader.onerror = fileReader.onabort = function() {
+			if (transmission.on.postError) transmission.on.postError("invalid");
+			if (callback) callback("error", filecount);
+		};
 		fileReader.onload = function(e) {
 			var contents = e.target.result;
 			var key = "base64,";
 			var index = contents.indexOf(key);
-			if (index == -1) {
-				return;
-			}
+			if (index == -1) return fileReader.onerror();
 			var metainfo = contents.substring(index + key.length);
 
 			transmission.exec({
@@ -238,27 +210,22 @@ var transmission = {
 									torrent: data.arguments["torrent-duplicate"]
 									}, filecount);
 							else
-								callback("error");
+								callback("error", filecount);
 						}
 						break;
 						// 重复的种子
 					case "duplicate torrent":
 						if (callback) {
-							callback("duplicate");
+							callback("duplicate", filecount);
 						}
 						break;
-
+					default:
+						if (callback) callback("error", filecount);
 				}
 			});
 		}
 		fileReader.readAsDataURL(file);
 
-	},
-	_onTorrentCountChange: function() {
-		this.torrents.loadSimpleInfo = false;
-		if (this.on.torrentCountChange) {
-			this.on.torrentCountChange();
-		}
 	},
 	// 删除种子
 	removeTorrent: function(ids, removeData, callback) {

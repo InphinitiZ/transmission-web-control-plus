@@ -167,6 +167,11 @@
 			var isupload = thisDialog.find("#torrent_upload_file")[0].value!="";
 			var autostart = thisDialog.find("#chkautostart").prop("checked");
 
+			const url = thisDialog.find("#torrent_url").val().trim();
+			if (!isupload && !url) {
+				thisDialog.find("#dialog-torrent-add-nosource").fadeInAndOut();
+				return;
+			}
 			if (autostart!=system.serverConfig["start-added-torrents"])
 			{
 				system.serverConfig["start-added-torrents"] = autostart;
@@ -185,19 +190,10 @@
 			var icon = button.linkbutton("options").iconCls;
 			button.linkbutton({disabled:true,iconCls:"icon-loading"});
 			
-			if (thisDialog.find("#set-default-download-dir").prop("checked")&&isnewdir)
-			{
-				updateDownloadDir(dir,function(){
-					if (isupload)
-					{
-						uploadFile(!autostart,function(){
-							button.linkbutton({iconCls:icon,disabled:false});
-						});
-						thisDialog.dialog("close");
-					}
-				});
+			const setDefault = thisDialog.find("#set-default-download-dir").prop("checked") && isnewdir;
+			if (setDefault && (!isupload || system.serverConfig["rpc-version"] >= 15)) {
+				updateDownloadDir(dir);
 			}
-			var url = thisDialog.find("#torrent_url").val();
 			// When there is a file to upload
 			if (isupload)
 			{
@@ -206,11 +202,11 @@
 				{
 					var uploaded = 0;
 					system.uploadTorrentFile("torrent_upload_file",dir,!autostart,function(data,count){
-						button.linkbutton({iconCls:icon,disabled:false});
 						uploaded++;
 						thisDialog.find("#dialog-torrent-add-queue").html(uploaded+"/"+count).show();
 						if (uploaded==count)
 						{
+							button.linkbutton({iconCls:icon,disabled:false});
 							thisDialog.find("#dialog-torrent-add-queue").html("").hide();
 							thisDialog.dialog("close");
 						}
@@ -230,7 +226,7 @@
 						{
 							uploadFile(!autostart,function(){
 								button.linkbutton({iconCls:icon,disabled:false});
-								updateDownloadDir(olddir);
+								if (!setDefault) updateDownloadDir(olddir);
 							});
 							//thisDialog.dialog("close");
 						}
@@ -249,11 +245,6 @@
 				urls = null;
 				thisDialog.dialog("close");
 			}
-			else if(!isupload)
-			{
-				thisDialog.find("#dialog-torrent-add-nosource").fadeInAndOut();
-			}
-			
 		});
 
 		thisDialog.find("#torrent-button-cancel").click(function()
@@ -270,15 +261,13 @@
 					,arguments:{"download-dir":dir}
 				}
 				,function(data){
-					if (data.result=="success")
-					{
-						system.downloadDir = dir;
-						system.serverConfig["download-dir"] = dir;
-						if (callback)
-						{
-							callback();
-						}
+					if (data.result !== "success") {
+						thisDialog.find("#torrent-button-ok").linkbutton({ disabled: false, iconCls: "icon-ok" });
+						return;
 					}
+					system.downloadDir = dir;
+					system.serverConfig["download-dir"] = dir;
+					if (callback) callback();
 				}
 			);
 		}
@@ -305,8 +294,8 @@
 					system.reloadData();
 				}
 				,error:function(data){
-					//alert("error:"+data);
-					console.log("data:",data);
+					thisDialog.find("#torrent-button-ok").linkbutton({ disabled: false, iconCls: "icon-ok" });
+					transmission.on.postError(transmission.errorKind(data));
 				}
 			};
 			$('#torrent_upload_form').ajaxSubmit(options);

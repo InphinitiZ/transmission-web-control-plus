@@ -1,18 +1,21 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { chromium } from 'playwright-core';
+import { chromium, firefox } from 'playwright-core';
 import { connect, fixtures, metainfo } from './lab.mjs';
 
+const browserName = process.env.TWC_ENGINE === 'firefox' ? 'Firefox' : 'Chrome';
+const launch = () => browserName === 'Firefox' ? firefox.launch() : chromium.launch({ channel: 'chrome' });
+
 for (const fixture of fixtures) {
-  test('Transmission ' + fixture.version + ' • Tracker replacement in Chrome', async t => {
+  test('Transmission ' + fixture.version + ' • Tracker replacement in ' + browserName, async t => {
     const rpc = await connect(fixture);
     const origin = 'http://127.0.0.1:' + fixture.port;
     const token = randomUUID();
     const oldUrl = 'https://old.example.invalid/' + token + '/announce';
     const newUrl = 'https://new.example.invalid/' + token + '/announce';
     const hashes = [];
-    const browser = await chromium.launch({ channel: 'chrome', headless: true });
+    const browser = await launch();
     t.after(async () => {
       await browser.close();
       if (hashes.length) await rpc('torrent-remove', { ids: hashes, 'delete-local-data': false });
@@ -140,13 +143,13 @@ for (const fixture of fixtures) {
 }
 
 for (const fixture of fixtures) {
-  test('Transmission ' + fixture.version + ' • folder selection and refresh in Chrome', async t => {
+  test('Transmission ' + fixture.version + ' • folder selection and refresh in ' + browserName, async t => {
     const rpc = await connect(fixture);
     const origin = 'http://127.0.0.1:' + fixture.port;
     const token = randomUUID();
     const base = fixture.directory + '/' + token;
     const hashes = [];
-    const browser = await chromium.launch({ channel: 'chrome', headless: true });
+    const browser = await launch();
     t.after(async () => {
       await browser.close();
       if (hashes.length) await rpc('torrent-remove', { ids: hashes, 'delete-local-data': false });

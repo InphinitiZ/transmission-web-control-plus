@@ -1,6 +1,14 @@
 {
 	"name": "zh-CN",
 	"author": "栽培者, vodek3",
+	"rpc": {
+		"offline": "连接中断，当前数据可能已过期。",
+		"auth": "访问被拒绝，请检查登录状态或权限。",
+		"rejected": "Transmission 拒绝了本次请求。",
+		"invalid": "Transmission 返回的数据无效。",
+		"retry": "重新读取",
+		"close": "关闭"
+	},
 	"system": {
 		"title": "Transmission WEB 控制器",
 		"status": {

@@ -3,7 +3,7 @@
   data-options="fit:true"
   style="width: 100%; height: 100%"
 >
-  <div data-options="region:'left'" style="padding: 3px; border: 0px">
+  <div data-options="region:'center'" style="padding: 3px; border: 0px">
     <div
       id="torrent-speed-limit"
       class="dialog"
@@ -19,7 +19,7 @@
             />
             <label
               id="dialog-torrent-changeSpeedLimit-downloadLimited"
-              for="downloadLimited"
+              for="checkbox-downloadLimited"
             ></label>
           </td>
           <td>
@@ -42,7 +42,7 @@
             />
             <label
               id="dialog-torrent-changeSpeedLimit-uploadLimited"
-              for="uploadLimited"
+              for="checkbox-uploadLimited"
             ></label>
           </td>
           <td>
@@ -99,168 +99,71 @@
   </div>
 </div>
 
-<script type="text/javascript">
-  (function (thisDialog) {
-    var title = "downloadLimited,uploadLimited,peer-limit,seedRatioMode,seedIdleMode,doneDate,seedTime".split(
-      ","
-    );
+<script>
+(function (dialog) {
+  const button = dialog.find("#torrent-button-ok");
+  const ids = [].concat(dialog.data("ids"));
+  const hashes = ids.map(id => transmission.torrents.all[id]?.hashString);
+  if (!hashes.length || hashes.some(hash => !/^[0-9a-f]{40}$/i.test(hash))) {
+    dialog.dialog("close");
+    return;
+  }
+  const flags = ["downloadLimited", "uploadLimited"];
+  const numbers = ["downloadLimit", "uploadLimit", "peer-limit"];
+  const checkbox = key => dialog.find("#checkbox-" + key);
+  const number = key => dialog.find("#text-" + key);
+  for (const key of [...flags, "peer-limit"]) {
+    dialog.find("#dialog-torrent-changeSpeedLimit-" + key).text(system.lang.dialog["torrent-changeSpeedLimit"][key]);
+  }
+  dialog.find("#torrent-button-cancel").text(system.lang.dialog.public["button-cancel"])
+    .on("click", () => dialog.dialog("close"));
+  button.text(system.lang.dialog.public["button-ok"]).linkbutton({ disabled: true });
 
-    var ids = thisDialog.data("ids");
-
-    var allIds = new Array();
-    var issimple = false;
-    var torrent = null;
-    var recheck = false;
-    if (typeof ids == "object") {
-      torrent = transmission.torrents.all[ids[0]];
-    } else {
-      torrent = transmission.torrents.all[ids];
-      issimple = true;
+  const fields = ["hashString", ...flags, ...numbers];
+  const read = () => transmission.rpc("torrent-get", { ids: hashes, fields });
+  read().then(({ torrents }) => {
+    if (torrents.length !== hashes.length) throw new Error("invalid");
+    const initial = torrents.find(row => row.hashString === hashes[0]);
+    // Mixed settings are left untouched until the user explicitly edits them.
+    for (const key of flags) {
+      checkbox(key).prop("checked", initial[key]).prop("indeterminate", torrents.some(row => row[key] !== initial[key]));
     }
-
-    if (!torrent) {
-      thisDialog.dialog("close");
-      return;
+    for (const key of numbers) {
+      const mixed = torrents.some(row => row[key] !== initial[key]);
+      number(key).numberspinner({ min: 0, precision: 0 }).numberspinner("setValue", mixed ? "" : initial[key]);
     }
-
-    //初始化label
-    $.each(title, function (i, item) {
-      thisDialog
-        .find("#dialog-torrent-changeSpeedLimit-" + item)
-        .html(system.lang.dialog["torrent-changeSpeedLimit"][item]);
-    });
-
-    //初始化按钮
-    title = "button-ok,button-cancel".split(",");
-    $.each(title, function (i, item) {
-      thisDialog
-        .find("#torrent-" + item)
-        .html(system.lang.dialog["public"][item]);
-    });
-
-    $.ajaxSettings.async = false;
-    //初始化界面数据，获取第一个种子的信息
-    transmission.torrents.getConfig(ids[0], function (result) {
-      //debugger;
-
-      if (result == null) return;
-
-      var cur_torrent = result[0];
-      thisDialog
-        .find("#checkbox-downloadLimited")
-        .prop("checked", cur_torrent.downloadLimited);
-      thisDialog
-        .find("#checkbox-uploadLimited")
-        .prop("checked", cur_torrent.uploadLimited);
-      thisDialog.find("#text-downloadLimit").val(cur_torrent.downloadLimit);
-      thisDialog.find("#text-uploadLimit").val(cur_torrent.uploadLimit);
-      thisDialog.find("#text-peer-limit").val(cur_torrent["peer-limit"]);
-    });
-
-    //debugger;
-
-    $.ajaxSettings.async = true;
-    // 确认
-
-    thisDialog.find("#torrent-button-ok").click(function () {
-      var ids = thisDialog.data("ids");
-      if (ids.length == 0) {
-        return;
+    button.linkbutton("enable").on("click", async function () {
+      const patch = {};
+      for (const key of flags) {
+        if (checkbox(key).prop("indeterminate")) continue;
+        const value = checkbox(key).prop("checked");
+        if (torrents.some(row => row[key] !== value)) patch[key] = value;
       }
-
-      //获取界面设置值，并写入config
-      var torrent = transmission.torrents.all[ids[0]];
-      var inputs = thisDialog.find("#torrent-speed-limit").find("input");
-      var config = {};
-      var value = null;
-      for (var key in inputs) {
-        var input = inputs[key];
-        value = null;
-        if (input.id != undefined && input.id != "") {
-          switch (input.type) {
-            case "checkbox":
-              switch (input.id) {
-                //
-                case "seedIdleMode":
-                case "seedRatioMode":
-                  value = $(input).data("_tag");
-                  break;
-                default:
-                  value = input.checked;
-                  break;
-              }
-              break;
-            default:
-              value = $.isNumeric(input.value)
-                ? parseFloat(input.value)
-                : input.value;
-              break;
-          }
-
-          if (value != torrent[input.id] && value != null) {
-            config[
-              input.id.replace("text-", "").replace("checkbox-", "")
-            ] = value;
-          }
+      for (const key of numbers) {
+        const value = number(key).numberspinner("getValue");
+        if (value !== "" && torrents.some(row => row[key] !== Number(value))) patch[key] = Number(value);
+      }
+      if (!Object.keys(patch).length) return dialog.dialog("close");
+      button.linkbutton("disable");
+      try {
+        await transmission.rpc("torrent-set", { ids: hashes, ...patch });
+        const saved = await read();
+        if (saved.torrents.length !== hashes.length ||
+            saved.torrents.some(row => Object.keys(patch).some(key => row[key] !== patch[key]))) {
+          throw new Error("invalid");
         }
+        if (button.closest("body").length) {
+          system.control.torrentlist.datagrid("uncheckAll");
+          dialog.dialog("close");
+        }
+      } catch (error) {
+        transmission.on.postError(error.message);
+        button.linkbutton("enable");
       }
-
-      //debugger;
-      //设置为同步
-      $.ajaxSettings.async = false;
-      for (var i = 0; i < ids.length; i++) {
-        config["ids"] = ids[i];;
-        // var index = i + 1;
-        // $(this).linkbutton({
-        //   text:
-        //     system.lang.dialog["system-config"].saving +
-        //     "(" +
-        //     index +
-        //     "/" +
-        //     ids.length +
-        //     ")",
-        //   disabled: true,
-        // });
-
-        // 开始设置参数
-        transmission.exec(
-          {
-            method: "torrent-set",
-            arguments: config,
-          },
-          function (data) {
-            if (data.result == "success") {
-            } else {
-              button.linkbutton({ iconCls: icon, disabled: false });
-              $.messager.alert(
-                "",
-                system.lang.error["data-post-error"] + ": " + data.result,
-                "error"
-              );
-            }
-          }
-        );
-      }
-      $.ajaxSettings.async = true; //变回异步
-
-      //修改按钮文本
-      // thisDialog.find("#torrent-attribute-config-button-save").linkbutton({
-      //   text: system.lang.dialog["public"]["button-save"],
-      //   disabled: false,
-      // });
-
-      //清空种子选择状态
-      system.control.torrentlist.datagrid("uncheckAll");
-
-      //刷新种子
-      //system.reloadTorrentBaseInfos();
-
-      //关闭弹窗
-      thisDialog.dialog("close");
     });
-
-    thisDialog.find("#torrent-button-cancel").click(function () {
-      thisDialog.dialog("close");
-    });
-  })($("#dialog-torrent-changeSpeedLimit"));
+  }).catch(error => {
+    transmission.on.postError(error.message);
+    dialog.dialog("close");
+  });
+})($("#dialog-torrent-changeSpeedLimit"));
 </script>

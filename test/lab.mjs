@@ -14,8 +14,10 @@ export async function connect({ port, version, rpc, directory }) {
     redirect: 'error', signal: AbortSignal.timeout(5000), ...options,
   });
   for (const file of ['index.html', 'index.mobile.html', 'tr-web-control/script/min/system.min.js',
+    'tr-web-control/script/min/refresh.min.js', 'tr-web-control/script/min/transmission.min.js',
     'tr-web-control/script/min/transmission.torrents.min.js', 'tr-web-control/template/dialog-system-replaceTracker.html',
-    'tr-web-control/template/dialog-system-config.html']) {
+    'tr-web-control/template/dialog-system-config.html', 'tr-web-control/template/dialog-torrent-changeSpeedLimit.html',
+    'tr-web-control/template/dialog-torrent-add.html', 'tr-web-control/template/torrent-attribute.html', 'tr-web-control/script/min/system.mobile.min.js']) {
     const response = await request('web/' + file);
     assert.equal(response.status, 200, base + file);
     const bytes = Buffer.from(await response.arrayBuffer());

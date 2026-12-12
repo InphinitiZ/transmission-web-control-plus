@@ -23,7 +23,7 @@ function load(t) {
     assert.equal(results.length, 1, 'expected one completion');
     return results[0];
   }
-  return { client, mock, call };
+  return { client, mock, window, call };
 }
 
 test('session negotiation and a renewed session after HTTP 409', async t => {
@@ -147,4 +147,87 @@ test('mobile can skip the folder index without losing cached paths', async t => 
   assert.ok(!mock.calls[1].arguments.fields.includes('downloadDir'));
   assert.equal(client.torrents.all[11].downloadDir, '/demo');
   assert.equal(Object.keys(client.torrents.folders).length, 0);
+});
+
+test('failed refresh keeps the last snapshot and recovery replaces stale rows', async t => {
+  const { client, mock, call } = load(t);
+  await call(done => client.init({}, done));
+  const list = client.torrents;
+  await call(done => list.getallids(done));
+  mock.intercept = (_, complete) => {
+    complete(503, 'Unavailable');
+    return true;
+  };
+  await assert.rejects(list.getallids(), /offline/);
+  assert.equal(list.count, 2);
+  mock.intercept = null;
+  mock.rows = [];
+  await list.getallids(null, undefined, undefined, true);
+  assert.equal(mock.calls.at(-1).arguments.ids, undefined);
+  assert.equal(list.count, 0);
+  assert.deepEqual(Object.keys(list.all), []);
+  assert.deepEqual(Object.keys(list.datas), []);
+  mock.rows = [{ id: 42, name: 'magnet', hashString: 'f'.repeat(40), status: 0, totalSize: 0,
+    error: 0, uploadRatio: -1, rateDownload: 0, rateUpload: 0, leftUntilDone: 0 }];
+  await list.getallids();
+  assert.equal(list.count, 1);
+  assert.equal(list.all[42].hashString, 'f'.repeat(40));
+  assert.equal(list.totalSize, 0);
+});
+
+test('RPC transport handles auth, timeout, rejection and malformed replies without repeating a write', async t => {
+  const { client, mock, call } = load(t);
+  await call(done => client.init({}, done));
+  for (const [status, payload, kind] of [
+    [401, '', 'auth'], [403, '', 'auth'], [0, '', 'offline'], [502, '', 'offline'],
+    [200, '{"result":"sensitive URL"}', 'rejected'], [200, 'null', 'invalid'], [200, 'bad', 'invalid'],
+  ]) {
+    const count = mock.calls.length;
+    mock.intercept = (_, complete) => {
+      complete(status, status ? 'response' : 'timeout', { text: payload });
+      return true;
+    };
+    await assert.rejects(client.rpc('torrent-stop', { ids: [11] }), { message: kind });
+    assert.equal(mock.calls.length, count + 1);
+  }
+});
+
+test('desktop and mobile polling can start empty, recover and coalesce overlapping reads', async t => {
+  const { client, mock, window } = load(t);
+  const original = mock.rows;
+  mock.rows = [];
+  let renders = 0;
+  const ui = window.system = {
+    config: { autoReload: false }, lang: { rpc: { offline: 'Offline', retry: 'Retry' } },
+    renderSession(session) { this.serverConfig = session; },
+    resetTorrentInfos() { renders++; },
+    reloadData: () => client.refresh(),
+  };
+  window.eval(readFileSync('src/tr-web-control/script/refresh.js', 'utf8'));
+  await client.connectUI();
+  assert.equal(renders, 1);
+  assert.equal(client.torrents.count, 0);
+  mock.rows = original;
+  await client.refresh();
+  assert.equal(client.torrents.count, 2);
+  assert.equal(ui.serverSessionStats.downloadSpeed, 256);
+  mock.intercept = (req, complete) => {
+    if (req.method === 'torrent-get') {
+      complete(0, 'timeout');
+      return true;
+    }
+  };
+  await client.refresh();
+  assert.equal(ui.reloading, false);
+  assert.equal(renders, 2);
+  assert.ok(window.document.querySelector('#rpc-connection-error'));
+  mock.intercept = null;
+  await Promise.all([client.refresh(), client.refresh(), client.refresh()]);
+  assert.equal(renders, 3);
+  assert.equal(mock.calls.at(-1).arguments.ids, undefined);
+  assert.equal(window.document.querySelector('#rpc-connection-error'), null);
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.equal(renders, 4);
+  assert.equal(mock.calls.at(-1).arguments.ids, 'recently-active');
+  assert.deepEqual(mock.errors, []);
 });

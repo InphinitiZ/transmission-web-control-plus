@@ -8,7 +8,7 @@ const root = join(import.meta.dirname, '..');
 const source = join(root, 'src');
 const { version } = JSON.parse(readFileSync(join(root, 'package.json')));
 const scripts = 'tr-web-control/script';
-const modules = ['public', 'transmission', 'transmission.torrents', 'system', 'system.mobile'];
+const modules = ['public', 'transmission', 'transmission.torrents', 'refresh', 'system', 'system.mobile'];
 
 export function build(output) {
   // Source entries load editable scripts. The distribution uses only their fresh builds.

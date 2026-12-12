@@ -11,12 +11,11 @@ transmission.torrents = {
 	status: {},
 	count: 0,
 	totalSize: 0,
-	loadSimpleInfo: false,
 	activeTorrentCount: 0,
 	pausedTorrentCount: 0,
 	fields: {
 		base: "id,name,status,hashString,totalSize,percentDone,addedDate,trackerStats,leftUntilDone,rateDownload,rateUpload,recheckProgress" + ",rateDownload,rateUpload,peersGettingFromUs,peersSendingToUs,uploadRatio,uploadedEver,downloadedEver,downloadDir,error,errorString,doneDate,queuePosition,activityDate",
-		status: "id,name,status,totalSize,percentDone,trackerStats,leftUntilDone,rateDownload,rateUpload,recheckProgress" + ",rateDownload,rateUpload,peersGettingFromUs,peersSendingToUs,uploadRatio,uploadedEver,downloadedEver,error,errorString,doneDate,queuePosition,activityDate",
+		status: "id,name,status,hashString,addedDate,totalSize,percentDone,trackerStats,leftUntilDone,rateDownload,rateUpload,recheckProgress" + ",rateDownload,rateUpload,peersGettingFromUs,peersSendingToUs,uploadRatio,uploadedEver,downloadedEver,error,errorString,doneDate,queuePosition,activityDate",
 		config: "id,name,downloadLimit,downloadLimited,peer-limit,seedIdleLimit,seedIdleMode,seedRatioLimit,seedRatioMode,uploadLimit,uploadLimited"
 	},
 	// List of all the torrents that have been acquired
@@ -25,61 +24,30 @@ transmission.torrents = {
 	recently: null,
 	// The recently removed seed
 	removed: null,
-	// Whether the torrents are being changed
-	isRecentlyActive: false,
-	// New torrents
-	newIds: new Array(),
-	btItems: [],
-	getallids: function(callback, ids, moreFields) {
-		var tmp = this.fields.base;
-		if (this.loadSimpleInfo && this.all)
-			tmp = this.fields.status;
-
-		var fields = tmp.split(",");
-		// A second client can move an existing torrent between refreshes.
-		if (transmission.options.getFolders && !fields.includes("downloadDir")) fields.push("downloadDir");
-		if ($.isArray(moreFields)) {
-			$.unique($.merge(fields, moreFields));
-		}
-		var args = {
-			fields: fields
-		};
-
-
-		this.isRecentlyActive = false;
-		// If it has been acquired
-		if (this.all && ids == undefined) {
-			args["ids"] = "recently-active";
-			this.isRecentlyActive = true;
-		} else if (ids) {
-			args["ids"] = ids;
-		}
-		if (!this.all) {
+	// Apply a snapshot only after a successful read. A reconnect needs a full
+	// snapshot because recently-active may no longer include older removals.
+	getallids: async function(callback, ids, moreFields, forceFull = false) {
+		const full = forceFull || !this.all;
+		const incremental = !full && ids == null;
+		const fields = (full ? this.fields.base : this.fields.status).split(",");
+		if (transmission.options.getFolders) fields.push("downloadDir");
+		const args = { fields: [...new Set(fields.concat(moreFields || []))] };
+		if (!full) args.ids = incremental ? "recently-active" : ids;
+		const data = await transmission.rpc("torrent-get", args);
+		if (!data || !Array.isArray(data.torrents) || data.torrents.some(row =>
+			!row || !Number.isInteger(row.id) || typeof row.name !== "string" ||
+			!Number.isFinite(row.totalSize) || !Number.isInteger(row.status)) ||
+			(data.removed != null && !Array.isArray(data.removed))) throw new Error("invalid");
+		if (full) {
 			this.all = {};
+			this.datas = {};
 		}
-		transmission.exec({
-			method: "torrent-get",
-			arguments: args
-		}, function(data) {
-			if (data.result == "success") {
-				transmission.torrents.newIds.length = 0;
-				transmission.torrents.loadSimpleInfo = true;
-				transmission.torrents.recently = data.arguments.torrents;
-				transmission.torrents.removed = data.arguments.removed;
-				transmission.torrents.splitid();
-				if (callback) {
-					callback(data.arguments.torrents);
-				}
-			} else {
-				transmission.torrents.datas = null;
-				if (callback) {
-					callback(null);
-				}
-			}
-
-		});
+		this.recently = data.torrents;
+		this.removed = data.removed || [];
+		this.splitid();
+		if (callback) callback(data.torrents);
+		return data.torrents;
 	},
-	// The IDs are sorted according to the torrent status
 	splitid: function() {
 		// Downloading
 		this.downloading = new Array();
@@ -136,10 +104,6 @@ transmission.torrents = {
 				delete this.datas[index];
 
 				continue;
-			}
-			// If the current torrent is being acquired and there is no such torrent in the previous torrent list, that is, the new torrent needs to be reloaded with the basic information
-			if (this.isRecentlyActive && !this.all[item.id]) {
-				this.newIds.push(item.id);
 			}
 			item = $.extend(this.all[item.id], item);
 			// 没有活动数据时，将分享率标记为 -1
@@ -205,10 +169,6 @@ transmission.torrents = {
 		}
 		transmission.downloadDirs = transmission.downloadDirs.sort();
 
-		// If there a need to acquire new seeds
-		if (this.newIds.length > 0) {
-			this.getallids(null, this.newIds);
-		}
 	},
 	// Build each prefix once. Labels and native download paths are separate from
 	// the normalized path used for matching and its URL-safe EasyUI identifier.
@@ -252,7 +212,7 @@ transmission.torrents = {
 		return folder && hideSubfolders ? folder.direct : folder;
 	},
 	addTracker: function(item) {
-		var trackerStats = item.trackerStats;
+		var trackerStats = Array.isArray(item.trackerStats) ? item.trackerStats : [];
 		var trackers = [];
 
 		item.leecherCount = 0;
@@ -262,7 +222,7 @@ transmission.torrents = {
 			var warnings = [];
 			for (var index in trackerStats) {
 				var trackerInfo = trackerStats[index];
-				var lastResult = trackerInfo.lastAnnounceResult.toLowerCase();
+				var lastResult = (trackerInfo.lastAnnounceResult || "").toLowerCase();
 				var hostName = trackerInfo.host.getHostName();
 				var trackerUrl = hostName.split(".");
 				if ($.inArray(trackerUrl[0], "www,tracker,announce".split(",")) != -1) {
@@ -474,17 +434,7 @@ transmission.torrents = {
 
 		const modern = rpcVersion >= 17;
 		const field = modern ? 'trackerList' : 'trackers';
-		function request(method, args) {
-			return new Promise((resolve, reject) => {
-				// RPC messages may contain private announce URLs. Never forward them to the dialog.
-				const fail = () => reject(new Error('rpc'));
-				const sent = transmission.exec({ method, arguments: args }, data => {
-					if (data && data.result === 'success') resolve(data.arguments);
-					else fail();
-				}, null, fail);
-				if (sent === false) fail();
-			});
-		}
+		const request = (method, args) => transmission.rpc(method, args);
 
 		// Keep tier boundaries (empty lines) and all unrelated addresses in order.
 		function list(row) {

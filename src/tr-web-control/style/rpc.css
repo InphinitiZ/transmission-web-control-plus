@@ -1,0 +1,32 @@
+.rpc-notice {
+	position: fixed;
+	z-index: 100000;
+	bottom: 12px;
+	left: 50%;
+	transform: translateX(-50%);
+	box-sizing: border-box;
+	width: max-content;
+	max-width: calc(100% - 24px);
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 10px 14px;
+	border-radius: 5px;
+	background: #802f20;
+	color: white;
+	font: 14px/1.5 sans-serif;
+	text-shadow: none;
+}
+.rpc-notice button {
+	width: auto;
+	margin: 0;
+	padding: 5px 10px;
+	background: white;
+	color: #522219;
+	border: 0;
+	border-radius: 3px;
+	font: inherit;
+	white-space: nowrap;
+	cursor: pointer;
+}
+body:has(#rpc-connection-error) #rpc-action-error { bottom: 100px; }

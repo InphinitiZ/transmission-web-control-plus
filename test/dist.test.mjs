@@ -56,7 +56,7 @@ for (const entry of ['index.html', 'index.mobile.html']) {
     t.after(() => window.close());
     const { document } = window;
     const desktop = entry === 'index.html';
-    for (const module of ['public', 'transmission', 'transmission.torrents', desktop ? 'system' : 'system.mobile']) {
+    for (const module of ['public', 'transmission', 'transmission.torrents', 'refresh', desktop ? 'system' : 'system.mobile']) {
       assert.ok(document.querySelector(`script[src^="tr-web-control/script/min/${module}.min.js?v="]`), module);
     }
     if (!desktop) window.scrollTo = () => {}; // jsdom has no viewport.

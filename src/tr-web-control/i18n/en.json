@@ -1,6 +1,14 @@
 {
 	"name": "en",
 	"author": "ronggang, ASAPHAANING, vodek3, DarkAlexWang, Mark eM",
+	"rpc": {
+		"offline": "Connection lost. Displayed data may be out of date.",
+		"auth": "Access denied. Check your login or permissions.",
+		"rejected": "Transmission rejected the request.",
+		"invalid": "Invalid response from Transmission.",
+		"retry": "Refresh",
+		"close": "Dismiss"
+	},
 	"system": {
 		"title": "Transmission WEB Control",
 		"status": {

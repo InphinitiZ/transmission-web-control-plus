@@ -35,6 +35,7 @@
 	<script type="text/javascript" src="tr-web-control/script/other/ua-parser.min.js?v=20200914"></script>
 	<script type="text/javascript" src="tr-web-control/script/transmission.js"></script>
 	<script type="text/javascript" src="tr-web-control/script/transmission.torrents.js"></script>
+	<script type="text/javascript" src="tr-web-control/script/refresh.js"></script>
 	<script type="text/javascript" src="tr-web-control/script/system.js"></script>
 	<script type="text/javascript" src="tr-web-control/config.js?v=20200914"></script>
 	<script type="text/javascript" src="tr-web-control/plugin.js?v=20261212"></script>
@@ -44,6 +45,7 @@
 			location.href = "index.mobile.html";
 		}
 	</script>
+	<link rel="stylesheet" type="text/css" href="tr-web-control/style/rpc.css" />
 </head>
 
 <body>
@@ -52,11 +54,6 @@
 			<div class="easyui-layout" data-options="fit:true">
 				<div id="m_title_layout" data-options="region:'center'" border="0">
 					<img id="logo" src="tr-web-control/logo.png" width="180" height="50"/><span id="m_title" style="padding:10px;display:none;"></span>
-					<span id="area-update-infos" style="display:none;padding: 13px;position: absolute;background-color: #ffe48c;">
-						<span id="msg-updateInfos" style="color:#ff3232;"></span>
-						<a id="button-download-update" href="" class="easyui-linkbutton"
-							data-options="iconCls:'iconfont tr-icon-help'"><span system-lang="public['text-have-update']"></span></a>
-					</span>
 					<div style="float:right;padding:13px;">
 						<span>Theme: </span>
 						<!-- 切换主题 -->
@@ -65,11 +62,6 @@
 						<a id="toolbar_mobile" href="javascript:location.href = 'index.mobile.html';" class="easyui-linkbutton"
 							data-options="iconCls:'icon-mobile',plain:true" system-tip-lang="toolbar.tip['ui-mobile']"><span
 								system-lang="toolbar['ui-mobile']"></span></a>
-						<span class="button-split">|</span>
-						<!-- 切换到原版 -->
-						<a id="" href="javascript:location.href = 'index.original.html';" class="easyui-linkbutton"
-							data-options="iconCls:'icon-transmission',plain:true" system-tip-lang="toolbar.tip['ui-original']"><span
-								system-lang="toolbar['ui-original']"></span></a>
 						<span class="button-split">|</span>
 						<!-- 关于 -->
 						<a id="toolbar_about" href="javascript:void(0);"

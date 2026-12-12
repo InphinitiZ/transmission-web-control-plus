@@ -70,9 +70,6 @@ export function mockTransport(window, directory) {
         try {
           const url = new URL(options.url, window.location.href);
           const json = data => complete(200, 'OK', { text: JSON.stringify(data) }, 'Content-Type: application/json');
-          if (url.href.startsWith('https://api.github.com/repos/ronggang/transmission-web-control/releases/latest')) {
-            return json({});
-          }
           assert.equal(url.origin, window.location.origin);
           if (url.pathname === '/transmission/rpc') {
             assert.equal(options.type, 'POST');

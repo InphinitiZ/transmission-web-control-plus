@@ -752,7 +752,7 @@
         });
 
         // 保存参数
-        thisDialog.find('#system-config-button-save').click(function () {
+        thisDialog.find('#system-config-button-save').click(async function () {
           var inputs = thisDialog.find('input');
           var config = {};
           var days = new Array();
@@ -853,41 +853,19 @@
               text: system.lang.dialog['system-config'].saving,
               disabled: true
             });
-            // Start setting parameters
-            transmission.exec({
-              method: 'session-set',
-              arguments: config
-            }, function (data) {
-              if (data.result == 'success') {
-                // Once the settings are successful, regain the current parameters
-                transmission.exec({
-                  method: 'session-get'
-                }, function (data) {
-                  if (data.result == 'success') {
-                    system.serverConfig = data.arguments;
-                    $('#status_version').html(system.lang.statusbar.version + data.arguments['version']);
-                    if (data.arguments['alt-speed-enabled'] == true) {
-                      system.panel.toolbar.find('#toolbar_alt_speed').linkbutton({
-                        iconCls: 'icon-alt-speed-true'
-                      });
-                      $('#status_alt_speed').show();
-                    } else {
-                      system.panel.toolbar.find('#toolbar_alt_speed').linkbutton({
-                        iconCls: 'icon-alt-speed-false'
-                      });
-                      $('#status_alt_speed').hide();
-                    }
-
-                    system.downloadDir = data.arguments['download-dir'];
-                    saveLocalData();
-
-                    if (cuslang != system.lang.name) {
-                      system.changeLanguages(cuslang);
-                    }
-                  }
-                });
-              }
-            });
+            const save = $(this);
+            try {
+              await transmission.rpc('session-set', config);
+              const session = await transmission.rpc('session-get');
+              if (!session || !session['rpc-version']) throw new Error('invalid');
+              system.renderSession(session, false);
+              saveLocalData();
+              if (cuslang != system.lang.name) system.changeLanguages(cuslang);
+            } catch (error) {
+              transmission.on.postError(error.message);
+            } finally {
+              save.linkbutton({ text: system.lang.dialog.public['button-save'], disabled: false });
+            }
             return;
           }
           // If the language changes, reload the page

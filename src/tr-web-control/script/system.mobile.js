@@ -2,7 +2,7 @@
 	移动版
 */
 var system = {
-	version: "1.7.0-alpha.2",
+	version: "1.7.0-rc.1",
 	rootPath: "tr-web-control/",
 	codeupdate: "20261212",
 	configHead: "transmission-web-control",
@@ -62,7 +62,7 @@ var system = {
 		// 统一使用 _ 替代 -
 		lang = lang.replace("-", "_");
 
-		$.getJSON(system.rootPath + "i18n/" + lang + ".json", function (result) {
+		$.getJSON(system.rootPath + "i18n/" + lang + ".json?v=" + system.version, function (result) {
 			if (result) {
 				system.lang = $.extend(true, system.defaultLang, result);
 			}
@@ -117,45 +117,27 @@ var system = {
 		window.localStorage[key] = value;
 	},
 	// 连接服务器		
-	connect: function () {
-		// 当种子总数发生变化时，重新获取种子信息
-		transmission.on.torrentCountChange = function () {
-			system.reloadTorrentBaseInfos();
-		};
-		// 提交错误时
-		transmission.on.postError = function () {
-			//system.reloadTorrentBaseInfos();
-		};
-		// 初始化连接
-		transmission.init({
-			islocal: true
-		}, function () {
-			system.reloadSession(true);
-			system.getServerStatus();
-		});
-	},
-	// 重新加载服务器信息		
-	reloadSession: function (isinit) {
-		transmission.getSession(function (result) {
-			system.serverConfig = result;
-			if (result["alt-speed-enabled"] == true) {
-				$("#status_alt_speed").show();
-			} else {
-				$("#status_alt_speed").hide();
-			}
+	connect: transmission.connectUI,
+	renderSession: function (result, isinit) {
+		system.serverConfig = result;
+		if (result["alt-speed-enabled"] == true) {
+			$("#status_alt_speed").show();
+		} else {
+			$("#status_alt_speed").hide();
+		}
 
-			system.downloadDir = result["download-dir"];
+		system.downloadDir = result["download-dir"];
 
-			// rpc-version 版本为 15 起，不再提供 download-dir-free-space 参数，需从新的方法获取
-			if (parseInt(system.serverConfig["rpc-version"]) >= 15) {
-				transmission.getFreeSpace(system.downloadDir, function (result) {
-					system.serverConfig["download-dir-free-space"] = result.arguments["size-bytes"];
-					system.showFreeSpace(result.arguments["size-bytes"]);
-				});
-			} else {
-				system.showFreeSpace(system.serverConfig["download-dir-free-space"]);
-			}
-		});
+		// rpc-version 版本为 15 起，不再提供 download-dir-free-space 参数，需从新的方法获取
+		if (parseInt(system.serverConfig["rpc-version"]) >= 15) {
+			transmission.getFreeSpace(system.downloadDir, function (result) {
+				if (result.result !== "success") return;
+				system.serverConfig["download-dir-free-space"] = result.arguments["size-bytes"];
+				system.showFreeSpace(result.arguments["size-bytes"]);
+			});
+		} else {
+			system.showFreeSpace(system.serverConfig["download-dir-free-space"]);
+		}
 	},
 	showFreeSpace: function (size) {
 		var tmp = size;
@@ -167,49 +149,9 @@ var system = {
 		$("#status_freespace").text(tmp);
 	},
 	// 获取服务器当前状态		
-	getServerStatus: function () {
-		if (this.reloading) return;
-		clearTimeout(this.autoReloadTimer);
-
-		this.reloading = true;
-		transmission.getStatus(function (data) {
-			system.reloading = false;
-			$("#status_downloadspeed").html(formatSize(data["downloadSpeed"], false, "speed"));
-			$("#status_uploadspeed").html(formatSize(data["uploadSpeed"], false, "speed"));
-			system.serverSessionStats = data;
-		});
-	},
+	getServerStatus: transmission.refresh,
 	// 重新获取种子信息		
-	reloadTorrentBaseInfos: function (ids) {
-		if (this.reloading) return;
-		clearTimeout(this.autoReloadTimer);
-		this.reloading = true;
-		var oldInfos = {
-			trackers: transmission.trackers,
-			folders: transmission.torrents.folders
-		}
-
-		// 获取所有种子id信息
-		transmission.torrents.getallids(function (resultTorrents) {
-			var ignore = new Array();
-			for (var index in resultTorrents) {
-				var item = resultTorrents[index];
-				ignore.push(item.id);
-			}
-
-			// 错误的编号列表
-			var errorIds = transmission.torrents.getErrorIds(ignore, true);
-
-			if (errorIds.length > 0) {
-				transmission.torrents.getallids(function () {
-					system.resetTorrentInfos(oldInfos);
-				}, errorIds);
-			} else {
-				system.resetTorrentInfos(oldInfos);
-			}
-		}, ids);
-	},
-	//		
+	reloadTorrentBaseInfos: transmission.refresh,
 	resetTorrentInfos: function (oldInfos) {
 		var currentTorrentId = this.currentTorrentId;
 
@@ -252,13 +194,7 @@ var system = {
 		this.updateCount("warning", transmission.torrents.warning.length);
 
 
-		system.reloading = false;
 
-		if (system.config.autoReload) {
-			system.autoReloadTimer = setTimeout(function () {
-				system.reloadData();
-			}, system.config.reloadStep);
-		}
 
 		// 总大小
 		this.updateCount("all", transmission.torrents.count);
@@ -280,11 +216,7 @@ var system = {
 	},
 	// 重新加载数据		
 	reloadData: function () {
-		this.reloadSession();
-		this.reloading = false;
-		this.getServerStatus();
-		this.reloading = false;
-		this.reloadTorrentBaseInfos();
+		return transmission.refresh();
 	},
 	// 显示指定的内容		
 	showContent: function (target) {
@@ -765,14 +697,12 @@ var system = {
 };
 
 $(document).ready(function () {
-	// Loads the default language content
-	$.getJSON(system.rootPath + "i18n/en.json").done(function (result) {
-		system.defaultLang = result;
-	});
-
-	// Loads a list of available languages
-	$.getJSON(system.rootPath + "i18n.json").done(function (result) {
-		system.languages = result;
+	$.when(
+		$.getJSON(system.rootPath + "i18n/en.json?v=" + system.version),
+		$.getJSON(system.rootPath + "i18n.json")
+	).done(function(defaults, languages){
+		system.defaultLang = defaults[0];
+		system.languages = languages[0];
 		system.init(location.search.getQueryString("lang"), location.search.getQueryString("local"));
 	});
 });
