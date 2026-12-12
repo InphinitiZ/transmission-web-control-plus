@@ -181,7 +181,7 @@
 		// Confirm
 		thisDialog.find("#button-ok").click(function()
 		{
-			system.control.torrentlist.datagrid("uncheckAll");
+			system.control.torrentlist.datagrid("clearChecked");
 			var button = $(this);
 			var icon = button.linkbutton("options").iconCls;
 			button.linkbutton({disabled:true,iconCls:"icon-loading"});
@@ -370,14 +370,14 @@
 									}
 									else
 									{
-										system.control.torrentlist.datagrid("uncheckAll");
+										system.control.torrentlist.datagrid("clearChecked");
 										button.linkbutton({iconCls:icon,disabled:false});
 										thisDialog.dialog("close");
 									}
 								}
 								else
 								{
-									system.control.torrentlist.datagrid("uncheckAll");
+									system.control.torrentlist.datagrid("clearChecked");
 									button.linkbutton({iconCls:icon,disabled:false});
 									thisDialog.dialog("close");
 								}
@@ -387,7 +387,7 @@
 				}
 				else
 				{
-					system.control.torrentlist.datagrid("uncheckAll");
+					system.control.torrentlist.datagrid("clearChecked");
 					button.linkbutton({iconCls:icon,disabled:false});
 					thisDialog.dialog("close");
 				}
@@ -512,14 +512,14 @@
 													}
 													else
 													{
-														system.control.torrentlist.datagrid("uncheckAll");
+														system.control.torrentlist.datagrid("clearChecked");
 														button.linkbutton({iconCls:icon,disabled:false});
 														thisDialog.dialog("close");
 													}
 												}
 												else
 												{
-													system.control.torrentlist.datagrid("uncheckAll");
+													system.control.torrentlist.datagrid("clearChecked");
 													button.linkbutton({iconCls:icon,disabled:false});
 													thisDialog.dialog("close");
 												}
@@ -529,7 +529,7 @@
 								}
 								else
 								{
-									system.control.torrentlist.datagrid("uncheckAll");
+									system.control.torrentlist.datagrid("clearChecked");
 									button.linkbutton({iconCls:icon,disabled:false});
 									thisDialog.dialog("close");
 								}

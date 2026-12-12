@@ -78,6 +78,8 @@ BitTorrent v2、混合种子、IPv6 Tracker 支持及下载引擎优化属于守
 
 `1.8.0-alpha.3` 已接入[顺序下载](DEVELOPMENT.md#顺序下载)。符合 [4.1 的 RPC 版本要求](https://github.com/transmission/transmission/blob/4.1.5/docs/rpc-spec.md)时，桌面和移动端列表请求 `sequential_download`。4.1.5 在旧协议下也使用这个下划线字段名。桌面端的 `session-set` 修改新任务的默认值。`torrent-add` 只在明确选择开启或关闭时发送布尔值，跟随默认时省略字段。已有任务的 `torrent-set` 只发送需要变更的哈希和开关。暂不写 `sequential_download_from_piece`。
 
+`1.8.0-beta.1` 的[跨页批量操作](DEVELOPMENT.md#18-beta-试用)沿用以上能力判断。勾选清单使用当前任务快照，刷新时同时核对任务编号和哈希。标签写入按任务逐个进行。停止后续操作时，已发出的 `torrent-set` 仍会回读核对。超时或响应格式异常时只核对一次，不重发写入请求。
+
 ## 后续开发与验收
 
 | 优先级 | 工作 | 通过标准 |

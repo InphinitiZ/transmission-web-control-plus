@@ -133,7 +133,7 @@
 											}
 										}
 										,function(data){
-											system.control.torrentlist.datagrid("uncheckAll");
+											system.control.torrentlist.datagrid("clearChecked");
 											system.reloadTorrentBaseInfos();
 										}
 									);
@@ -167,7 +167,7 @@
 			if (!id)
 			{
 				button.linkbutton({iconCls:icon,disabled:false});
-				system.control.torrentlist.datagrid("uncheckAll");
+				system.control.torrentlist.datagrid("clearChecked");
 
 				if (recheck)
 				{
@@ -178,7 +178,7 @@
 							}
 						}
 						,function(data){
-							system.control.torrentlist.datagrid("uncheckAll");
+							system.control.torrentlist.datagrid("clearChecked");
 							system.reloadTorrentBaseInfos();
 						}
 					);

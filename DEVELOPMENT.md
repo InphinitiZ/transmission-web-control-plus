@@ -26,12 +26,20 @@
 
 ## 本地试用
 
-建议先用下方隔离实例和演示任务验证。下载 [v1.7.0 发布包](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0)，按[正式版安装说明](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.7.0/release/INSTALL.md)校验后使用。分支上的 alpha 版请用本地构建和[对应的安装说明](release/INSTALL.md)。只下载其中一个包时，按文件名筛选对应的校验行。若在本地用 `npm run package:web` 同时生成了两个包，可以在仓库根目录验证全部文件。
+建议先用下方隔离实例和演示任务验证。下载 [v1.7.0 发布包](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0)，按[正式版安装说明](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.7.0/release/INSTALL.md)校验后使用。分支上的试用版请用本地构建和[对应的安装说明](release/INSTALL.md)。只下载其中一个包时，按文件名筛选对应的校验行。若在本地用 `npm run package:web` 同时生成了两个包，可以在仓库根目录验证全部文件。
 
 ```sh
 version=$(node -p "require('./package.json').version")
 (cd artifacts && shasum -a 256 -c "twc-plus-$version-SHA256SUMS")
 ```
+
+### 1.8 Beta 试用
+
+使用 `1.8.0-beta.1` 打开桌面端，选择「全部」，勾选两个演示任务。左下角会显示已选数量、任务名称和当前服务端支持的操作。4.0.5 可用「服务端标签」和「带宽分组」，4.1.5 还可以切换「顺序下载」。已有页面请强制刷新。
+
+- **跨页核对**。同一分类里翻页会保留勾选。「清空选择」会清除所有页的勾选。换分类或更换搜索词会清空选择。右键点击已勾选的任务可操作整批，右键点击未勾选的任务只操作这一项。启用「在种子列表上单击鼠标右键时，仅选中一个种子」后，右键始终只操作当前项。
+- **列表刷新**。如果选中的任务被移除或离开当前筛选范围，刷新时会清空本次选择。末页变空时会回到最近的有效页。已搜索过的任务改名或移除后，结果和数量随刷新更新。
+- **批量改标签**。添加、移除或迁移标签时，弹窗显示已处理数量。点「停止后续操作」后，尚未发出的写入会跳过。已发出的请求会继续核对结果，已保存的标签会保留。遇到「未能确认」时，请刷新后查看该任务的服务端标签。
 
 ### 顺序下载
 
@@ -96,6 +104,7 @@ npm run test:lab
 - 安装本机 Google Chrome 后，运行 `npm run test:browser`。Playwright 在两个实例中分别创建两个带随机测试地址的暂停任务，操作桌面弹窗并独立回读分组。覆盖零匹配、双击预览、全部成功、拦截一个写入模拟拒绝、并发编辑、跨组冲突和组内重排，同时检查移动入口的任务列表。另用六个暂停任务检查同名目录、子目录开关、数量和容量、偏好恢复，以及其他客户端移动或移除任务后的刷新。测试结束时移除自身创建的临时任务。
 - `npm run test:groups` 用本机 Chrome 检查带宽分组。先构建 `dist/` 并备好测试镜像。该命令使用支持 `!override` 的 Docker Compose，单独创建临时项目，随机分配回环端口，测试后销毁。这样不会向演示实例写入无法删除的组。它检查配置、成员、冲突与保留的单任务设置，测试任务全程暂停，不测实际下载速度。
 - `npm run test:sequential` 与分组测试使用相同的隔离方式。检查 4.0.5 隐藏入口、4.1.5 新任务继承与覆盖、旧任务批量更新、其他客户端改动以及文件选择和优先级。`npm run test:rc` 同时覆盖拖放、文件上传、批量磁力链接、重复任务和移动端交互。
+- `npm run test:beta` 使用独立的临时实例和 12 个暂停任务，测试跨页选择、右键操作、末页回退、搜索刷新和三项功能组合使用。另用两个任务，在第一个写入请求发出后点击停止，回读确认第二个任务未变。可用 `TWC_ENGINE=webkit` 或 `TWC_ENGINE=firefox` 切换浏览器。
 - `npm run lab:up` **每次都会重建测试容器并重置测试数据**。两个实例分别使用内存目录，下载空间各 64 MiB。网页只读挂载自 `artifacts/lab-web/`，普通构建不会改变运行中实例。修改前端后重新运行该命令加载新版本。
 - `npm run lab:seed` 补充缺失的演示任务，`npm run lab:down` 停止并移除本项目的测试容器及网络。
 
@@ -109,6 +118,9 @@ npm run test:lab
 
 ```sh
 npm run package:web
+npm run test:groups
+npm run test:sequential
+npm run test:beta
 npm run test:lab
 npm run test:browser
 npm run test:rc
@@ -131,7 +143,7 @@ docker run --rm --network "container:$(docker compose -f compose.test.yaml ps -q
   node --test test/browser.test.mjs
 ```
 
-`test:upgrade` 默认复制当前构建作为初始界面。跨版本验收时指定 `TWC_BASELINE_WEB=/path/to/old/web npm run test:upgrade`。测试只在临时目录中安装两次并回退，Chrome 从临时目录加载静态文件，RPC 仍连接两套隔离实例。测试前后比对界面文件、任务、文件信息及 Tracker 列表。
+`test:upgrade` 默认复制当前构建作为初始界面。跨版本验收时指定 `TWC_BASELINE_WEB=/path/to/old/web npm run test:upgrade`。测试只在临时目录中安装两次并回退，Chrome 从临时目录加载静态文件，RPC 仍连接两套隔离实例。测试前后比对界面文件、任务、文件信息及 Tracker 列表，并在同一浏览器环境中检查本地标签、任务关联和标签颜色配置是否保留。
 
 ## 测试边界
 

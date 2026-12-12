@@ -182,8 +182,10 @@ transmission.torrents = {
 			return row;
 		});
 	},
-	changeServerLabels: async function(preview, action, label) {
-		if (!transmission.capabilities.labels || !Array.isArray(preview) || !preview.length) {
+	changeServerLabels: async function(preview, action, label, { signal, onProgress } = {}) {
+		if (!transmission.capabilities.labels || !Array.isArray(preview) || !preview.length ||
+			preview.some(row => !/^[a-f0-9]{40}$/i.test(row?.hashString) || !this.validLabels(row.labels)) ||
+			new Set(preview.map(row => row.hashString)).size !== preview.length) {
 			throw new Error("invalid");
 		}
 		if (action === "merge") {
@@ -194,39 +196,38 @@ transmission.torrents = {
 			throw new Error("invalid");
 		}
 		const equal = (a, b) => a.length === b.length && a.every(value => b.includes(value));
-		const results = [];
-		for (const row of preview) {
+		const apply = async row => {
 			const ids = [row.hashString];
+			// torrent-set replaces the entire array. Recheck each individual
+			// torrent just before writing to preserve edits by other clients.
+			const [current] = await this.readServerLabels(ids);
+			if (signal?.aborted) return "cancelled";
+			if (!equal(current.labels, row.labels)) return "changed";
+			const additions = action === "merge" ? row.additions : [label];
+			const labels = action === "remove" ? current.labels.filter(value => value !== label) :
+				[...new Set([...current.labels, ...additions])];
+			if (equal(current.labels, labels)) return "unchanged";
 			try {
-				// torrent-set replaces the entire array. Recheck each individual
-				// torrent just before writing to preserve edits by other clients.
-				const [current] = await this.readServerLabels(ids);
-				if (!equal(current.labels, row.labels)) {
-					results.push("changed");
-					continue;
-				}
-				const additions = action === "merge" ? row.additions : [label];
-				const labels = action === "remove" ? current.labels.filter(value => value !== label) :
-					[...new Set([...current.labels, ...additions])];
-				if (equal(current.labels, labels)) {
-					results.push("unchanged");
-					continue;
-				}
-				try {
-					await transmission.rpc("torrent-set", { ids, labels });
-				} catch (error) {
-					if (error.message !== "offline") throw error;
-					// The write may have succeeded. Verify it without replaying.
-				}
-				const [saved] = await this.readServerLabels(ids);
-				results.push(equal(saved.labels, labels) ? "saved" : "failed");
+				await transmission.rpc("torrent-set", { ids, labels });
+			} catch (error) {
+				if (!["offline", "invalid"].includes(error.message)) throw error;
+			}
+			// A write may have succeeded. Even after Stop, verify it once without replaying.
+			const [saved] = await this.readServerLabels(ids);
+			return equal(saved.labels, labels) ? "saved" : "failed";
+		};
+		const results = Array(preview.length).fill("cancelled");
+		for (const [i, row] of preview.entries()) {
+			if (signal?.aborted) break;
+			try {
+				results[i] = await apply(row);
 			} catch (error) {
 				if (error.message === "offline" || error.message === "auth") {
-					// Stop the batch if the server is unreachable or the session is denied.
-					return results.concat(Array(preview.length - results.length).fill("failed"));
+					return results.fill("failed", i);
 				}
-				results.push(error.message === "changed" ? "changed" : "failed");
+				results[i] = error.message === "changed" ? "changed" : "failed";
 			}
+			if (results[i] !== "cancelled") onProgress?.(i + 1, results[i]);
 		}
 		return results;
 	},
@@ -512,25 +513,10 @@ transmission.torrents = {
 	},
 	// 从当前已获取的种子列表中搜索指定关键的种子
 
-	search: function(key, source) {
-		if (!key) {
-			return null;
-		}
-
-		if (!source) {
-			source = this.all;
-		}
-
-		var arrReturn = new Array();
-		$.each(source, function(item, i) {
-			if (source[item].name.toLowerCase().indexOf(key.toLowerCase()) != -1) {
-				arrReturn.push(source[item]);
-			}
-		});
-
-		this.searchResult = arrReturn;
-
-		return arrReturn;
+	search: function(key, source = this.all) {
+		const term = key.toLowerCase();
+		this.searchResult = Object.values(source).filter(row => row.name.toLowerCase().includes(term));
+		return this.searchResult;
 	},
 	// 获取指定种子的文件列表
 

@@ -33,7 +33,14 @@
 	input.attr({ placeholder: strings.name, "aria-label": strings.name });
 	existing.attr("aria-label", strings.name);
 	save.text(strings.apply);
-	close.text(system.lang.dialog.public["button-close"]).on("click", () => dialog.dialog("close"));
+	const closeText = system.lang.dialog.public["button-close"];
+	const controller = new AbortController();
+	close.text(closeText).on("click", () => {
+		if (!dialog.data("savingLabels")) return dialog.dialog("close");
+		controller.abort();
+		close.prop("disabled", true);
+		message.text(strings.stopping);
+	});
 	function update() {
 		const mode = action.val();
 		const merge = mode === "merge";
@@ -72,21 +79,32 @@
 		const label = action.val() === "add" ? input.val().trim() : existing.val();
 		dialog.data("savingLabels", true);
 		form.find("input,select,button").prop("disabled", true);
-		message.text(strings.saving);
+		const details = list.find("li > span");
+		const progress = n => strings.progress.replace("%n", n).replace("%t", preview.length);
+		message.text(progress(0));
+		close.text(strings.stop).prop("disabled", false);
 		try {
-			const results = await transmission.torrents.changeServerLabels(preview, action.val(), label);
-			list.children().each(function(i) {
-				$(this).find("span").text(strings[results[i]]);
+			const results = await transmission.torrents.changeServerLabels(preview, action.val(), label, {
+				signal: controller.signal,
+				onProgress(n, status) {
+					details.eq(n - 1).text(strings[status]);
+					if (!controller.signal.aborted) message.text(progress(n));
+				}
 			});
-			message.text(strings.result.replace("%n", results.filter(result => result === "saved").length)
-				.replace("%t", results.length));
-			system.lastSnapshot = 0;
-			system.reloadData();
+			results.forEach((status, i) => {
+				if (status === "cancelled" || status === "failed") details.eq(i).text(strings[status]);
+			});
+			const cancelled = results.filter(status => status === "cancelled").length;
+			message.text((cancelled ? strings.stopped : strings.result)
+				.replace("%n", results.filter(status => status === "saved").length)
+				.replace("%t", cancelled || results.length));
 		} catch (error) {
 			message.text(strings.failed);
 		} finally {
 			dialog.data("savingLabels", false);
-			close.prop("disabled", false).focus();
+			close.text(closeText).prop("disabled", false).focus();
+			system.lastSnapshot = 0;
+			system.reloadData();
 		}
 	});
 })($("#dialog-serverLabels"));

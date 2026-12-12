@@ -301,6 +301,8 @@ test('label writes fail closed for old RPC, empty selections, missing fields and
   await assert.rejects(list.readServerLabels(['']));
   await assert.rejects(list.changeServerLabels(preview, 'add', '   '));
   await assert.rejects(list.changeServerLabels(preview, 'replace', 'test'));
+  await assert.rejects(list.changeServerLabels([preview[0], preview[0]], 'add', 'test'));
+  await assert.rejects(list.changeServerLabels([preview[0], { ...preview[1], labels: null }], 'add', 'test'));
   client.capabilities = client.rpcCapabilities({ 'rpc-version': 15 });
   await assert.rejects(list.changeServerLabels(preview, 'add', 'test'));
   client.capabilities = client.rpcCapabilities({ 'rpc-version': 17 });
@@ -324,6 +326,43 @@ test('uncertain label writes are verified once, never replayed', async t => {
   assert.deepEqual(Array.from(await list.changeServerLabels(preview, 'add', 'new')), ['saved', 'failed']);
   assert.equal(writes, 2);
   assert.deepEqual(mock.rows[1].labels, ['b']);
+});
+
+test('stopping during a label preflight skips the current and pending writes', async t => {
+  const { client, list, preview, writes } = await labelFixture(t);
+  const controller = new AbortController();
+  const rpc = client.rpc.bind(client);
+  client.rpc = async (method, args) => {
+    const response = await rpc(method, args);
+    controller.abort();
+    return response;
+  };
+  const results = await list.changeServerLabels(preview, 'add', 'new', { signal: controller.signal });
+  assert.deepEqual(Array.from(results), ['cancelled', 'cancelled']);
+  assert.equal(writes().length, 0);
+});
+
+test('stop verifies the outstanding label write once and reports its progress', async t => {
+  const { client, list, preview, writes } = await labelFixture(t);
+  const controller = new AbortController();
+  const rpc = client.rpc.bind(client);
+  const calls = [], progress = [];
+  client.rpc = async (method, args) => {
+    calls.push(method);
+    const response = await rpc(method, args);
+    if (method === 'torrent-set') {
+      controller.abort();
+      throw new Error('invalid');
+    }
+    return response;
+  };
+  const results = await list.changeServerLabels(preview, 'add', 'new', {
+    signal: controller.signal, onProgress: (count, status) => progress.push([count, status]),
+  });
+  assert.deepEqual(Array.from(results), ['saved', 'cancelled']);
+  assert.deepEqual(calls, ['torrent-get', 'torrent-set', 'torrent-get']);
+  assert.deepEqual(progress, [[1, 'saved']]);
+  assert.equal(writes().length, 1);
 });
 
 test('lost access aborts the remaining batch without sending further writes', async t => {

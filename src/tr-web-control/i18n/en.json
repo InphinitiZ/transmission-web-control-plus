@@ -1,6 +1,10 @@
 {
 	"name": "en",
 	"author": "ronggang, ASAPHAANING, vodek3, DarkAlexWang, Mark eM",
+	"selection": {
+		"count": "Selected torrents (%n)",
+		"clear": "Clear selection"
+	},
 	"sequential": {
 		"title": "Sequential download",
 		"session": "Use sequential download for new torrents by default",
@@ -66,7 +70,11 @@
 		"remove": "Remove",
 		"apply": "Apply",
 		"loading": "Loading labels…",
-		"saving": "Saving and verifying…",
+		"progress": "Processed %n of %t",
+		"stop": "Stop",
+		"stopping": "Checking the current task…",
+		"cancelled": "Not applied",
+		"stopped": "Stopped. Saved %n, skipped %t pending tasks.",
 		"count": "Selected torrents (%n)",
 		"empty": "No labels",
 		"saved": "Saved",

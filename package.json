@@ -1,6 +1,6 @@
 {
   "name": "transmission-web-control-plus",
-  "version": "1.8.0-alpha.3",
+  "version": "1.8.0-beta.1",
   "private": true,
   "license": "MIT",
   "engines": {
@@ -19,6 +19,7 @@
     "lab:seed": "node test/lab.mjs --seed",
     "lab:down": "docker compose -f compose.test.yaml down",
     "test:lab": "node --test test/lab.test.mjs",
+    "test:beta": "node --test test/beta.test.mjs",
     "test:sequential": "node --test test/sequential.test.mjs",
     "test:groups": "node --test test/groups.test.mjs",
     "test:browser": "node --test test/browser.test.mjs"

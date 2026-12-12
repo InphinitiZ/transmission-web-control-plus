@@ -36,11 +36,17 @@ for (const fixture of fixtures) {
     const browser = await chromium.launch({ channel: 'chrome' });
     t.after(() => browser.close());
     const origin = 'http://127.0.0.1:' + fixture.port;
+    const context = await browser.newContext();
+    const preferences = {
+      labels: [{ name: 'Local', color: '#112233' }],
+      labelMaps: { [original[0]?.hashString || 'a'.repeat(40)]: [0] },
+      serverLabelColors: { 'sl-key-41': '#345678' },
+    };
 
     // Serve only the staged Web assets to this browser. The daemon and its
     // read-only bind mount stay in place throughout the directory swap.
-    async function open() {
-      const page = await browser.newPage();
+    async function open(seed = false) {
+      const page = await context.newPage();
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       await page.route('**/*', route => {
@@ -66,13 +72,21 @@ for (const fixture of fixtures) {
       await page.waitForFunction(() => window.system?.uiIsInitialized, null, { timeout: 8000 });
       assert.ok(await page.evaluate(() => window.localConfigRetained));
       assert.equal(await page.evaluate(() => transmission.torrents.count), original.length);
+      if (seed) await page.evaluate(values => {
+        Object.assign(system.config, values);
+        system.saveConfig();
+      }, preferences);
+      assert.deepEqual(await page.evaluate(() => {
+        const { labels, labelMaps, serverLabelColors } = system.config;
+        return { labels, labelMaps, serverLabelColors };
+      }), preferences);
       assert.deepEqual(errors, []);
       const result = await page.title();
       await page.close();
       return result;
     }
 
-    const priorTitle = await open();
+    const priorTitle = await open(true);
     const args = ['install', '--root', work, '--package', pkg + '-web.tar.gz',
       '--sha256-file', pkg + '-SHA256SUMS'];
     install(...args);

@@ -513,3 +513,55 @@ html, body {
 	overflow-wrap: anywhere;
 	border-bottom: 1px solid rgba(128,128,128,.2);
 }
+
+#status_text {
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+}
+#selection-summary:not([hidden]) {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	box-sizing: border-box;
+	gap: 7px;
+	padding: 6px 9px;
+}
+.selection-heading, .selection-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 4px;
+}
+#selection-summary button {
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+	border: 1px solid rgba(128,128,128,.45);
+	border-radius: 3px;
+	background: transparent;
+	padding: 4px 6px;
+}
+#selection-summary #button-cancel-checked {
+	border: 0;
+	padding: 2px 4px;
+	text-decoration: underline;
+}
+#selection-summary button:hover, #selection-summary button:focus-visible {
+	background: rgba(68,139,218,.18);
+}
+.selection-actions:empty { display: none; }
+.selection-actions button { flex: auto; }
+#selection-summary ol {
+	margin: 0;
+	padding: 0;
+	overflow: auto;
+}
+#selection-summary li {
+	list-style-position: inside;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	line-height: 1.85;
+	border-top: 1px solid rgba(128,128,128,.18);
+}

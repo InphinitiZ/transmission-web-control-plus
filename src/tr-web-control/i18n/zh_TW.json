@@ -1,6 +1,10 @@
 {
 	"name": "zh-TW",
 	"author": "Sean, vodek3, Csineneo",
+	"selection": {
+		"count": "已選 %n 個任務",
+		"clear": "清除選取"
+	},
 	"sequential": {
 		"title": "循序下載",
 		"session": "新任務預設使用循序下載",
@@ -66,7 +70,11 @@
 		"remove": "移除",
 		"apply": "套用",
 		"loading": "正在讀取標籤…",
-		"saving": "正在儲存並核對…",
+		"progress": "已處理 %n / %t 項",
+		"stop": "停止後續操作",
+		"stopping": "正在核對目前的任務…",
+		"cancelled": "已停止，未執行",
+		"stopped": "已停止。已儲存 %n 項，剩餘 %t 項未執行。",
 		"count": "已選取 %n 個任務",
 		"empty": "尚無標籤",
 		"saved": "已儲存",

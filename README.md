@@ -4,7 +4,7 @@
 
 Transmission 的社区维护版 Web 界面。保留桌面端的多列任务表格、站点分组和移动端入口，适合在浏览器里管理 NAS 或 Docker 上的下载任务。你需要已有的 Transmission 服务。安装 Plus 只更换 Web 资源，无需 Node.js 或额外后端。
 
-> 当前分支 `plus/1.8` 的 `1.8.0-alpha.3` 仅供[本地试用](release/INSTALL.md)。连接 Transmission 4.1 时，桌面和移动端可在添加任务时或选中已有任务后切换[顺序下载](DEVELOPMENT.md#顺序下载)。桌面端可按[服务端标签](DEVELOPMENT.md#服务端标签)筛选、查看容量、调整颜色和预览迁移。连接 Transmission 4.x 时，桌面端可创建[带宽分组](DEVELOPMENT.md#带宽分组)，让多个任务共用一份上下行限额。桌面和移动端加种时均可指定标签。下方下载链接仍指向正式版 1.7.0。各版本的能力和开发进度见 [RPC 功能对照](RPC_COMPATIBILITY.md)。
+> `plus/1.8` 分支的 `1.8.0-beta.1` 仅供[本地试用](DEVELOPMENT.md#18-beta-试用)。桌面端勾选任务后，可以在左下角核对跨页选择，直接打开[服务端标签](DEVELOPMENT.md#服务端标签)、[带宽分组](DEVELOPMENT.md#带宽分组)或[顺序下载](DEVELOPMENT.md#顺序下载)。批量修改标签时可以查看进度、停止后续操作。可用功能取决于 [Transmission 的 RPC 版本](RPC_COMPATIBILITY.md)。下方下载链接仍指向正式版 1.7.0。
 
 ## 选择下载包
 

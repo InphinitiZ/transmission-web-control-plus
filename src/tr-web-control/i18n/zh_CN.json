@@ -1,6 +1,10 @@
 {
 	"name": "zh-CN",
 	"author": "栽培者, vodek3",
+	"selection": {
+		"count": "已选 %n 个任务",
+		"clear": "清空选择"
+	},
 	"sequential": {
 		"title": "顺序下载",
 		"session": "新任务默认使用顺序下载",
@@ -66,7 +70,11 @@
 		"remove": "移除",
 		"apply": "应用",
 		"loading": "正在读取标签…",
-		"saving": "正在保存并核对…",
+		"progress": "已处理 %n / %t 项",
+		"stop": "停止后续操作",
+		"stopping": "正在核对当前任务…",
+		"cancelled": "已停止，未执行",
+		"stopped": "已停止。已保存 %n 项，剩余 %t 项未执行。",
 		"count": "已选 %n 个任务",
 		"empty": "暂无标签",
 		"saved": "已保存",

@@ -157,11 +157,15 @@
 				<div id="m_left"
 					data-options="region:'center',border:0,onResize:function(w,h){system.layoutResize('nav', {width:w});}"></div>
 				<div id="m_status" title="status" data-options="region:'south',split:true,border:0,collapsed:true">
-					<span id="status_text"></span>
-					<a id="button-cancel-checked" class="easyui-linkbutton"
-						data-options="iconCls:'iconfont tr-icon-cancel-checked'"
-						style="display:none;right: 5px;bottom: 5px;position:absolute;"
-						system-tip-lang="dialog['public']['button-cancel']"></a>
+					<div id="status_text" role="status"></div>
+					<div id="selection-summary" hidden>
+						<div class="selection-heading">
+							<strong role="status"></strong>
+							<button type="button" id="button-cancel-checked"></button>
+						</div>
+						<div class="selection-actions"></div>
+						<ol></ol>
+					</div>
 				</div>
 			</div>
 		</div>

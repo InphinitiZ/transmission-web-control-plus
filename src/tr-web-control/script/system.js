@@ -1,6 +1,6 @@
 // Current system global object
 var system = {
-	version: "1.8.0-alpha.3",
+	version: "1.8.0-beta.1",
 	rootPath: "tr-web-control/",
 	codeupdate: "20261212",
 	configHead: "transmission-web-control",
@@ -368,8 +368,8 @@ var system = {
 		// End
 
 		// 取消选择所有已选中的种子
-		$("#button-cancel-checked").on("click", function(){
-			system.control.torrentlist.datagrid("uncheckAll");
+		$("#button-cancel-checked").text(this.lang.selection.clear).on("click", function(){
+			system.control.torrentlist.datagrid("clearChecked");
 		});
 
 		// 树型目录事件
@@ -767,18 +767,10 @@ var system = {
 				sortOrder: system.userConfig.torrentList.sortOrder,
 				drophead: true,
 				columns: [fields],
-				onCheck: function (rowIndex, rowData) {
-					system.checkTorrentRow(rowIndex, rowData);
-				},
-				onUncheck: function (rowIndex, rowData) {
-					system.checkTorrentRow(rowIndex, rowData);
-				},
-				onCheckAll: function (rows) {
-					system.checkTorrentRow("all", false);
-				},
-				onUncheckAll: function (rows) {
-					system.checkTorrentRow("all", true);
-				},
+				onCheck: () => system.checkTorrentRow(),
+				onUncheck: () => system.checkTorrentRow(),
+				onCheckAll: () => system.checkTorrentRow(),
+				onUncheckAll: () => system.checkTorrentRow(),
 				onSelect: function (rowIndex, rowData) {
 					if (selectedIndex != -1) {
 						system.control.torrentlist.datagrid("unselectRow", selectedIndex);
@@ -806,14 +798,9 @@ var system = {
 					system.saveUserConfig();
 				},
 				onRowContextMenu: function (e, rowIndex, rowData) {
-					//console.log("onRowContextMenu");
-					if (system.config.simpleCheckMode) {
-						system.control.torrentlist.datagrid("uncheckAll");
-					}
-
-					// 当没有种子被选中时，选中当前行
-					if (system.checkedRows.length==0) {
-						system.control.torrentlist.datagrid("checkRow", rowIndex);
+					// Keep a batch only when the context menu was opened on a member.
+					if (system.config.simpleCheckMode || !system.checkedRows.some(row => row.hashString === rowData.hashString)) {
+						system.control.torrentlist.datagrid("clearChecked").datagrid("checkRow", rowIndex);
 					}
 					e.preventDefault();
 					system.showContextMenu("torrent-list", e);
@@ -931,9 +918,7 @@ var system = {
 										"magnetLink"
 										);
 
-				if (transmission.capabilities.labels) menus.push("serverLabels");
-				if (transmission.capabilities.bandwidthGroups) menus.push("bandwidth");
-				if (transmission.capabilities.sequentialDownload) menus.push("sequential");
+				menus.push(...this.selectionActions());
 				// 是否显示标签菜单
 				if (this.config.nav.labels) {
 					menus.push("-");
@@ -1143,32 +1128,26 @@ var system = {
 			source: $(button)
 		});
 	},
-	/**
-	 * 选中或反选种子时，改变菜单的可操作状态
-	 * @param rowIndex 	当前行索引，当全选/反选时为 'all'
-	 * @param rowData		当前行数据，当全选/反选时为 true 或 false，全选为false, 全反选为 true
-	 * @return void
-	 */
-	checkTorrentRow: function (rowIndex, rowData) {
-		// 获取当前已选中的行
+	selectionActions: function() {
+		const actions = [];
+		const caps = transmission.capabilities;
+		if (caps.labels) actions.push("serverLabels");
+		if (caps.bandwidthGroups) actions.push("bandwidth");
+		if (caps.sequentialDownload) actions.push("sequential");
+		return actions;
+	},
+	checkTorrentRow: function() {
+		// getChecked includes selections on other pages. The last event can
+		// refer to a row we just unchecked, not the one that remains.
 		this.checkedRows = this.control.torrentlist.datagrid("getChecked");
-		this.showCheckedInStatus();
-		// 是否全选或反选
-		if (rowIndex == "all") {
-			if (this.control.torrentlist.datagrid("getRows").length==0) {
+		for (const row of this.checkedRows) {
+			const current = transmission.torrents.all[row.id];
+			if (!current || current.hashString !== row.hashString) {
+				this.control.torrentlist.datagrid("clearChecked");
 				return;
 			}
-			$("#toolbar_start, #toolbar_pause, #toolbar_remove, #toolbar_recheck, #toolbar_changeDownloadDir,#toolbar_changeSpeedLimit,#toolbar_morepeers,#toolbar_copyPath", this.panel.toolbar).linkbutton({
-				disabled: rowData
-			});
-
-			$("#toolbar_rename, #toolbar_morepeers", this.panel.toolbar).linkbutton({
-				disabled: true
-			});
-			this.panel.toolbar.find("#toolbar_queue").menubutton("disable");
-			return;
 		}
-		
+		this.showCheckedInStatus();
 		// 如果没有被选中的数据时
 		if (this.checkedRows.length == 0) {
 			// 禁用所有菜单
@@ -1186,7 +1165,7 @@ var system = {
 			});
 			this.panel.toolbar.find("#toolbar_queue").menubutton("enable");
 
-			var torrent = transmission.torrents.all[rowData.id];
+			var torrent = transmission.torrents.all[this.checkedRows[0].id];
 			// 确认当前种子状态
 			switch (torrent.status) {
 				// 已停止
@@ -1233,35 +1212,41 @@ var system = {
 	 * 显示已选中的内容
 	 */
 	showCheckedInStatus: function() {
-		if (this.checkedRows.length>0) {
-			this.panel.status_text.empty();
-			this.showStatus(undefined, 0);
-			var items = [];
-			var text = this.lang.system.status.checked.replace("%n", this.checkedRows.length);
-			var paths = [];
-			$("<div style='padding: 5px;'/>").html(text).appendTo(this.panel.status_text);
-			for (var index = 0; index < this.checkedRows.length; index++) {
-				var item = this.checkedRows[index];
-				items.push({value: index, text: (index+1)+". "+item.name});
-				if ($.inArray(item.downloadDir, paths)===-1) {
-					paths.push(item.downloadDir);
+		const summary = $("#selection-summary");
+		const count = this.checkedRows.length;
+		if (!count && !summary.prop("hidden")) {
+			// A context click can clear and replace the selection in one event.
+			queueMicrotask(() => {
+				if (!this.checkedRows.length && !this.panel.status_text.is(":visible")) {
+					this.setStatusPanel(false);
 				}
-			}
-			$("<div/>").appendTo(this.panel.status_text).datalist({
-				data: items
 			});
-
-			$(".datalist>.panel-body", this.panel.status_text).css({
-				border: 0
-			});
-			$("#button-cancel-checked").show();
-			$("#clipboard-source").val(paths.join("\n"));
-		} else {
-			// this.showStatus("无", 100);
-			$("#button-cancel-checked").hide();
-			this.panel.status_text.empty();
-			$("#clipboard-source").val("");
 		}
+		summary.prop("hidden", !count);
+		const list = summary.find("ol").empty();
+		const actions = summary.find(".selection-actions").empty();
+		const selected = this.checkedRows.map(row => transmission.torrents.all[row.id]);
+		$("#clipboard-source").val([...new Set(selected.map(row => row.downloadDir))].join("\n"));
+		if (!count) return;
+
+		// A pending connection notice must not close the selection panel.
+		this.panel.status_text.stop(true).hide();
+		this.setStatusPanel(true);
+		summary.find("strong").text(this.lang.selection.count.replace("%n", count));
+		const keys = this.selectionActions();
+		this.selectionKeys = keys.join();
+		for (const key of keys) {
+			const action = this.getContentMenuWithKey(key);
+			$("<button>", { type: "button", "data-action": key }).text(action.text)
+				.on("click", action.onclick).appendTo(actions);
+		}
+		const items = document.createDocumentFragment();
+		for (const row of selected) {
+			const item = document.createElement("li");
+			item.textContent = item.title = row.name;
+			items.appendChild(item);
+		}
+		list.append(items);
 	},
 	// by https://stackoverflow.com/questions/22581345/click-button-copy-to-clipboard-using-jquery?utm_medium=organic&utm_source=google_rich_qa&utm_campaign=google_rich_qa
 	copyToClipboard: function (text) {
@@ -1636,6 +1621,9 @@ var system = {
 	connect: transmission.connectUI,
 	renderSession: function (result, isinit) {
 		system.serverConfig = result;
+		if (system.checkedRows.length && system.selectionKeys !== system.selectionActions().join()) {
+			system.showCheckedInStatus();
+		}
 		$("#m_list").toggleClass("no-server-labels", !transmission.capabilities.labels)
 			.toggleClass("no-bandwidth-groups", !transmission.capabilities.bandwidthGroups)
 			.toggleClass("no-sequential", !transmission.capabilities.sequentialDownload);
@@ -1690,6 +1678,7 @@ var system = {
 	resetTorrentInfos: function (oldInfos) {
 		this.resetNavServerLabels();
 		this.resetNavBandwidth();
+		if (this.searchKey) this.refreshSearchResults();
 		this.resetNavTorrentStatus();
 		this.resetNavServers(oldInfos);
 		this.resetNavStatistics();
@@ -2002,12 +1991,6 @@ var system = {
 			root = tree.tree("find", rootId);
 		}
 		const nodes = new Map(tree.tree("getChildren", root.target).map(node => [node.id, node]));
-		if (selected && views.has(selected.id) && this.checkedRows.length) {
-			const visible = new Set(views.get(selected.id).torrents.map(row => row.hashString));
-			if (this.checkedRows.some(row => !visible.has(row.hashString))) {
-				this.control.torrentlist.datagrid("uncheckAll");
-			}
-		}
 		for (const [id, node] of nodes) {
 			if (!views.has(id)) tree.tree("remove", node.target);
 		}
@@ -2104,14 +2087,20 @@ var system = {
 	},
 	// Gets the current state of the server
 	getServerStatus: transmission.refresh,
+	setStatusPanel: function(open) {
+		// EasyUI sets "collapsed" only at the end of the slide animation.
+		// Finish a pending transition before deciding whether to reverse it.
+		this.panel.status.panel("panel").finish();
+		if (this.panel.status.panel("options").collapsed === open) {
+			this.panel.layout_left.layout(open ? "expand" : "collapse", "south");
+		}
+	},
 	// Displays status information
 	showStatus: function (msg, outtime) {
-		if ($("#m_status").panel("options").collapsed) {
-			$("#layout_left").layout("expand", "south");
-		}
-		this.panel.status_text.show();
+		this.setStatusPanel(true);
+		this.panel.status_text.stop(true).css("opacity", 1).show();
 		if (msg) {
-			this.panel.status_text.html(msg);
+			this.panel.status_text.text(msg);
 		}
 		if (outtime == 0) {
 			return;
@@ -2120,7 +2109,7 @@ var system = {
 			outtime = 3000;
 		}
 		this.panel.status_text.fadeOut(outtime, function () {
-			$("#layout_left").layout("collapse", "south");
+			if (!system.checkedRows.length) system.setStatusPanel(false);
 		});
 	},
 	// Updates the tree node text
@@ -2188,7 +2177,7 @@ var system = {
 
 		if (currentNodeId != config.node.id) {
 			// 当切换了导航菜单时，取消选择所有内容
-			this.control.torrentlist.datagrid("uncheckAll");
+			this.control.torrentlist.datagrid("clearChecked");
 			this.control.torrentlist.datagrid({
 				pageNumber: 1
 			});
@@ -2390,105 +2379,43 @@ var system = {
     });
 	},
 	// Update torrent list current page data
-	updateTorrentCurrentPageDatas: function (currentTypeDatas) {
-
-		// Get the current page data
-		var rows = this.control.torrentlist.datagrid("getRows");
-
-		if (currentTypeDatas.length == 0 && rows.length > 0) {
-			this.control.torrentlist.datagrid("loadData", []);
+	updateTorrentCurrentPageDatas: function (data) {
+		const grid = this.control.torrentlist;
+		const options = grid.datagrid("options");
+		const rows = grid.datagrid("getRows");
+		const model = grid.datagrid("getData");
+		// A removed task, a changed filter or a reused numeric ID must not
+		// leave a hidden selection available to subsequent batch operations.
+		if (this.checkedRows.length) {
+			const inView = new Map(data.map(row => [row.id, row]));
+			if (this.checkedRows.some(row => !inView.has(row.id) || inView.get(row.id).hashString !== row.hashString)) {
+				grid.datagrid("clearChecked");
+			} else if (this.checkedRows.some(row =>
+				row.name !== inView.get(row.id).name || row.downloadDir !== inView.get(row.id).downloadDir)) {
+				this.checkTorrentRow();
+			}
+		}
+		if (options.sortName) data.sort(arrayObjectSort(options.sortName, options.sortOrder));
+		const size = Number(options.pageSize);
+		const pages = Math.max(1, Math.ceil(data.length / size));
+		const page = Math.max(1, Math.min(options.pageNumber, pages));
+		const start = (page - 1) * size;
+		const visible = data.slice(start, start + size);
+		const samePage = options.pageNumber === page && model.total === data.length &&
+			rows.length === visible.length && rows.every((row, i) =>
+				row.id === visible[i].id && row.hashString === visible[i].hashString);
+		if (options.loadFilter !== pagerFilter || !samePage) {
+			options.pageNumber = page;
+			options.loadFilter = pagerFilter;
+			grid.datagrid("loadData", data);
 			return;
 		}
-
-		var _options = this.control.torrentlist.datagrid("options");
-		var orderField = null;
-		if (_options.sortName) {
-			orderField = _options.sortName;
-			var orderField_func = orderField;
-			currentTypeDatas = currentTypeDatas.sort(arrayObjectSort(orderField_func, _options.sortOrder));
-		}
-
-		if (rows.length == 0 || (currentTypeDatas.length != this.control.torrentlist.datagrid("getData").total) && currentTypeDatas.length > _options.pageSize) {
-			this.control.torrentlist.datagrid({
-				loadFilter: pagerFilter,
-				pageNumber: _options.pageNumber,
-				sortName: orderField,
-				sortOrder: _options.sortOrder
-			}).datagrid("loadData", currentTypeDatas);
-			return;
-		}
-
-		// Setting data
-		this.control.torrentlist.datagrid("getData").originalRows = currentTypeDatas;
-		var start = (_options.pageNumber - 1) * parseInt(_options.pageSize);
-		var end = start + parseInt(_options.pageSize);
-		currentTypeDatas = (currentTypeDatas.slice(start, end));
-
-		//this.debug("currentTypeDatas:",currentTypeDatas);
-
-		// Current updated torrent list
-		var recently = {};
-		//
-		var datas = {};
-
-		// Initializes the most recently updated data
-		for (var index in transmission.torrents.recently) {
-			var item = transmission.torrents.recently[index];
-			recently[item.id] = true;
-			item = null;
-		}
-
-		// Initializes the data under the current type
-		for (var index in currentTypeDatas) {
-			var item = currentTypeDatas[index];
-			datas[item.id] = item;
-			item = null;
-		}
-
-		//this.debug("datas:",datas);
-		//this.debug("recently:",recently);
-		//this.debug("rows:",rows);
-
-		var addedDatas = {};
-		// Update the changed data
-		for (var index = rows.length - 1; index >= 0; index--) {
-			var item = rows[index];
-			var data = datas[item.id];
-			if (!data) {
-				this.control.torrentlist.datagrid("deleteRow", index);
-			} else if (recently[item.id]) {
-				this.control.torrentlist.datagrid("updateRow", {
-					index: index,
-					row: data
-				});
-				addedDatas[item.id] = item;
-			}
-			// Removes the currently deleted torrent
-			else if (transmission.torrents.removed) {
-				if (transmission.torrents.removed.length > 0 && $.inArray(item.id, transmission.torrents.removed) != -1) {
-					this.control.torrentlist.datagrid("deleteRow", index);
-				} else {
-					addedDatas[item.id] = item;
-				}
-			} else {
-				addedDatas[item.id] = item;
-			}
-			item = null;
-			data = null;
-		}
-
-
-		// Appends a row that does not currently exist
-		for (var index in currentTypeDatas) {
-			var item = currentTypeDatas[index];
-			if (!addedDatas[item.id]) {
-				this.control.torrentlist.datagrid("appendRow", item);
-			}
-		}
-
-		rows = null;
-		recently = null;
-		datas = null;
+		// Leave the grid and scroll position in place on ordinary refreshes.
+		model.originalRows = data;
+		const recent = new Set(transmission.torrents.recently.map(row => row.id));
+		visible.forEach((row, index) => {
+			if (recent.has(row.id)) grid.datagrid("updateRow", { index, row });
+		});
 	},
 	// Gets the contents of the torrent name display area
 	getTorrentNameBar: function (torrent) {
@@ -2531,7 +2458,7 @@ var system = {
 		}
 
 
-		return '<span class="' + className + '" title="' + tip + '">' + torrent.name + '</span>';
+		return $("<span>", { class: className, title: tip }).text(torrent.name)[0].outerHTML;
 	},
 	// Gets the progress bar for the specified torrent
 	getTorrentProgressBar: function (progress, torrent) {
@@ -2619,7 +2546,7 @@ var system = {
 				system.saveConfig();
 			return;
 		}
-		this.showStatus(this.lang.system.status.queue + (index + 1) + "/" + (count) + "<br/>" + url, 0);
+		this.showStatus(this.lang.system.status.queue + (index + 1) + "/" + (count) + "\n" + url, 0);
 		transmission.addTorrentFromUrl(url, savepath, autostart, function (data) {
 			if(labels != null && data.hashString != null)
 				system.saveLabelsConfig(data.hashString, labels);
@@ -2661,7 +2588,7 @@ var system = {
 					});
 				}
 				if (data.result !== "success") return;
-				system.control.torrentlist.datagrid("uncheckAll");
+				system.control.torrentlist.datagrid("clearChecked");
 				system.reloadTorrentBaseInfos();
 			});
 		}
@@ -2676,31 +2603,29 @@ var system = {
 		transmission.torrents.getMagnetLink(ids, callback);
 	},
 	// Looks for the specified torrent from the torrent list
+	refreshSearchResults: function() {
+		const results = transmission.torrents.search(this.searchKey);
+		const text = this.lang.tree["search-result"] + " : " + this.searchKey + " (" + results.length + ")";
+		// EasyUI tree titles accept HTML, including the search term.
+		this.updateTreeNodeText("search-result", $("<span>").text(text).html());
+	},
 	searchTorrents: function (key) {
-		if (key == "") {
-			return;
-		}
-		var result = transmission.torrents.search(key);
-		if (result == null || result.length == 0) {
-			this.removeTreeNode("search-result");
-			return;
-		}
-
-		var node = this.panel.left.tree("find", "search-result");
-		var text = this.lang.tree["search-result"] + " : " + key + " (" + result.length + ")";
-		if (node == null) {
+		if (!key) return;
+		let node = this.panel.left.tree("find", "search-result");
+		if (!node) {
 			this.appendTreeNode("torrent-all", [{
 				id: "search-result",
-				text: text,
+				text: "",
 				iconCls: "iconfont tr-icon-search"
 			}]);
 			node = this.panel.left.tree("find", "search-result");
-		} else {
-			this.panel.left.tree("update", {
-				target: node.target,
-				text: text
-			});
 		}
+		if (key !== this.searchKey && this.panel.left.data("currentNodeId") === "search-result") {
+			this.control.torrentlist.datagrid("clearChecked");
+			this.control.torrentlist.datagrid("options").pageNumber = 1;
+		}
+		this.searchKey = key;
+		this.refreshSearchResults();
 		this.panel.left.tree("select", node.target);
 	},
 	// Get the torrent details

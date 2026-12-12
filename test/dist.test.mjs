@@ -39,7 +39,7 @@ test('all advertised languages and the torrent table definition are packaged', (
     assert.equal(strings.torrent.fields.sequential_download, strings.sequential.title);
     assert.equal(strings.torrent.fields.group, strings.bandwidth.title);
     assert.equal(strings.torrent.fields.serverLabels, strings.serverLabels.title);
-    for (const dialog of [s => s.dialog['system-replaceTracker'], s => s.serverLabels, s => s.bandwidth, s => s.sequential]) {
+    for (const dialog of [s => s.dialog['system-replaceTracker'], s => s.serverLabels, s => s.bandwidth, s => s.sequential, s => s.selection]) {
       for (const [key, value] of Object.entries(dialog(en))) {
         const localized = dialog(strings)[key];
         assert.ok(localized, language + ' ' + key);

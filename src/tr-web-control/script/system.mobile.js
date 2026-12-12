@@ -2,7 +2,7 @@
 	移动版
 */
 var system = {
-	version: "1.8.0-alpha.3",
+	version: "1.8.0-beta.1",
 	rootPath: "tr-web-control/",
 	codeupdate: "20261212",
 	configHead: "transmission-web-control",
