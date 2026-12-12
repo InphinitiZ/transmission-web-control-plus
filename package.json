@@ -1,6 +1,6 @@
 {
   "name": "transmission-web-control-plus",
-  "version": "1.7.0-rc.1",
+  "version": "1.7.0",
   "private": true,
   "license": "MIT",
   "engines": {
@@ -14,7 +14,7 @@
     "test:install": "python3 -B test/install.py -v",
     "test:upgrade": "node --test test/upgrade.test.mjs",
     "test:rc": "node --test test/rc.test.mjs",
-    "package:web": "npm run check && npm run test:install && python3 scripts/package-web.py",
+    "package:web": "npm run check && npm run test:install && python3 scripts/package-web.py && python3 -B test/package_web.py",
     "lab:up": "npm run build && node test/lab.mjs --snapshot && docker compose -f compose.test.yaml up --build --force-recreate --wait --wait-timeout 90 && npm run lab:seed",
     "lab:seed": "node test/lab.mjs --seed",
     "lab:down": "docker compose -f compose.test.yaml down",

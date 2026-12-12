@@ -24,14 +24,11 @@
 
 ## 本地试用
 
-`v1.7.0-rc.1` 加入 RPC 断线恢复和本地安装工具。安装与回退步骤见[安装说明](release/INSTALL.md)。建议先用下方隔离实例和演示任务验证。若已有本地试用包，可在包和校验文件所在目录运行以下命令。解压目标应为空目录。
+建议先用下方隔离实例和演示任务验证。下载 [v1.7.0 发布包](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0)，按[安装与回退说明](release/INSTALL.md)校验后使用。只下载其中一个包时，按文件名筛选对应的校验行。若在本地用 `npm run package:web` 同时生成了两个包，可以在仓库根目录验证全部文件。
 
 ```sh
-shasum -a 256 -c twc-plus-1.7.0-rc.1-SHA256SUMS
-mkdir twc-rc1 && tar -xzf twc-plus-1.7.0-rc.1-web.tar.gz -C twc-rc1
+(cd artifacts && shasum -a 256 -c twc-plus-1.7.0-SHA256SUMS)
 ```
-
-`twc-rc1/web/` 内含桌面和移动入口以及许可证。可将独立测试实例的 `TRANSMISSION_WEB_HOME` 指向这个目录的绝对路径，重启该实例。恢复原环境变量并重启即可切回原界面。切回界面不会撤销已写入任务的 Tracker 地址。
 
 ### 桌面端目录筛选
 
@@ -69,9 +66,9 @@ npm run test:lab
 
 两套守护进程分属不同的内部网络，没有默认外网路由。只有 Caddy 的 HTTP 入口映射到本机回环地址，未发布 Peer 端口。4.1.5 可能记录无法获取外网源地址的 `ip-cache` 日志，这是隔离环境的预期现象。测试实例免登录，仅用于本机模拟任务，无法验证公网下载和真实做种。
 
-## 候选版检查
+## 发布检查
 
-`npm run package:web` 需要 Python 3.9+，依次运行 `npm run check`、`npm run test:install` 并在 `artifacts/` 生成带 `web/` 的静态包、SHA-256 和含安装脚本的工具包。归档时间取 `SOURCE_DATE_EPOCH` 或最近的 Git 提交时间。安装测试只操作临时目录，覆盖两种目录布局、不可唯一确定的路径、重复安装、损坏包、备份损坏、写入失败和第二次改名失败。GitHub Actions 使用同一条构建命令。
+`npm run package:web` 需要 Python 3.9+，依次运行 `npm run check`、`npm run test:install` 并在 `artifacts/` 生成带 `web/` 的静态包、SHA-256 和含安装脚本的工具包。归档时间取 `SOURCE_DATE_EPOCH` 或最近的 Git 提交时间。安装测试只操作临时目录，覆盖两种目录布局、不可唯一确定的路径、重复安装、损坏包、备份损坏、写入失败和第二次改名失败。打包后还会自动核对发布页的双文件校验表和 ZIP 内的单文件校验表，使用解压出的安装器验证两种校验文件和回退。GitHub Actions 使用同一条构建命令。
 
 启动隔离环境后，按以下顺序运行，避免不同测试同时操作同一组任务。Chrome 使用本机安装，Firefox 和 WebKit 用 Playwright 提供的版本。
 

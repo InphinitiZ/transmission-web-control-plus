@@ -1,74 +1,39 @@
 # Transmission Web Control Plus
 
-这是基于 [栽培者的 Transmission Web Control](https://github.com/ronggang/transmission-web-control) 的社区维护分支。当前为本地候选版 **v1.7.0-rc.1**。已在隔离的 Transmission 4.0.5 和 4.1.5 上测试桌面 Chrome、Firefox 和移动视口 WebKit。
+[下载 v1.7.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0) · [安装与回退](release/INSTALL.md) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/InphinitiZ/transmission-web-control-plus/issues/new/choose)
 
-**[安装与回退说明](release/INSTALL.md)** · 推荐使用独立目录和 `TRANSMISSION_WEB_HOME`。Plus 使用本地校验包，已停用上游自动更新检查。原菜单式安装脚本改为本地命令，旧参数不再生效。
+Transmission 的社区维护版 Web 界面。保留桌面端的多列任务表格、站点分组和移动端入口，适合在浏览器里管理 NAS 或 Docker 上的下载任务。你需要已有的 Transmission 服务。安装 Plus 只更换 Web 资源，无需 Node.js 或额外后端。
 
-本版修复空列表或断线后停止刷新的问题。登录失败时，在检查权限后点击「重新读取」。批量限速只提交改动的字段，未改动的混合设置保持原值。群晖上长期运行后上传限速失效的反馈仍待实机复现。
+## 选择下载包
 
-在左侧「数据目录」选择目录，默认会列出其子目录中的任务。若只想看直属任务，可在「服务器参数设置」→「额外设置」开启隐藏子目录的选项。目录旁的任务数和容量会随之更新。升级后若原来选中的是旧版目录节点，页面会回到「全部」，请重新选择一次。
+| 使用场景 | 下载 | 如何使用 |
+| --- | --- | --- |
+| 想用脚本安装、升级和回退 | [完整工具包 · kit.zip](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v1.7.0/twc-plus-1.7.0-kit.zip) | 包含网页、离线脚本和说明，脚本需要 Python 3.9+。 |
+| Docker、手动部署或设备没有 Python | [纯网页包 · web.tar.gz](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v1.7.0/twc-plus-1.7.0-web.tar.gz) | 解压到新目录，将 `TRANSMISSION_WEB_HOME` 指向解压出的 `web/`。 |
 
-打开「扩展功能/插件」→「替换 Tracker」，输入新旧完整地址。先预览匹配的任务，再确认替换。**匹配范围是全部任务**，包括当前筛选条件下看不到的任务。结果会列出跳过和失败的原因。试用步骤及限制见[开发说明](DEVELOPMENT.md#本地试用)。
+先下载同版 [SHA256SUMS](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v1.7.0/twc-plus-1.7.0-SHA256SUMS) 并[核对文件](release/INSTALL.md)。建议保留原界面，使用独立目录部署。环境变量生效后，访问原来的 `/transmission/web/`，确认页面版本为 **1.7.0**。Docker 用户可直接参考 [Compose 配置](release/INSTALL.md#docker-compose-示例)。
 
-开发环境推荐使用 Node.js 24。在仓库根目录运行以下命令。
+从 `rc.1` 升级时，请使用新工具包中的脚本和同版校验文件。自动生成的 Source code 压缩包用于开发。旧版上游在线安装脚本会下载原项目的文件，请改用上面的 Plus 发布包。
 
-```sh
-npm ci
-npm run check
-```
+## 1.7.0 里值得试的操作
 
-检查通过后，桌面端入口为 `dist/index.html`，移动端入口为 `dist/index.mobile.html`。静态包使用同源的 `../rpc`。运行 `npm run lab:up` 可重建两套隔离的 Docker 测试实例，详见[开发说明](DEVELOPMENT.md)和[开发计划](DEVELOPMENT_PLAN.md)。
+- **按目录筛选**。在左侧「数据目录」选中父目录，默认包含子目录。在「服务器参数设置」→「额外设置」中开启隐藏子目录，数量和总容量会同步更新。升级后可能需要重新选择一次目录。
+- **批量替换 Tracker**。在「扩展功能/插件」→「替换 Tracker」输入完整的新旧地址。预览会匹配**全部任务**，包括当前筛选结果以外的任务。确认前请核对范围。成功、跳过和失败会分别列出，部分失败时已成功的修改仍会保留。
+- **多选任务改限速**。只保存改动的字段，保留各任务其余设置。
+- **断线恢复**。开启自动刷新时，网络恢复后会重新同步列表。遇到认证失败，请先检查权限，再点「重新读取」。
 
-**以下为原作者的归档说明与历史文档。** 原有安装脚本、下载链接和版本徽章均指向上游项目，请勿用于安装 Plus。
+## 兼容性与反馈
 
-## 上游项目归档说明
-> 因项目时间久远，所涉及的技术已过于陈旧，加上本人已没有精力在本项目上进行更新，现决定归档本项目，大家可以使用其他替代项目。
->
-> 如您还需要继续使用本项目，目前最好的方式是在 Docker 里使用 2.94 版本，然后设定环境变量指定WebUI，具体可参考（https://www.cnblogs.com/ronggang/p/18788723 ）；或者使用其他已集成的项目。
->
-> 感谢大家长期以来的支持。
-> 
-> 2025.06.01 栽培者 
+在隔离的 Transmission 4.0.5 和 4.1.5 上测试了桌面 Chrome、Firefox 和移动视口 WebKit。旧版 RPC 和 Windows 路径只做过模拟测试。群晖 DSM、OpenWrt 和手机真机尚未完成系统验证。上游报告的[长期运行后上传限速失效](https://github.com/ronggang/transmission-web-control/issues/649)仍待复现。
 
-----
+[提交问题或建议](https://github.com/InphinitiZ/transmission-web-control-plus/issues/new/choose)时，请提供版本、安装方式和复现步骤，隐去账号、Tracker 密钥、私人路径和站点地址。
 
-<p align="center">
-<img src="https://github.com/ronggang/transmission-web-control/raw/master/src/tr-web-control/logo.png"><br/>
-<a href="https://github.com/ronggang/transmission-web-control/releases" title="GitHub Releases"><img src="https://img.shields.io/github/release/ronggang/transmission-web-control.svg"></a>
-<img src="https://img.shields.io/badge/transmission-%3E=2.40%20(RPC%20%3E14)-green.svg" title="Support Transmission Version">
-<a href="https://github.com/ronggang/transmission-web-control/LICENSE" title="GitHub license"><img src="https://img.shields.io/github/license/ronggang/transmission-web-control.svg"></a>
-<a href="https://t.me/transmission_web_control"><img src="https://img.shields.io/badge/Telegram-Chat-blue.svg?logo=telegram" alt="Telegram"/></a>
-</p>
+## 参与开发
 
-----
-## [English Introduction](https://github.com/ronggang/transmission-web-control/wiki)
+建议使用 Node.js 24。在仓库根目录运行 `npm ci` 和 `npm run check`。构建结果在 `dist/`，两个入口使用同源 RPC。隔离测试环境、打包和跨版本升级测试见[开发说明](DEVELOPMENT.md)与[开发计划](DEVELOPMENT_PLAN.md)。
 
-## 国内镜像源
-- https://gitee.com/culturist/transmission-web-control
+## 项目来源与许可
 
-## 关于
-本项目主要目的是想加强[Transmission](https://www.transmissionbt.com/) Web的操作能力，本项目原本在[Google Code](https://code.google.com/p/transmission-control/)托管，现迁移至GitHub。
-本项目设计之初仅针对PT站，因此增加了 Tracker 服务器分组及状态，但这不并适用于普通BT种子。
+Plus 基于栽培者的 [Transmission Web Control](https://github.com/ronggang/transmission-web-control) 独立维护。感谢栽培者、DarkAlexWang 和所有上游贡献者。原项目已归档，[上游说明](https://github.com/ronggang/transmission-web-control/blob/054e2edf7ee1ec859cec3ee5661a550481321a27/README.md)保留了历史安装方式和项目背景。
 
-另外，本项目仅为一套自定义的WebUI，不能代替 Transmission 工作，用户需要自行安装 Transmission 后才可正常使，Transmission 安装方法请移步至官网：https://www.transmissionbt.com/
-
-## 界面预览
-![screenshots](https://user-images.githubusercontent.com/8065899/38598199-0d2e684c-3d8e-11e8-8b21-3cd1f3c7580a.png)
-
-## 安装方法及更多内容，请参考：[中文帮助](https://github.com/ronggang/transmission-web-control/wiki/Home-CN) 
-### DSM7.0
-在这个版本中，需要额外修改权限以实现自动更新的功能
-在 `root` 权限下执行以下命令，其中：
- - `YOUR_USERNAME` 替换为你登录和更新脚本时候选择的用户
- - `/var/packages/transmission/target/share/transmission/web/` 这串路径为 transmission 的安装路径（默认应该是这个）
-```shell
-sed -i '/sc-transmission/s/$/YOUR_USERNAME/' /etc/group
-chown sc-transmission:sc-transmission /var/packages/transmission/target/share/transmission/web/* -R
-chmod 774 /var/packages/transmission/target/share/transmission/web/* -R
-```
-
-## 更新日志 [查看](https://github.com/ronggang/transmission-web-control/blob/master/CHANGELOG.md)
-
-## 项目日常维护
-* 栽培者
-* DarkAlexWang
+沿用 [MIT 许可](LICENSE)，第三方资源保留各自的许可和声明。

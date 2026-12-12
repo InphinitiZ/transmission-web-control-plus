@@ -1,27 +1,49 @@
 # Transmission Web Control Plus 安装与回退
 
-`v1.7.0-rc.1` 是本地候选版。安装只涉及 Web 资源。网页沿用 Transmission 的同源 RPC，静态文件不需要额外后端。请先在测试实例演练，并保留原来的 Web 目录设置。
+从 [v1.7.0 发布页](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0) 下载 `twc-plus-1.7.0-SHA256SUMS` 和以下任意一个包，放在同一目录。推荐在独立目录安装，保留原界面的位置和挂载配置。下列命令在 macOS 或 Linux 的终端执行。Linux 也可以把 `shasum -a 256` 换成 `sha256sum`。
 
-## 独立目录试用
+## 核对下载
 
-推荐新建独立目录并设置 `TRANSMISSION_WEB_HOME`。使用本地静态包和可信来源提供的 SHA-256 文件。在包含 `release/` 和 `artifacts/` 的目录执行以下命令。Linux 也可以使用 `sha256sum -c`。
+在下载目录中运行。默认检查完整工具包。只下载了纯网页包时，把第一行的文件名改成 `twc-plus-1.7.0-web.tar.gz`。
 
 ```sh
-(cd artifacts && shasum -a 256 -c twc-plus-1.7.0-rc.1-SHA256SUMS)
-mkdir -p "$HOME/twc-ui"
-target="$HOME/twc-ui/current"
-digest=$(awk 'NR == 1 {print $1}' artifacts/twc-plus-1.7.0-rc.1-SHA256SUMS)
-sh release/install-tr-control.sh install --target "$target" \
-  --package artifacts/twc-plus-1.7.0-rc.1-web.tar.gz --sha256 "$digest"
+file=twc-plus-1.7.0-kit.zip
+awk -v name="$file" '$2 == name {print}' twc-plus-1.7.0-SHA256SUMS | shasum -a 256 -c -
 ```
 
-安装脚本需要 Python 3.9 或更新版本，并需要对目标的父目录有写权限。脚本、`webui.py` 必须放在同一目录。脚本不会下载文件、搜索系统目录、修改 Transmission 设置或重启服务。安装工具包中的目录结构与仓库相同，解压后已有静态包和校验文件。使用前请对照独立的构建记录核对工具包摘要。
+确认所选文件显示 `OK` 后再继续。如果缺少对应条目或校验失败，请停止并检查版本和文件名。两种安装方式任选其一。
 
-将守护进程的环境变量 `TRANSMISSION_WEB_HOME` 指向上面 `target` 的绝对路径，确认其运行用户有读取权限，再重启测试实例。浏览器打开该实例的 `/transmission/web/`，核对状态栏版本、任务和目录。没有 Python 的设备可以在另一台机器上校验并解压到新目录，指向其中的 `web/`。直接解压不创建自动备份，请保留原目录。
+## 方式一 · 使用完整工具包
+
+脚本需要 Python 3.9+ 和目标父目录的写权限。把 ZIP 解压到新目录，进入含 `release/` 和 `artifacts/` 的目录。也可以在运行过 `npm run package:web` 的源码根目录执行。脚本只读取本地包，不下载文件、修改 Transmission 设置或重启服务。
+
+```sh
+mkdir -p "$HOME/twc-ui"
+target="$HOME/twc-ui/current"
+sh release/install-tr-control.sh install --target "$target" \
+  --package artifacts/twc-plus-1.7.0-web.tar.gz \
+  --sha256-file artifacts/twc-plus-1.7.0-SHA256SUMS
+```
+
+工具包内的校验文件只列出网页包，发布页的校验文件同时列出 ZIP 和网页包。`--sha256-file` 按文件名查找唯一的匹配项，两种校验文件都能使用。已有可信的 64 位十六进制摘要时也可改用 `--sha256`。从 `rc.1` 升级请使用 **1.7.0 的脚本**。
+
+## 方式二 · 手动部署纯网页包
+
+在下载目录执行以下命令。直接解压不会创建自动备份，请使用新目录并保留旧目录。
+
+```sh
+mkdir -p "$HOME/twc-ui"
+mkdir "$HOME/twc-ui/1.7.0" && tar -xzf twc-plus-1.7.0-web.tar.gz -C "$HOME/twc-ui/1.7.0"
+target="$HOME/twc-ui/1.7.0/web"
+```
+
+## 启用新界面
+
+将 Transmission 服务的 `TRANSMISSION_WEB_HOME` 设置为上面 `target` 对应的绝对路径，确认运行用户有读取权限，再重启该服务。浏览器打开该实例的 `/transmission/web/`，核对版本、任务和目录。静态网页通过同源 RPC 连接服务端。若需切回原界面，恢复原环境变量和挂载配置，再重启服务。
 
 ## Docker Compose 示例
 
-将以下配置并入现有 Transmission 服务。宿主机的 `./twc-ui/current` 对应安装目标。挂载父目录能让容器看到升级时更换的新目录。仅将 `current` 用作 Web 根目录，备份留在它的外面。
+将以下配置并入现有 Transmission 服务。假设 Compose 文件旁的 `./twc-ui` 就是上面的 `$HOME/twc-ui`，路径不同时请调整挂载源。手动解压时将下方 `/twc-ui/current` 换为 `/twc-ui/1.7.0/web`。挂载父目录能让容器看到升级时更换的新目录。仅将选定的网页目录用作 Web 根目录，备份留在它的外面。
 
 ```yaml
 services:
@@ -43,7 +65,7 @@ services:
 
 ## 回退
 
-若最初使用的是独立新目录，先恢复守护进程原有的环境变量和挂载配置，重启并验证原界面。以下命令恢复**第一次安装前**的状态，首次安装前不存在的目标会移入历史目录。
+若最初使用的是独立新目录，先恢复守护进程原有的环境变量和挂载配置，重启并验证原界面。手动解压到此即可。使用脚本安装时，以下命令恢复**第一次安装前**的状态，首次安装前不存在的目标会移入历史目录。
 
 ```sh
 sh release/install-tr-control.sh rollback --target "$HOME/twc-ui/current"

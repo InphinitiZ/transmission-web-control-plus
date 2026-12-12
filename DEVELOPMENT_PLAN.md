@@ -4,7 +4,7 @@
 
 先让老用户能在 Transmission 4.x 上继续用熟悉的界面，能放心地升级和回退。保留桌面端的高密度表格、PT 站点分组和移动端入口。发布包仍是静态文件，使用者无需安装 Node.js 或额外后端。
 
-**当前本地候选版为 `v1.7.0-rc.1`**。已完成两套 4.x 实例的浏览器检查和临时目录升级回退。正式发布前仍需补充目标设备验证和试用反馈。
+[v1.7.0 正式版](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0)的下载、校验和回退步骤见[安装说明](release/INSTALL.md)。已验证的环境和仍待真机复测的项目分别列在下方。
 
 ## 一、从哪里开始
 
@@ -32,7 +32,7 @@
 - [x] 对比 [桌面入口](https://github.com/ronggang/transmission-web-control/blob/master/src/index.html)、[移动入口](https://github.com/ronggang/transmission-web-control/blob/master/src/index.mobile.html) 引用的 `script/min/` 与源码。例如 `system.js` 定义了 `expandIpInfoUrl`，当前 `system.min.js` 缺少对应逻辑，见 [#638](https://github.com/ronggang/transmission-web-control/issues/638)。记录差异，避免一次重压缩引入未经检查的行为变化。
 - [x] 调整上游忽略 `package.json` 的规则，提交依赖清单和锁文件。使用 npm、esbuild、Node 内置测试工具和 jsdom。开发流程统一为 `npm ci` → `npm test` → `npm run build` → `npm run test:dist`。可通过 `npm run check` 一次执行安装之后的三步。
 - [x] 构建到 `dist/`，自动生成项目自有脚本的压缩文件并更新两个入口的缓存版本。保留第三方资源、模板和语言包。检查资源引用、版本号及关键行为，连续两次干净构建的文件清单和内容哈希应一致。
-- [x] 全新克隆后执行 `npm ci` 和 `npm run check` 通过。GitHub Actions 尚未在线运行。
+- [x] 全新克隆后执行 `npm ci` 和 `npm run check` 通过。[候选版的 GitHub Actions 检查](https://github.com/InphinitiZ/transmission-web-control-plus/actions/runs/48945213352)已通过。
 
 ### 02 的实测结果 · 2026-12-12
 
@@ -54,9 +54,13 @@
 
 桌面端和移动端共用刷新逻辑。启用自动刷新后，网络中断会按原周期重新读取，401/403 暂停自动尝试，409 每个请求最多重新协商一次。首次加载、恢复、任务数变化、会话变化和每隔约一分钟使用完整列表，其余常规刷新使用增量。写操作遇到超时不会自动重放。
 
-Chrome 158、Linux Firefox 153 和 WebKit 26.5 在两套实例完成[候选版检查](DEVELOPMENT.md#候选版检查)。WebKit 使用移动视口。批量编辑时不再用首个任务的限速覆盖其他任务。两版都验证了单独调整连接数后，另一任务的上传限速仍为 42 KB/s。随后把第一项改为 57 KB/s，两项回读各自保持设置。[群晖长期限速问题 #649](https://github.com/ronggang/transmission-web-control/issues/649) 仍未复现，不列为已修复。
+Chrome 158、Linux Firefox 153 和 WebKit 26.5 在两套实例完成[候选版检查](DEVELOPMENT.md#发布检查)。WebKit 使用移动视口。批量编辑时不再用首个任务的限速覆盖其他任务。两版都验证了单独调整连接数后，另一任务的上传限速仍为 42 KB/s。随后把第一项改为 57 KB/s，两项回读各自保持设置。[群晖长期限速问题 #649](https://github.com/ronggang/transmission-web-control/issues/649) 仍未复现，不列为已修复。
 
 初始界面使用 `alpha.2`。在临时 `public_html/` 和 `web/` 目录分别安装 `rc.1` 两次再回退，Chrome 每次均能打开对应版本。回退后全部原始文件摘要一致，服务端任务、文件信息及 Tracker 列表一致。未在群晖或 OpenWrt 真机安装。旧版协议仅有模拟测试。
+
+### 06 的验收记录 · 2026-12-12
+
+候选版公开试用后发现，发布页的校验文件同时包含 ZIP 和网页包，原安装示例固定读取首行，会把 ZIP 的摘要用于网页包。正式版安装器按文件名精确匹配，拒绝缺失、重复或错误的摘要。打包时自动验收解压后的工具包与两种校验文件。完整测试范围、结果和摘要见[构建记录](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v1.7.0/twc-plus-1.7.0-BUILD.md)。群晖、OpenWrt 和手机真机仍待系统验证。
 
 ## 三、首版验收用例
 

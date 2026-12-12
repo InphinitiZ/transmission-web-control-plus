@@ -1,4 +1,21 @@
 # ChangeLog
+
+## 2026-12-12 · Plus v1.7.0
+
+[Download the first stable Plus release](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0) · [Installation and rollback (Chinese)](release/INSTALL.md)
+
+Tested with Transmission 4.0.5 and 4.1.5.
+
+- Preview tracker replacements across all torrents, recheck tiers before writing, and verify each result. Fix replacements when the same URL appears at different positions.
+- Keep folders with similar names distinct. Update counts and sizes when hiding subfolders.
+- Resume polling after an empty list or a disconnect. Preserve unchanged per-torrent speed settings when editing multiple torrents.
+- Ship a standalone Web archive and an offline installation kit. Repeated upgrades preserve the original backup. The upstream update check is disabled.
+- Upgrading from rc.1? Use the new script with `--sha256-file` to select the Web archive digest by filename, even when the ZIP appears first. The original `--sha256` option is still supported.
+
+The long-running upload limit issue on Synology [#649](https://github.com/ronggang/transmission-web-control/issues/649) remains unconfirmed. Rolling back the Web UI keeps changes already applied to torrents.
+
+## Upstream history
+
 ### 2018.03.30 v1.5.1-update2
 * Fixed
 	* Fix the torrent list to show misplaced bugs; Fixed #169 #170
