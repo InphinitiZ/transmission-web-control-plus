@@ -1,6 +1,8 @@
 # Transmission Web Control Plus
 
-这是基于 [栽培者的 Transmission Web Control](https://github.com/ronggang/transmission-web-control) 的社区维护分支。当前为开发版，已在隔离的 Transmission 4.0.5 和 4.1.5 上验证基础操作。批量替换 Tracker 仍可能部分失败。
+这是基于 [栽培者的 Transmission Web Control](https://github.com/ronggang/transmission-web-control) 的社区维护分支。当前为本地试用版 **v1.7.0-alpha.1**。已在隔离的 Transmission 4.0.5 和 4.1.5 上用 Chrome 验证桌面端的批量替换 Tracker 功能。
+
+打开「扩展功能/插件」→「替换 Tracker」，输入新旧完整地址。先预览匹配的任务，再确认替换。**匹配范围是全部任务**，包括当前筛选条件下看不到的任务。结果会列出跳过和失败的原因。试用步骤及限制见[开发说明](DEVELOPMENT.md#试用-v170-alpha1)。
 
 开发环境推荐使用 Node.js 24。在仓库根目录运行以下命令。
 

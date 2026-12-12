@@ -1,6 +1,6 @@
 {
   "name": "transmission-web-control-plus",
-  "version": "1.7.0-dev.0",
+  "version": "1.7.0-alpha.1",
   "private": true,
   "license": "MIT",
   "engines": {
@@ -8,16 +8,18 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test test/source.test.mjs",
+    "test": "node --test test/source.test.mjs test/tracker.test.mjs",
     "test:dist": "node --test test/dist.test.mjs",
     "check": "npm test && npm run build && npm run test:dist",
     "lab:up": "npm run build && node test/lab.mjs --snapshot && docker compose -f compose.test.yaml up --build --force-recreate --wait --wait-timeout 90 && npm run lab:seed",
     "lab:seed": "node test/lab.mjs --seed",
     "lab:down": "docker compose -f compose.test.yaml down",
-    "test:lab": "node --test test/lab.test.mjs"
+    "test:lab": "node --test test/lab.test.mjs",
+    "test:browser": "node --test test/browser.test.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.1",
-    "jsdom": "29.1.1"
+    "jsdom": "29.1.1",
+    "playwright-core": "1.62.1"
   }
 }

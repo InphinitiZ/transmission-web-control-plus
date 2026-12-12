@@ -9,8 +9,14 @@ system.plugin = {
 					id: "dialog-system-replaceTracker",
 					options: {
 						title: system.lang.dialog["system-replaceTracker"].title,  
-						width: 600,
-						height: 220
+						width: Math.min(620, window.innerWidth - 16),
+						height: Math.min(400, window.innerHeight - 16),
+						onBeforeClose: function() {
+							return !$(this).data("replacing");
+						},
+						onClose: function() {
+							$(this).empty();
+						}
 					}
 				});
 				break;

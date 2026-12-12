@@ -1,100 +1,99 @@
-<div class="easyui-layout" data-options="fit:true" style="width:100%;height:100%;">
-	<div data-options="region:'center'" style="padding:3px;border:0px;">
-		<div id="" class="dialog" style="width:100%;padding:0px;">
-			<span id="dialog-system-replaceTracker-tip" class="tip"></span>
-			<table style="width:100%;">
-				<tr>
-					<td width="20%" class="title"><span id="dialog-system-replaceTracker-old-tracker"></span></td>
-					<td width="80%">
-						<input type="text" id="old-tracker-url" />
-					</td>
-				</tr>
-				<tr>
-					<td class="title"><span id="dialog-system-replaceTracker-new-tracker"></span></td>
-					<td>
-						<input type="text" id="new-tracker-url" />
-					</td>
-				</tr>
-				
-				<tr>
-					<td colspan="2"><hr/></td>
-				</tr>
-			</table>
-		</div>
-	</div>  
-	<div data-options="region:'south',border:false" style="text-align:right;padding:6px;">
-		<span id="text-nochange" style="display:none;"></span>
-		<a id="replaceTracker-button-ok" class="easyui-linkbutton" data-options="iconCls:'icon-ok',plain:true" href="javascript:void(0);">Ok</a>
-		<a id="replaceTracker-button-cancel" class="easyui-linkbutton" data-options="iconCls:'icon-cancel',plain:true" href="javascript:void(0);">Cancel</a>  
+<div class="tracker-replace">
+	<div class="tracker-tip"></div>
+	<label><span></span><input id="old-tracker-url" type="text" autocomplete="off" spellcheck="false"></label>
+	<label><span></span><input id="new-tracker-url" type="text" autocomplete="off" spellcheck="false"></label>
+	<div class="tracker-message" role="status" aria-live="polite"></div>
+	<ul class="tracker-tasks"></ul>
+	<div class="tracker-actions">
+		<button type="button" id="replaceTracker-button-cancel"></button>
+		<button type="button" id="replaceTracker-button-ok"></button>
 	</div>
 </div>
-<script type="text/javascript">
-	(function(thisDialog){
-		var title = "old-tracker,new-tracker,tip".split(",");
-		var torrent = transmission.torrents.all[system.currentTorrentId];
-		
-		$.each(title, function(i, item){
-			thisDialog.find("#dialog-system-replaceTracker-"+item).html(system.lang.dialog["system-replaceTracker"][item]);
-		});
-		
-		title = "button-ok,button-cancel".split(",");
-		$.each(title, function(i, item){
-			thisDialog.find("#replaceTracker-"+item).html(system.lang.dialog["public"][item]);
-		});
-		
-		thisDialog.find("#text-nochange").html(system.lang["public"]["text-nochange"]);
+<script>
+(function(dialog) {
+	const strings = system.lang.dialog['system-replaceTracker'];
+	const ok = dialog.find('#replaceTracker-button-ok');
+	const cancel = dialog.find('#replaceTracker-button-cancel');
+	const inputs = dialog.find('input');
+	const message = dialog.find('.tracker-message');
+	const tasks = dialog.find('.tracker-tasks');
+	let batch = null;
 
-		// 确认
-		thisDialog.find("#replaceTracker-button-ok").click(function()
-		{
-			var oldValue = thisDialog.find("#old-tracker-url").val();
-			var newValue = thisDialog.find("#new-tracker-url").val();
-			var button = $(this);
+	dialog.find('.tracker-tip').html(strings.tip);
+	dialog.find('label span').eq(0).text(strings['old-tracker']);
+	dialog.find('label span').eq(1).text(strings['new-tracker']);
+	cancel.text(system.lang.dialog.public['button-close']).on('click', () => dialog.dialog('close'));
 
-			// 如果有指定參數時，開始替換
-			if (oldValue&&newValue&&(oldValue!=newValue))
-			{
-				if (confirm(system.lang["public"]["text-confirm"])==false)
-				{
+	function reset() {
+		batch = null;
+		ok.text(strings.preview);
+		message.empty();
+		tasks.empty();
+	}
+	inputs.on('input change', reset);
+	reset();
+
+	function showTasks(rows) {
+		tasks.empty();
+		const fragment = document.createDocumentFragment();
+		for (const row of rows) {
+			const li = document.createElement('li');
+			li.textContent = '#' + row.id + '  ' + row.name;
+			if (row.reason) {
+				const detail = document.createElement('strong');
+				detail.textContent = strings[row.reason];
+				li.prepend(detail);
+			}
+			fragment.appendChild(li);
+		}
+		tasks.append(fragment).scrollTop(0);
+	}
+
+	ok.on('click', async function(event) {
+		// A double click on Preview must never confirm the batch.
+		if (event.detail > 1 || dialog.data('replacing')) return;
+		dialog.data('replacing', true);
+		inputs.add(ok).add(cancel).prop('disabled', true);
+		try {
+			const from = inputs.eq(0).val().trim();
+			const to = inputs.eq(1).val().trim();
+			if (!batch || batch.from !== from || batch.to !== to) {
+				reset();
+				message.text(strings.reading);
+				const preview = await transmission.torrents.previewTrackerReplacement(
+					from, to, system.serverConfig && system.serverConfig['rpc-version']
+				);
+				const count = preview.matches.length;
+				if (!count) {
+					message.text(strings['not-found']);
 					return;
 				}
-
-				var icon = button.linkbutton("options").iconCls;
-				button.linkbutton({disabled:true,iconCls:"icon-loading"});
-				// 开始设置参数
-				transmission.torrents.searchAndReplaceTrackers(
-					oldValue
-					,newValue
-					,function(ids,count){
-						button.linkbutton({iconCls:icon,disabled:false});
-						if (count==0)
-						{
-							thisDialog.find("#text-nochange").html(system.lang["public"]["not-found"]).fadeInAndOut();
-							return;
-						}
-
-						if (ids==null)
-						{
-							thisDialog.find("#text-nochange").html(system.lang.dialog["error"]["data-error"]).fadeInAndOut();
-							return;
-						}
-						
-						system.reloadTorrentBaseInfos(ids);						
-						thisDialog.dialog("close");
-					}
-				);
+				batch = { from, to, ...preview };
+				message.text(strings.matches.replace('%n', count));
+				showTasks(batch.matches);
+				ok.text(strings.confirm.replace('%n', count));
+				return;
 			}
-			else
-			{
-				thisDialog.find("#text-nochange").html(system.lang["public"]["text-nochange"]).fadeInAndOut();
-			}
-			
-		});
 
-		thisDialog.find("#replaceTracker-button-cancel").click(function()
-		{
-			thisDialog.dialog("close");
-		});
-		
-	})($("#dialog-system-replaceTracker"));
+			const total = batch.matches.length;
+			const progress = n => message.text(strings.progress + ' ' + n + ' / ' + total);
+			progress(0);
+			const results = await batch.apply(progress);
+			reset();
+			inputs.val('');
+			const successful = results.filter(row => row.status === 'success');
+			const skipped = results.filter(row => row.status === 'skipped').length;
+			message.text(strings.summary.replace('%s', successful.length).replace('%k', skipped)
+				.replace('%f', total - successful.length - skipped));
+			showTasks(results.filter(row => row.reason !== 'success'));
+			if (successful.length) system.reloadTorrentBaseInfos(successful.map(row => row.id));
+		} catch (error) {
+			reset();
+			message.text(error.message === 'invalid' ? strings.invalid : strings.read);
+		} finally {
+			dialog.data('replacing', false);
+			inputs.add(ok).add(cancel).prop('disabled', false);
+		}
+	});
+})($('#dialog-system-replaceTracker'));
 </script>

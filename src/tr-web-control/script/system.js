@@ -1,8 +1,8 @@
 // Current system global object
 var system = {
-	version: "1.6.1",
+	version: "1.7.0-alpha.1",
 	rootPath: "tr-web-control/",
-	codeupdate: "20200913",
+	codeupdate: "20261212",
 	configHead: "transmission-web-control",
 	// default config, can be customized in config.js
 	config: {
@@ -121,7 +121,7 @@ var system = {
 		// 统一使用 _ 替代 -
 		lang = lang.replace("-", "_");
 
-		$.getJSON(system.rootPath + "i18n/" + lang + ".json", function (result) {
+		$.getJSON(system.rootPath + "i18n/" + lang + ".json?v=" + system.version, function (result) {
 			if (result) {
 				system.lang = $.extend(true, system.defaultLang, result);
 			}
@@ -3457,14 +3457,13 @@ var system = {
 };
 
 $(document).ready(function () {
-	// Loads the default language content
-	$.getJSON(system.rootPath + "i18n/en.json").done(function(result){
-		system.defaultLang = result;
-	});
-
-	// Loads a list of available languages
-	$.getJSON(system.rootPath + "i18n.json").done(function(result){
-		system.languages = result;
+	// Translations without the new dialog strings must inherit the English defaults.
+	$.when(
+		$.getJSON(system.rootPath + "i18n/en.json?v=" + system.version),
+		$.getJSON(system.rootPath + "i18n.json")
+	).done(function(defaults, languages){
+		system.defaultLang = defaults[0];
+		system.languages = languages[0];
 		system.init(location.search.getQueryString("lang"), location.search.getQueryString("local"));
 	});
 });

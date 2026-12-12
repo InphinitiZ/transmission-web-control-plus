@@ -13,6 +13,8 @@ function torrent(id, trackerId) {
     downloadedEver: 2048, uploadedEver: 0, error: 0, errorString: '',
     addedDate: 1700000000, doneDate: 0, activityDate: 1700000001, queuePosition: id,
     peersGettingFromUs: 0, peersSendingToUs: 1, recheckProgress: 0,
+    trackerList: 'https://tracker.example.invalid/announce\n',
+    trackers: [{ id: trackerId, tier: 0, announce: 'https://tracker.example.invalid/announce' }],
     trackerStats: [{
       id: trackerId, host: 'https://tracker.example.invalid',
       announce: 'https://tracker.example.invalid/announce', announceState: 1,
@@ -38,9 +40,24 @@ export function mockTransport(window, directory) {
       case 'free-space':
         return { path: args.path, 'size-bytes': 1024 ** 3 };
       case 'torrent-get': {
-        const rows = mock.rows.filter(row => !Array.isArray(args.ids) || args.ids.includes(row.id));
+        const rows = mock.rows.filter(row => !Array.isArray(args.ids) || args.ids.includes(row.id) || args.ids.includes(row.hashString));
         const torrents = rows.map(row => Object.fromEntries(args.fields.map(key => [key, row[key]])));
         return args.ids === 'recently-active' ? { torrents, removed: mock.removed } : { torrents };
+      }
+      case 'torrent-set': {
+        assert.equal(args.ids.length, 1);
+        const row = mock.rows.find(item => item.hashString === args.ids[0]);
+        assert.ok(row);
+        if (args.trackerList !== undefined) {
+          row.trackerList = args.trackerList;
+        } else {
+          for (let i = 0; i < args.trackerReplace.length; i += 2) {
+            const tracker = row.trackers.find(t => t.id === args.trackerReplace[i]);
+            assert.ok(tracker);
+            tracker.announce = args.trackerReplace[i + 1];
+          }
+        }
+        return {};
       }
       default:
         throw new Error('Unexpected RPC method ' + method);
@@ -66,6 +83,7 @@ export function mockTransport(window, directory) {
             }
             const request = JSON.parse(options.data);
             mock.calls.push(request);
+            if (mock.intercept?.(request, complete)) return;
             return json({ result: 'success', arguments: rpc(request) });
           }
           const prefix = '/transmission/web/';

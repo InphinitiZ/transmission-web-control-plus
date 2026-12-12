@@ -370,3 +370,53 @@ html, body {
     width: 10px !important;
 	margin: 1px;
 }
+
+.tracker-replace {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 14px;
+	height: 100%;
+	overflow: auto;
+}
+.tracker-replace label {
+	display: grid;
+	grid-template-columns: minmax(100px, 22%) 1fr;
+	align-items: center;
+}
+.tracker-replace input {
+	min-width: 0;
+	padding: 5px;
+}
+.tracker-message {
+	font-weight: bold;
+	overflow-wrap: anywhere;
+}
+.tracker-tasks {
+	flex: 1 1 auto;
+	min-height: 36px;
+	margin: 0;
+	padding: 0;
+	overflow: auto;
+	list-style: none;
+}
+.tracker-tasks li {
+	padding: 6px 0;
+	border-bottom: 1px solid rgba(128, 128, 128, .25);
+	overflow-wrap: anywhere;
+}
+.tracker-tasks strong { margin-right: 10px; }
+.tracker-actions { text-align: right; }
+.tracker-actions button {
+	padding: 5px 14px;
+	margin-left: 6px;
+	cursor: pointer;
+}
+.tracker-actions button:disabled { cursor: wait; }
+#replaceTracker-button-ok:enabled {
+	background: #2063a6;
+	border: 1px solid #17518b;
+	border-radius: 3px;
+	color: white;
+}

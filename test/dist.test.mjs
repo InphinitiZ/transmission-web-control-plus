@@ -33,6 +33,14 @@ test('all advertised languages and the torrent table definition are packaged', (
   for (const language of languages) {
     assert.ok(json('i18n/' + language.replace('-', '_') + '.json').system, language);
   }
+  const dialog = locale => json('i18n/' + locale + '.json').dialog['system-replaceTracker'];
+  for (const language of ['zh_CN', 'zh_TW']) {
+    for (const [key, value] of Object.entries(dialog('en'))) {
+      const localized = dialog(language)[key];
+      assert.ok(localized, language + ' ' + key);
+      assert.deepEqual(localized.match(/%[a-z]/g), value.match(/%[a-z]/g), language + ' ' + key);
+    }
+  }
   assert.ok(json('template/torrent-fields.json').fields.length);
 });
 
@@ -48,6 +56,9 @@ for (const entry of ['index.html', 'index.mobile.html']) {
     t.after(() => window.close());
     const { document } = window;
     const desktop = entry === 'index.html';
+    for (const module of ['public', 'transmission', 'transmission.torrents', desktop ? 'system' : 'system.mobile']) {
+      assert.ok(document.querySelector(`script[src^="tr-web-control/script/min/${module}.min.js?v="]`), module);
+    }
     if (!desktop) window.scrollTo = () => {}; // jsdom has no viewport.
     for (const asset of document.querySelectorAll('script[src], link[href], img[src]')) {
       const url = new URL(asset.src || asset.href);

@@ -82,9 +82,10 @@ var transmission = {
 	 * @param  {[type]}   config   [description]
 	 * @param  {Function} callback [description]
 	 * @param  {[type]}   tags     [description]
+	 * @param  {Function} [onError] Handle transport errors locally with a 15s timeout.
 	 * @return {[type]}            [description]
 	 */
-	exec: function(config, callback, tags) {
+	exec: function(config, callback, tags, onError) {
 		if (!this.isInitialized) {
 			return false;
 		}
@@ -96,9 +97,11 @@ var transmission = {
 
 		jQuery.extend(data, config);
 
+		var renewed = false;
 		var settings = {
 			type: "POST",
 			url: this.fullpath,
+			timeout: onError ? 15000 : 0,
 			dataType: 'json',
 			data: JSON.stringify(data),
 			success: function(resultData, textStatus) {
@@ -108,12 +111,15 @@ var transmission = {
 			},
 			error: function(request, event, page) {
 				var SessionId = "";
-				if (request.status === 409 && (SessionId = request.getResponseHeader('X-Transmission-Session-Id'))) {
+				if (!renewed && request.status === 409 && (SessionId = request.getResponseHeader('X-Transmission-Session-Id'))) {
+					renewed = true;
 					transmission.SessionId = SessionId;
 					transmission.headers["X-Transmission-Session-Id"] = SessionId;
 					jQuery.ajax(settings);
 				} else {
-					if (transmission.on.postError) {
+					if (onError) {
+						onError();
+					} else if (transmission.on.postError) {
 						transmission.on.postError(request);
 					}
 				}

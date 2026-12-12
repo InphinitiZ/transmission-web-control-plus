@@ -439,61 +439,156 @@ transmission.torrents = {
 
 		return result;
 	},
-	// 查找并替換 Tracker
+	// Preview from the daemon, not the filtered table. Only the closure keeps the URLs.
+	previewTrackerReplacement: async function(oldUrl, newUrl, rpcVersion) {
+		function validUrl(value) {
+			if (typeof value !== 'string' || /[\s\x00-\x1f\x7f]/.test(value) || !/^(https?|udp):\/\/[^/]/i.test(value)) {
+				return false;
+			}
+			try {
+				return !!new URL(value).hostname;
+			} catch (_) {
+				return false;
+			}
+		}
+		if (!validUrl(oldUrl) || !validUrl(newUrl) || oldUrl === newUrl) {
+			throw new Error('invalid');
+		}
+		if (!Number.isInteger(rpcVersion) || rpcVersion < 14) throw new Error('read');
 
-	searchAndReplaceTrackers: function(oldTracker, newTracker, callback) {
-		if (!oldTracker || !newTracker) {
-			return;
-		}
-		var result = {};
-		var count = 0;
-		for (var index in this.all) {
-			var item = this.all[index];
-			if (!item) {
-				return;
-			}
-			var trackerStats = item.trackerStats;
-			for (var n in trackerStats) {
-				var tracker = trackerStats[n];
-				if (tracker.announce == oldTracker) {
-					if (!result[n]) {
-						result[n] = {
-							ids: new Array(),
-							tracker: newTracker
-						};
-					}
-					result[n].ids.push(item.id);
-					count++;
-				}
-			}
+		const modern = rpcVersion >= 17;
+		const field = modern ? 'trackerList' : 'trackers';
+		function request(method, args) {
+			return new Promise((resolve, reject) => {
+				// RPC messages may contain private announce URLs. Never forward them to the dialog.
+				const fail = () => reject(new Error('rpc'));
+				const sent = transmission.exec({ method, arguments: args }, data => {
+					if (data && data.result === 'success') resolve(data.arguments);
+					else fail();
+				}, null, fail);
+				if (sent === false) fail();
+			});
 		}
 
-		if (count == 0) {
-			if (callback) {
-				callback(null, 0);
+		// Keep tier boundaries (empty lines) and all unrelated addresses in order.
+		function list(row) {
+			if (modern) {
+				if (typeof row.trackerList !== 'string') throw new Error('read');
+				return row.trackerList.replace(/\r\n/g, '\n').split('\n');
 			}
+			return row.trackers.map(({ id, tier, announce }) => ({ id, tier, announce }));
 		}
-		for (var index in result) {
-			transmission.exec({
-				method: "torrent-set",
-				arguments: {
-					ids: result[index].ids,
-					trackerReplace: [parseInt(index), result[index].tracker]
-				}
-			}, function(data, tags) {
-				if (data.result == "success") {
-					if (callback) {
-						callback(tags, count);
-					}
-				} else {
-					if (callback) {
-						callback(null);
-					}
-				}
-			}, result[index].ids);
+		function address(item) {
+			return modern ? item : item.announce;
 		}
+		// Transmission 4.x groups trackers by host and path, even across protocols.
+		// Avoid a write if this would pull another tracker out of its tier.
+		const target = new URL(newUrl);
+		function tiers(lines) {
+			return lines.join('\n').split('\n\n').map(group => group.split('\n'));
+		}
+		function wouldMerge(lines) {
+			return tiers(lines).some(group => !group.includes(oldUrl) && group.some(url => {
+				if (!url) return false;
+				const other = new URL(url);
+				return other.hostname === target.hostname && other.pathname === target.pathname;
+			}));
+		}
+		// Some daemons sort the replacement within its tier. All other URLs must
+		// stay in the same order and the replacement count must match in each tier.
+		function onlyMovedReplacement(expected, actual) {
+			const groups = tiers(expected);
+			const received = tiers(actual);
+			const others = group => JSON.stringify(group.filter(url => url !== newUrl));
+			return groups.length === received.length && groups.every((group, i) =>
+				group.length === received[i].length && others(group) === others(received[i]));
+		}
+		async function readOne(hash) {
+			const data = await request('torrent-get', { ids: [hash], fields: ['hashString', field] });
+			const row = data.torrents.find(item => item.hashString === hash);
+			return row ? list(row) : null;
+		}
+
+		const data = await request('torrent-get', { fields: ['id', 'name', 'hashString', field] });
+		const jobs = [];
+		for (const row of data.torrents) {
+			const before = list(row);
+			if (!before.some(item => address(item) === oldUrl)) continue;
+			if (!/^[0-9a-f]{40}$/i.test(row.hashString)) throw new Error('read');
+			jobs.push({ id: row.id, name: row.name, hash: row.hashString, before });
+		}
+
+		async function replace({ hash, before }) {
+			if (before.some(item => address(item) === newUrl)) return 'duplicate';
+			if (modern && wouldMerge(before)) return 'conflict';
+			const current = await readOne(hash);
+			if (!current || JSON.stringify(current) !== JSON.stringify(before)) return 'changed';
+
+			const args = { ids: [hash] };
+			const expected = current.map(item => address(item) === oldUrl ? newUrl : address(item));
+			if (modern) {
+				args.trackerList = expected.join('\n');
+			} else {
+				args.trackerReplace = [];
+				for (const item of current) {
+					if (item.announce !== oldUrl) continue;
+					if (!Number.isInteger(item.id)) return 'read';
+					args.trackerReplace.push(item.id, newUrl);
+				}
+			}
+
+			// A timeout may follow a successful write. Read back once instead of replaying it.
+			let acknowledged = true;
+			try {
+				await request('torrent-set', args);
+			} catch (_) {
+				acknowledged = false;
+			}
+			let after;
+			try {
+				after = await readOne(hash);
+			} catch (_) {
+				return 'unverified';
+			}
+			if (!after) return 'unverified';
+			// Older daemons can assign fresh IDs when a tracker changes.
+			const verified = after.length === before.length && after.every((item, index) =>
+				address(item) === expected[index] && (modern || item.tier === before[index].tier));
+			if (verified) return 'success';
+			if (modern && onlyMovedReplacement(expected, after)) return 'reordered';
+			return acknowledged ? 'mismatch' : 'write';
+		}
+
+		let used = false;
+		return {
+			matches: jobs.map(({ id, name }) => ({ id, name })),
+			async apply(progress) {
+				if (used) throw new Error('expired');
+				used = true;
+				const results = [];
+				let next = 0;
+				async function worker() {
+					while (next < jobs.length) {
+						const job = jobs[next++];
+						let reason;
+						try {
+							reason = await replace(job);
+						} catch (_) {
+							reason = 'read';
+						}
+						const skipped = ['changed', 'duplicate', 'conflict'].includes(reason);
+						const succeeded = reason === 'success' || reason === 'reordered';
+						const status = skipped ? 'skipped' : succeeded ? 'success' : 'failed';
+						results.push({ id: job.id, name: job.name, status, reason });
+						if (progress) progress(results.length);
+					}
+				}
+				await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, worker));
+				return results;
+			}
+		};
 	},
-	
+
 	// 获取磁力链接
 	getMagnetLink: function(ids, callback){
 		var result = "";

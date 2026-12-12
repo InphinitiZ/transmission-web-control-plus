@@ -11,9 +11,10 @@ const scripts = 'tr-web-control/script';
 const modules = ['public', 'transmission', 'transmission.torrents', 'system', 'system.mobile'];
 
 export function build(output) {
-  // Keep the historical src/ snapshot usable for comparison. FileSaver is vendored.
+  // Source entries load editable scripts. The distribution uses only their fresh builds.
   cpSync(source, output, { recursive: true });
   cpSync(join(root, 'LICENSE'), join(output, 'LICENSE'));
+  const compiled = new Map();
   for (const name of modules) {
     const filename = `${scripts}/${name}.js`;
     const input = readFileSync(join(source, filename), 'utf8');
@@ -25,14 +26,17 @@ export function build(output) {
       footer: name.startsWith('system') ? `system.version = ${JSON.stringify(version)};` : '',
     });
     if (warnings.length) throw new Error(JSON.stringify(warnings));
-    writeFileSync(join(output, scripts, 'min', name + '.min.js'), code);
+    const target = `${scripts}/min/${name}.min.js`;
+    writeFileSync(join(output, target), code);
+    compiled.set(filename, target);
   }
 
   for (const entry of ['index.html', 'index.mobile.html']) {
     const html = readFileSync(join(source, entry), 'utf8');
     const stamped = html.replace(
       /((?:src|href)=")(tr-web-control\/[\w./-]+\.(?:js|css))(?:\?v=[^"]*)?"/g,
-      (_, attr, path) => {
+      (_, attr, original) => {
+        const path = compiled.get(original) ?? original;
         const hash = createHash('sha256').update(readFileSync(join(output, path))).digest('hex');
         return `${attr}${path}?v=${hash.slice(0, 12)}"`;
       },
