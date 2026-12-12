@@ -109,10 +109,15 @@ for (const entry of ['index.html', 'index.mobile.html']) {
       assert.equal(requested().ids, undefined);
       assert.ok(!requested().fields.includes('labels'));
       assert.ok(document.querySelector('#m_list.no-server-labels'));
+      assert.equal(window.system.panel.left.tree('find', 'server-labels'), null);
       mock.rpcVersion = 16;
       await window.system.reloadData();
       assert.ok(requested().fields.includes('labels'));
       assert.equal(document.querySelector('#m_list.no-server-labels'), null);
+      assert.ok(window.system.panel.left.tree('find', 'sl-empty'));
+      const add = window.jQuery('<div><table><tr><td><input id="chkautostart"></td></tr></table></div>');
+      window.system.addServerLabelField(add);
+      assert.equal(add.find('.add-server-labels').length, 0);
     } else {
       assert.equal(document.querySelector('#count-all').textContent, '2');
       window.system.showContent({ page: 'torrent-list', type: 'torrent-list', data: 'all' });

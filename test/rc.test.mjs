@@ -52,6 +52,7 @@ async function setup(t, fixture, mobile = false) {
     return route.continue();
   });
   await page.addInitScript(() => {
+    if (localStorage['transmission-web-control.system']) return;
     localStorage['transmission-web-control.system'] = JSON.stringify({
       defaultSelectNode: 'torrent-all', autoReload: false,
     });
@@ -171,6 +172,129 @@ for (const fixture of fixtures) {
     assert.equal(local.labels[0].name, '本地');
   });
 
+  if (engine !== 'webkit') test(version + ' • label navigation, colours, counts and local migration', async t => {
+    const { page, state, open, rpc, hashes, add } = await setup(t, fixture);
+    const first = await add(), second = await add();
+    const set = (i, labels) => rpc('torrent-set', { ids: [hashes[i]], labels });
+    await set(0, ['A', '电影 <HD>']);
+    await set(1, ['A']);
+    await open();
+    const title = name => page.locator('.tree-title').filter({ hasText: new RegExp('^' + name + ' \\(') });
+    const tasks = () => page.evaluate(() => system.control.torrentlist.datagrid('getRows').map(row => row.name).sort());
+    const select = async name => title(name).click();
+    const refresh = () => page.evaluate(async () => { system.lastSnapshot = 0; await system.reloadData(); });
+    await page.waitForFunction(() => window.system?.uiIsInitialized);
+    const snapshot = (await rpc('torrent-get', { fields: ['labels', 'name', 'totalSize'] })).torrents;
+    const tagged = snapshot.filter(row => row.labels.length);
+    const totalSize = tagged.reduce((size, row) => size + row.totalSize, 0);
+    await title('全部已标记').filter({ hasText: '(' + tagged.length + ')' }).waitFor();
+    assert.equal(await title('全部已标记').locator('.nav-total-size').innerText(),
+      '[' + await page.evaluate(size => formatSize(size), totalSize) + ']');
+    assert.equal(await title('电影 <HD>').locator('hd').count(), 0);
+    await select('电影 <HD>');
+    assert.deepEqual(await tasks(), [first]);
+    const colour = page.locator('input.server-label-color[title*="电影"]');
+    await colour.evaluate(el => {
+      el.value = '#2d9351';
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await page.reload();
+    await page.waitForFunction(() => window.system?.uiIsInitialized);
+    assert.equal(await colour.inputValue(), '#2d9351');
+    assert.deepEqual(await tasks(), [first]);
+    await set(0, ['A']);
+    await refresh();
+    assert.equal(await title('电影 <HD>').count(), 0);
+    assert.equal(await page.evaluate(() => system.panel.left.tree('getSelected').id), 'torrent-all');
+    await select('未设置标签');
+    assert.deepEqual(await tasks(), snapshot.filter(row => !row.labels.length).map(row => row.name).sort());
+    await select('A');
+    assert.deepEqual(await tasks(), [first, second].sort());
+    await page.evaluate(hashes => {
+      system.config.labels = [{ name: 'A' }, { name: '私人分类' }, { name: '保种' }];
+      system.config.labelMaps = { [hashes[0]]: [0, 1], [hashes[1]]: [2] };
+      system.saveConfig();
+    }, hashes);
+    const rows = page.locator('#m_list .datagrid-view2 tr.datagrid-row');
+    for (const name of [first, second]) await rows.filter({ hasText: name }).locator('input[type=checkbox]').click();
+    await rows.first().locator('td[field=name]').click({ button: 'right' });
+    await page.locator('#serverLabels').click();
+    const editor = page.locator('#dialog-serverLabels');
+    await editor.locator('[name=action]').selectOption('merge');
+    await editor.locator('.migration-delta').filter({ hasText: '+ 私人分类' }).waitFor();
+    assert.equal(state.calls.filter(method => method === 'torrent-set').length, 0);
+    await set(1, ['A', 'external']);
+    await editor.locator('[type=submit]').click();
+    await editor.locator('.label-summary').filter({ hasText: '已保存 1 项' }).waitFor();
+    await editor.locator('li').filter({ hasText: '已跳过' }).waitFor();
+    await editor.locator('button[type=button]').click();
+    const after = await rpc('torrent-get', { ids: hashes, fields: ['hashString', 'labels'] });
+    assert.deepEqual(hashes.map(hash => after.torrents.find(row => row.hashString === hash).labels.sort()),
+      [['A', '私人分类'], ['A', 'external']]);
+    assert.equal(state.calls.filter(method => method === 'torrent-set').length, 1);
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage['transmission-web-control.system']).labelMaps),
+      { [hashes[0]]: [0, 1], [hashes[1]]: [2] });
+    await select('私人分类');
+    assert.deepEqual(await tasks(), [first]);
+  });
+
+  if (engine !== 'webkit') test(version + ' • labels from the drop dialog reach the new torrent', async t => {
+    const { page, state, rpc, open, hashes } = await setup(t, fixture);
+    const name = 'RC-drop-' + randomUUID();
+    const data = metainfo(name);
+    state.intercept = (method, args) => {
+      if (method === 'torrent-add' && args.metainfo === data && args.paused === true &&
+          args['download-dir'] === fixture.directory) return false;
+    };
+    await open();
+    await page.waitForFunction(() => window.system?.uiIsInitialized);
+    await page.evaluate(({ name, data }) => {
+      const bytes = Uint8Array.from(atob(data), ch => ch.charCodeAt(0));
+      system.checkDropFiles([new File([bytes], name + '.torrent')]);
+    }, { name, data });
+    const dialog = page.locator('#dialog-torrent-addfile');
+    await dialog.locator('.add-server-labels').fill('Drop, 测试');
+    const response = page.waitForResponse(r => r.request().postData()?.includes('torrent-add'));
+    await dialog.locator('#torrent-button-ok').click();
+    const torrent = (await (await response).json()).arguments['torrent-added'];
+    hashes.push(torrent.hashString);
+    const result = await rpc('torrent-get', { ids: hashes, fields: ['labels'] });
+    assert.deepEqual(result.torrents[0].labels.sort(), ['Drop', '测试']);
+    await dialog.waitFor({ state: 'hidden' });
+  });
+
+  if (engine !== 'webkit') test(version + ' • labelled batch magnets and duplicate protection', async t => {
+    const { page, state, open, hashes, rpc } = await setup(t, fixture);
+    const urls = [0, 1].map(() => {
+      const hash = randomBytes(20).toString('hex');
+      hashes.push(hash);
+      return 'magnet:?xt=urn:btih:' + hash + '&dn=alpha-' + hash;
+    });
+    state.intercept = (method, args) => {
+      if (method === 'torrent-add' && urls.includes(args.filename) && args.paused === true) return false;
+    };
+    await open();
+    await page.waitForFunction(() => window.system?.uiIsInitialized);
+    async function submit(input, labels) {
+      await page.locator('#toolbar_add_torrents').click();
+      const dialog = page.locator('#dialog-torrent-add');
+      await dialog.locator('#torrent_url').fill(input);
+      await dialog.locator('.add-server-labels').fill(labels);
+      const result = page.waitForResponse(response => {
+        const body = response.request().postData();
+        return body?.includes('torrent-add') && body.includes(input.split('\n').at(-1));
+      });
+      await dialog.locator('#torrent-button-ok').click();
+      return (await (await result).json()).arguments;
+    }
+    assert.ok((await submit(urls.join('\n\n'), '归档,alpha'))['torrent-added']);
+    assert.ok((await submit(urls[0], '不应覆盖'))['torrent-duplicate']);
+    const { torrents } = await rpc('torrent-get', { ids: hashes, fields: ['labels'] });
+    assert.equal(torrents.length, 2);
+    for (const row of torrents) assert.deepEqual(row.labels.sort(), ['alpha', '归档']);
+    assert.ok(!state.calls.includes('torrent-set'));
+  });
+
   if (engine !== 'webkit') test(version + ' • multi-select, partial limit edits and failure recovery', async t => {
     const { page, state, open, rpc, hashes, add, read } = await setup(t, fixture);
     const first = await add(), second = await add();
@@ -224,7 +348,7 @@ for (const fixture of fixtures) {
   });
 
   if (engine !== 'webkit') test(version + ' • upload a file and recover the settings button', async t => {
-    const { page, state, open, hashes, read } = await setup(t, fixture);
+    const { page, state, open, hashes, read, rpc } = await setup(t, fixture);
     const name = 'RC-file-' + randomUUID();
     const data = metainfo(name);
     state.intercept = (method, args) => {
@@ -236,6 +360,7 @@ for (const fixture of fixtures) {
     await page.waitForFunction(() => window.system?.uiIsInitialized);
     await page.locator('#toolbar_add_torrents').click();
     const add = page.locator('#dialog-torrent-add');
+    await add.locator('.add-server-labels').fill('电影， 4K, 电影');
     await add.locator('#torrent_upload_file').setInputFiles({
       name: name + '.torrent', mimeType: 'application/x-bittorrent', buffer: Buffer.from(data, 'base64'),
     });
@@ -244,6 +369,8 @@ for (const fixture of fixtures) {
     const row = (await (await response).json()).arguments['torrent-added'];
     hashes.push(row.hashString);
     assert.equal(row.name, name);
+    const added = await rpc('torrent-get', { ids: hashes, fields: ['labels'] });
+    assert.deepEqual(added.torrents[0].labels.sort(), ['4K', '电影']);
     await page.locator('#m_list').getByText(name).first().waitFor();
     // A newly added paused torrent can still be in the initial verification queue.
     for (let i = 0; i < 50 && (await read())[0].status !== 0; ++i) await delay(100);
@@ -258,7 +385,7 @@ for (const fixture of fixtures) {
   });
 
   if (engine === 'webkit') test(version + ' • mobile magnet, resume and pause', async t => {
-    const { page, state, open, hashes, ids, read } = await setup(t, fixture, true);
+    const { page, state, open, hashes, ids, read, rpc } = await setup(t, fixture, true);
     const hash = randomBytes(20).toString('hex');
     const url = 'magnet:?xt=urn:btih:' + hash + '&dn=RC-' + hash;
     state.intercept = (method, args) => {
@@ -269,12 +396,15 @@ for (const fixture of fixtures) {
     await page.locator('a[href="#navPanel"]').click();
     await page.locator('a[onclick="showAddTorrent();"]').click();
     await page.locator('#torrent-url').fill(url);
+    await page.locator('#mobile-server-labels').fill('Mobile,测试');
     const added = page.waitForResponse(r => r.url().endsWith('/rpc') && r.request().postData()?.includes('torrent-add'));
     await page.locator('button[onclick="addUrl();"]').click();
     const row = (await (await added).json()).arguments['torrent-added'];
     assert.equal(row.hashString, hash);
     hashes.push(hash);
     ids.push(row.id);
+    const labels = await rpc('torrent-get', { ids: hashes, fields: ['labels'] });
+    assert.deepEqual(labels.torrents[0].labels.sort(), ['Mobile', '测试']);
     assert.equal((await read())[0].metadataPercentComplete, 0);
     await page.waitForFunction(id => transmission.torrents.all[id] && !system.reloading, row.id);
     await page.locator('#count-all').click();

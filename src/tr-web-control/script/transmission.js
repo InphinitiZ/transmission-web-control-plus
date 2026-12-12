@@ -151,8 +151,14 @@ var transmission = {
 			}
 		});
 	},
+	parseAddLabels: function(text) {
+		return [...new Set(text.split(/[,，]/).map(value => value.trim()).filter(Boolean))];
+	},
+	addLabelArguments: function(labels) {
+		return this.capabilities.addLabels && labels?.length ? { labels } : {};
+	},
 	// 添加种子
-	addTorrentFromUrl: function(url, savepath, autostart, callback) {
+	addTorrentFromUrl: function(url, savepath, autostart, callback, labels) {
 		// 磁性连接（代码来自原版WEBUI）
 		if (url.match(/^[0-9a-f]{40}$/i)) {
 			url = 'magnet:?xt=urn:btih:' + url;
@@ -161,6 +167,7 @@ var transmission = {
 			method: "torrent-add",
 			arguments: {
 				filename: url,
+				...this.addLabelArguments(labels),
 				paused: (!autostart)
 			}
 		};
@@ -199,7 +206,7 @@ var transmission = {
 		});
 	},
 	// 从文件内容增加种子
-	addTorrentFromFile: function(file, savePath, paused, callback, filecount) {
+	addTorrentFromFile: function(file, savePath, paused, callback, filecount, labels) {
 		var fileReader = new FileReader();
 		fileReader.onerror = fileReader.onabort = function() {
 			if (transmission.on.postError) transmission.on.postError("invalid");
@@ -216,6 +223,7 @@ var transmission = {
 				method: "torrent-add",
 				arguments: {
 					metainfo: metainfo,
+					...transmission.addLabelArguments(labels),
 					"download-dir": savePath,
 					paused: paused
 				}

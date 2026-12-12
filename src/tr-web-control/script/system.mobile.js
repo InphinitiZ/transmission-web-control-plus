@@ -2,7 +2,7 @@
 	移动版
 */
 var system = {
-	version: "1.8.0-dev.0",
+	version: "1.8.0-alpha.1",
 	rootPath: "tr-web-control/",
 	codeupdate: "20261212",
 	configHead: "transmission-web-control",
@@ -666,7 +666,7 @@ var system = {
 		}
 	},
 	// 增加种子		
-	addTorrentsToServer: function (urls, count, autostart, savepath, callback) {
+	addTorrentsToServer: function (urls, count, autostart, savepath, callback, serverLabels) {
 		//this.config.autoReload = false;
 		var index = count - urls.length;
 		var url = urls.shift();
@@ -680,8 +680,8 @@ var system = {
 		}
 		this.showStatus(this.lang.system.status.queue, (count - index + 1));
 		transmission.addTorrentFromUrl(url, savepath, autostart, function (data) {
-			system.addTorrentsToServer(urls, count, autostart, savepath, callback);
-		});
+			system.addTorrentsToServer(urls, count, autostart, savepath, callback, serverLabels);
+		}, serverLabels);
 	},
 	showStatus: function (msg, count) {
 		if (!msg) {

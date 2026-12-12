@@ -148,6 +148,7 @@
 			}
 		};
 		labelPage.init();
+		const readServerLabels = system.addServerLabelField(thisDialog);
 
 		// Confirm
 		thisDialog.find("#torrent-button-ok").click(function()
@@ -185,6 +186,7 @@
 			}
 
 			var files = thisDialog.data("files");
+			const serverLabels = readServerLabels();
 			var uploaded = 0;
 			var islabelChange = false;
 			$.each(files,function(i,item){
@@ -207,7 +209,7 @@
 							system.saveConfig();
 					}
 					system.reloadData();
-				});
+				}, files.length, serverLabels);
 			});
 			
 			//thisDialog.dialog("close");

@@ -1,16 +1,14 @@
 # Transmission Web Control Plus 安装与回退
 
-> 以下命令以公开稳定版 `1.7.0` 为例。本地构建的 `1.8.0-dev.0` 仅供隔离测试，请在命令和目录名中将 `1.7.0` 替换为 `1.8.0-dev.0`，使用同一次构建生成的安装脚本、网页包和校验文件。
-
-从 [v1.7.0 发布页](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0) 下载 `twc-plus-1.7.0-SHA256SUMS` 和以下任意一个包，放在同一目录。推荐在独立目录安装，保留原界面的位置和挂载配置。下列命令在 macOS 或 Linux 的终端执行。Linux 也可以把 `shasum -a 256` 换成 `sha256sum`。
+**1.8.0-alpha.1 本地试用版**。建议在独立测试实例上试用。打包后，`artifacts/` 下有 `twc-plus-1.8.0-alpha.1-SHA256SUMS` 和两个压缩包。将同一批生成的校验文件和任选的一个压缩包放在同一目录，执行下面的命令。公开的 [1.7.0 正式版](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0) 请使用其[对应说明](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.7.0/release/INSTALL.md)。保留原界面的位置和挂载配置。下列命令适用于 macOS 或 Linux。Linux 也可将 `shasum -a 256` 换成 `sha256sum`。
 
 ## 核对下载
 
-在下载目录中运行。默认检查完整工具包。只下载了纯网页包时，把第一行的文件名改成 `twc-plus-1.7.0-web.tar.gz`。
+在下载目录中运行。默认检查完整工具包。只下载了纯网页包时，把第一行的文件名改成 `twc-plus-1.8.0-alpha.1-web.tar.gz`。
 
 ```sh
-file=twc-plus-1.7.0-kit.zip
-awk -v name="$file" '$2 == name {print}' twc-plus-1.7.0-SHA256SUMS | shasum -a 256 -c -
+file=twc-plus-1.8.0-alpha.1-kit.zip
+awk -v name="$file" '$2 == name {print}' twc-plus-1.8.0-alpha.1-SHA256SUMS | shasum -a 256 -c -
 ```
 
 确认所选文件显示 `OK` 后再继续。如果缺少对应条目或校验失败，请停止并检查版本和文件名。两种安装方式任选其一。
@@ -23,11 +21,11 @@ awk -v name="$file" '$2 == name {print}' twc-plus-1.7.0-SHA256SUMS | shasum -a 2
 mkdir -p "$HOME/twc-ui"
 target="$HOME/twc-ui/current"
 sh release/install-tr-control.sh install --target "$target" \
-  --package artifacts/twc-plus-1.7.0-web.tar.gz \
-  --sha256-file artifacts/twc-plus-1.7.0-SHA256SUMS
+  --package artifacts/twc-plus-1.8.0-alpha.1-web.tar.gz \
+  --sha256-file artifacts/twc-plus-1.8.0-alpha.1-SHA256SUMS
 ```
 
-工具包内的校验文件只列出网页包，发布页的校验文件同时列出 ZIP 和网页包。`--sha256-file` 按文件名查找唯一的匹配项，两种校验文件都能使用。已有可信的 64 位十六进制摘要时也可改用 `--sha256`。从 `rc.1` 升级请使用 **1.7.0 的脚本**。
+工具包内的校验文件只列出网页包，发布页的校验文件同时列出 ZIP 和网页包。`--sha256-file` 按文件名查找唯一的匹配项，两种校验文件都能使用。已有可信的 64 位十六进制摘要时也可改用 `--sha256`。请使用本次工具包内的安装脚本。
 
 ## 方式二 · 手动部署纯网页包
 
@@ -35,8 +33,8 @@ sh release/install-tr-control.sh install --target "$target" \
 
 ```sh
 mkdir -p "$HOME/twc-ui"
-mkdir "$HOME/twc-ui/1.7.0" && tar -xzf twc-plus-1.7.0-web.tar.gz -C "$HOME/twc-ui/1.7.0"
-target="$HOME/twc-ui/1.7.0/web"
+mkdir "$HOME/twc-ui/1.8.0-alpha.1" && tar -xzf twc-plus-1.8.0-alpha.1-web.tar.gz -C "$HOME/twc-ui/1.8.0-alpha.1"
+target="$HOME/twc-ui/1.8.0-alpha.1/web"
 ```
 
 ## 启用新界面
@@ -45,7 +43,7 @@ target="$HOME/twc-ui/1.7.0/web"
 
 ## Docker Compose 示例
 
-将以下配置并入现有 Transmission 服务。假设 Compose 文件旁的 `./twc-ui` 就是上面的 `$HOME/twc-ui`，路径不同时请调整挂载源。手动解压时将下方 `/twc-ui/current` 换为 `/twc-ui/1.7.0/web`。挂载父目录能让容器看到升级时更换的新目录。仅将选定的网页目录用作 Web 根目录，备份留在它的外面。
+将以下配置并入现有 Transmission 服务。假设 Compose 文件旁的 `./twc-ui` 就是上面的 `$HOME/twc-ui`，路径不同时请调整挂载源。手动解压时将下方 `/twc-ui/current` 换为 `/twc-ui/1.8.0-alpha.1/web`。挂载父目录能让容器看到升级时更换的新目录。仅将选定的网页目录用作 Web 根目录，备份留在它的外面。
 
 ```yaml
 services:

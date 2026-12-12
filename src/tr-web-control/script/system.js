@@ -1,6 +1,6 @@
 // Current system global object
 var system = {
-	version: "1.8.0-dev.0",
+	version: "1.8.0-alpha.1",
 	rootPath: "tr-web-control/",
 	codeupdate: "20261212",
 	configHead: "transmission-web-control",
@@ -48,6 +48,7 @@ var system = {
 		},
 		labels: [],
 		labelMaps: {},
+		serverLabelColors: {},
 		ignoreVersion: []
 	},
 	storageKeys: {
@@ -492,7 +493,7 @@ var system = {
 				options: {
 					title: system.lang.toolbar["add-torrent"],
 					width: 620,
-					height: system.config.nav.labels ? 500 : 300,
+					height: (system.config.nav.labels ? 500 : 300) + (transmission.capabilities.addLabels ? 50 : 0),
 					resizable: true
 				},
 				datas: {
@@ -1306,7 +1307,7 @@ var system = {
 					options: {
 						title: system.lang.toolbar["add-torrent"],
 						width: 620,
-						height: system.config.nav.labels ? 600 : 400,
+						height: (system.config.nav.labels ? 600 : 400) + (transmission.capabilities.addLabels ? 50 : 0),
 						resizable: true
 					}
 				});
@@ -1653,6 +1654,7 @@ var system = {
 	// Retrieve the torrent information again
 	reloadTorrentBaseInfos: transmission.refresh,
 	resetTorrentInfos: function (oldInfos) {
+		this.resetNavServerLabels();
 		this.resetNavTorrentStatus();
 		this.resetNavServers(oldInfos);
 		this.resetNavStatistics();
@@ -1910,6 +1912,71 @@ var system = {
 		}
 		this.loadFolderList();
 	},
+	serverLabelColor: function(id) {
+		const value = this.config.serverLabelColors[id];
+		if (/^#[0-9a-f]{6}$/i.test(value)) return value;
+		const palette = ["#307fbe", "#9c52be", "#278460", "#cb6141", "#bd8321", "#397981", "#c13d69"];
+		let hash = 0;
+		for (const c of id) hash = (31 * hash + c.charCodeAt(0)) >>> 0;
+		return palette[hash % palette.length];
+	},
+	resetNavServerLabels: function() {
+		const tree = this.panel.left;
+		const views = transmission.torrents.labelViews;
+		const strings = this.lang.serverLabels;
+		const selected = tree.tree("getSelected");
+		let root = tree.tree("find", "server-labels");
+		if (selected && ((selected.id.startsWith("sl-") && !views.has(selected.id)) ||
+			(selected.id === "server-labels" && !views.size))) {
+			tree.tree("select", tree.tree("find", "torrent-all").target);
+		}
+		if (!views.size) {
+			if (root) tree.tree("remove", root.target);
+			return;
+		}
+		if (!root) {
+			this.appendTreeNode(null, [{
+				id: "server-labels", text: strings.title, iconCls: "iconfont tr-icon-labels"
+			}]);
+			root = tree.tree("find", "server-labels");
+		}
+		const nodes = new Map(tree.tree("getChildren", root.target).map(node => [node.id, node]));
+		if (selected && views.has(selected.id) && this.checkedRows.length) {
+			const visible = new Set(views.get(selected.id).torrents.map(row => row.hashString));
+			if (this.checkedRows.some(row => !visible.has(row.hashString))) {
+				this.control.torrentlist.datagrid("uncheckAll");
+			}
+		}
+		for (const [id, node] of nodes) {
+			if (!views.has(id)) tree.tree("remove", node.target);
+		}
+		const pending = [];
+		for (const [id, view] of views) {
+			const title = view.name === undefined ? strings[id] : view.name;
+			const text = $("<span>").text(title).html() +
+				this.showNodeMoreInfos(view.torrents.length, view.size, true);
+			const node = nodes.get(id);
+			if (!node) pending.push({ id, text, iconCls: "iconfont tr-icon-labels" });
+			else if (node.text !== text) tree.tree("update", { target: node.target, text });
+		}
+		if (pending.length) this.appendTreeNode(root, pending);
+		// Use a separate local preference. Transmission stores names, not colours.
+		for (const node of tree.tree("getChildren", root.target)) {
+			const view = views.get(node.id);
+			if (view?.name === undefined) continue;
+			const icon = $(".tree-icon", node.target);
+			if (icon.find("input").length) continue;
+			const title = strings.color.replace("%s", () => view.name);
+			$("<input>", { type: "color", class: "server-label-color", title, "aria-label": title })
+				.val(this.serverLabelColor(node.id)).on("click mousedown", e => e.stopPropagation())
+				.on("change", event => {
+					const color = event.target.value;
+					this.config.serverLabelColors[node.id] = color;
+					this.saveConfig();
+					$(".server-label-mark[data-label='" + node.id + "']").css("background-color", color);
+				}).appendTo(icon.removeClass("iconfont tr-icon-labels"));
+		}
+	},
 	/**
 	 * 重置导航栏用户标签信息
 	 */
@@ -2061,6 +2128,9 @@ var system = {
 		this.panel.left.data("currentNodeId", currentNodeId);
 
 		switch (parent.id) {
+			case "server-labels":
+				torrents = transmission.torrents.labelViews.get(config.node.id)?.torrents || [];
+				break;
 			case "servers":
 			case "btservers":
 				if (config.node.id=="btservers") {
@@ -2072,6 +2142,7 @@ var system = {
 			default:
 				switch (config.node.id) {
 					case "torrent-all":
+					case "server-labels":
 					case "servers":
 						torrents = transmission.torrents.all;
 						break;
@@ -2440,8 +2511,18 @@ var system = {
 		progress = progress + "%";
 		return '<div class="torrent-progress" title="' + progress + '"><div class="torrent-progress-text">' + progress + '</div><div class="torrent-progress-bar ' + className + '" style="width:' + progress + ';"></div></div>';
 	},
+	addServerLabelField: function(dialog) {
+		if (!transmission.capabilities.addLabels) return () => [];
+		const strings = this.lang.serverLabels;
+		const row = $("<tr>").insertBefore(dialog.find("#chkautostart").closest("tr"));
+		const id = dialog.attr("id") + "-server-labels";
+		$("<label>", { for: id }).text(strings.title).appendTo($("<td class='title'>").appendTo(row));
+		const input = $("<input>", { id, class: "add-server-labels", type: "text",
+			autocomplete: "off", placeholder: strings.addHint }).appendTo($("<td>").appendTo(row));
+		return () => transmission.parseAddLabels(input.val());
+	},
 	// Add torrent
-	addTorrentsToServer: function (urls, count, autostart, savepath, labels) {
+	addTorrentsToServer: function (urls, count, autostart, savepath, labels, serverLabels) {
 		//this.config.autoReload = false;
 		var index = count - urls.length;
 		var url = urls.shift();
@@ -2455,10 +2536,10 @@ var system = {
 		}
 		this.showStatus(this.lang.system.status.queue + (index + 1) + "/" + (count) + "<br/>" + url, 0);
 		transmission.addTorrentFromUrl(url, savepath, autostart, function (data) {
-			system.addTorrentsToServer(urls, count, autostart, savepath, labels);
 			if(labels != null && data.hashString != null)
 				system.saveLabelsConfig(data.hashString, labels);
-		});
+			system.addTorrentsToServer(urls, count, autostart, savepath, labels, serverLabels);
+		}, serverLabels);
 	},
 	// Starts / pauses the selected torrent
 	changeSelectedTorrentStatus: function (status, button, method) {
@@ -2989,7 +3070,15 @@ var system = {
 
 				case "serverLabels":
 					field.formatter = function(value) {
-						return Array.isArray(value) ? $("<span>").text(value.join(" · ")).html() : "";
+						if (!Array.isArray(value)) return "";
+						const box = $("<span>");
+						for (const name of value) {
+							const id = transmission.torrents.labelId(name);
+							$("<i>", { class: "server-label-mark", "data-label": id })
+								.css("background-color", system.serverLabelColor(id)).appendTo(box);
+							$("<span>").text(name).appendTo(box);
+						}
+						return box.html();
 					};
 					break;
 				case "labels":
@@ -3106,12 +3195,12 @@ var system = {
 		window.localStorage[this.configHead] = JSON.stringify(this.userConfig);
 	},
 	// Upload the torrent file		
-	uploadTorrentFile: function (fileInputId, savePath, paused, callback) {
+	uploadTorrentFile: function (fileInputId, savePath, paused, callback, serverLabels) {
 		// Determines whether the FileReader interface is supported
 		if (window.FileReader) {
 			var files = $("input[id='" + fileInputId + "']")[0].files;
 			$.each(files, function (index, file) {
-				transmission.addTorrentFromFile(file, savePath, paused, callback, files.length);
+				transmission.addTorrentFromFile(file, savePath, paused, callback, files.length, serverLabels);
 			});
 		} else {
 			alert(system.lang["public"]["text-browsers-not-support-features"]);

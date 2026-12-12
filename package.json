@@ -1,6 +1,6 @@
 {
   "name": "transmission-web-control-plus",
-  "version": "1.8.0-dev.0",
+  "version": "1.8.0-alpha.1",
   "private": true,
   "license": "MIT",
   "engines": {

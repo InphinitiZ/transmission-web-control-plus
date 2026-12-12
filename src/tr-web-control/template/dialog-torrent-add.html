@@ -157,6 +157,7 @@
 			}
 		};
 		labelPage.init();
+		const readServerLabels = system.addServerLabelField(thisDialog);
 
 		// Confirm
 		thisDialog.find("#torrent-button-ok").click(function()
@@ -166,6 +167,7 @@
 			var isnewdir = system.serverConfig["download-dir"]!=dir;
 			var isupload = thisDialog.find("#torrent_upload_file")[0].value!="";
 			var autostart = thisDialog.find("#chkautostart").prop("checked");
+			const serverLabels = readServerLabels();
 
 			const url = thisDialog.find("#torrent_url").val().trim();
 			if (!isupload && !url) {
@@ -215,7 +217,7 @@
 							system.saveConfig();
 						}
 						system.reloadData();
-					});
+					}, serverLabels);
 					return;
 				}
 				// New directory, but no hooks to save when you first save the directory
@@ -240,8 +242,8 @@
 			}
 			else if (url!="")
 			{
-				var urls = url.split("\n");
-				system.addTorrentsToServer(urls,urls.length,autostart,dir,labelPage.getLabels());
+				var urls = url.split("\n").map(item => item.trim()).filter(Boolean);
+				system.addTorrentsToServer(urls,urls.length,autostart,dir,labelPage.getLabels(),serverLabels);
 				urls = null;
 				thisDialog.dialog("close");
 			}

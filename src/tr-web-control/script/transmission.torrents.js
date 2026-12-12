@@ -59,6 +59,52 @@ transmission.torrents = {
 		return Array.isArray(labels) && labels.every(label => typeof label === "string") &&
 			new Set(labels).size === labels.length;
 	},
+	labelId: function(name) {
+		// Stable, selector-safe IDs. Do not case-fold or strip path separators.
+		return "sl-key-" + Array.from(name, ch => ch.codePointAt(0).toString(16)).join("-");
+	},
+	indexServerLabels: function() {
+		const views = new Map();
+		if (!transmission.capabilities.labels || !transmission.options.getServerLabels) return views;
+		const group = (id, name) => {
+			if (!views.has(id)) views.set(id, { id, name, size: 0, torrents: [] });
+			return views.get(id);
+		};
+		const tagged = group("sl-tagged");
+		const empty = group("sl-empty");
+		function add(view, torrent) {
+			view.torrents.push(torrent);
+			view.size += torrent.totalSize;
+		}
+		const names = new Map();
+		for (const torrent of Object.values(this.all)) {
+			const labels = torrent.serverLabels;
+			if (!labels) {
+				add(group("sl-unknown"), torrent);
+				continue;
+			}
+			add(labels.length ? tagged : empty, torrent);
+			for (const name of labels) {
+				if (!names.has(name)) names.set(name, group(this.labelId(name), name));
+				add(names.get(name), torrent);
+			}
+		}
+		return views;
+	},
+	planLabelMigration: function(rows, config) {
+		return rows.map(row => {
+			const indices = config.labelMaps[row.hashString];
+			const additions = new Set();
+			for (const index of Array.isArray(indices) ? indices : []) {
+				if (!/^(0|[1-9]\d*)$/.test(String(index))) continue;
+				const value = config.labels[index]?.name;
+				if (typeof value !== "string") continue;
+				const label = value.trim();
+				if (label && !row.labels.includes(label)) additions.add(label);
+			}
+			return { ...row, additions: [...additions] };
+		});
+	},
 	readServerLabels: async function(hashes) {
 		if (!transmission.capabilities.labels || !Array.isArray(hashes) || !hashes.length ||
 			hashes.some(hash => typeof hash !== "string" || !/^[a-f0-9]{40}$/i.test(hash)) ||
@@ -77,8 +123,14 @@ transmission.torrents = {
 		});
 	},
 	changeServerLabels: async function(preview, action, label) {
-		if (!transmission.capabilities.labels || !Array.isArray(preview) || !preview.length ||
-			!["add", "remove"].includes(action) || typeof label !== "string" || !label.trim()) {
+		if (!transmission.capabilities.labels || !Array.isArray(preview) || !preview.length) {
+			throw new Error("invalid");
+		}
+		if (action === "merge") {
+			if (preview.some(row => !this.validLabels(row.additions) || row.additions.some(s => !s.trim()))) {
+				throw new Error("invalid");
+			}
+		} else if (!["add", "remove"].includes(action) || typeof label !== "string" || !label.trim()) {
 			throw new Error("invalid");
 		}
 		const equal = (a, b) => a.length === b.length && a.every(value => b.includes(value));
@@ -93,8 +145,9 @@ transmission.torrents = {
 					results.push("changed");
 					continue;
 				}
-				const labels = action === "add" ? [...new Set([...current.labels, label])] :
-					current.labels.filter(value => value !== label);
+				const additions = action === "merge" ? row.additions : [label];
+				const labels = action === "remove" ? current.labels.filter(value => value !== label) :
+					[...new Set([...current.labels, ...additions])];
 				if (equal(current.labels, labels)) {
 					results.push("unchanged");
 					continue;
@@ -237,6 +290,7 @@ transmission.torrents = {
 
 		}
 		transmission.downloadDirs = transmission.downloadDirs.sort();
+		this.labelViews = this.indexServerLabels();
 
 	},
 	// Build each prefix once. Labels and native download paths are separate from

@@ -445,3 +445,28 @@ html, body {
 }
 .server-label-editor .label-actions { text-align: right; }
 .server-label-editor button { padding: 4px 12px; }
+
+.server-label-color {
+	width: 14px;
+	height: 14px;
+	padding: 0;
+	margin: 1px;
+	background: none;
+	border: none;
+	cursor: pointer;
+	vertical-align: top;
+}
+.server-label-color::-webkit-color-swatch-wrapper { padding: 0; }
+.server-label-color::-webkit-color-swatch { border-radius: 4px; border: none; }
+.server-label-color::-moz-color-swatch { border-radius: 4px; border: none; }
+.server-label-mark {
+	display: inline-block;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	margin-right: 4px;
+}
+.server-label-mark:not(:first-child) { margin-left: 8px; }
+.add-server-labels { width: 100%; box-sizing: border-box; padding: 4px; }
+.migration-delta { display: none; }
+.label-migration .migration-delta { display: block; font-size: inherit; font-weight: bold; }

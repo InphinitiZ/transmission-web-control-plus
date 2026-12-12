@@ -1,10 +1,10 @@
 # Transmission Web Control Plus
 
-[下载 v1.7.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0) · [安装与回退](release/INSTALL.md) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/InphinitiZ/transmission-web-control-plus/issues/new/choose)
+[下载 v1.7.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0) · [正式版安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.7.0/release/INSTALL.md) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/InphinitiZ/transmission-web-control-plus/issues/new/choose)
 
 Transmission 的社区维护版 Web 界面。保留桌面端的多列任务表格、站点分组和移动端入口，适合在浏览器里管理 NAS 或 Docker 上的下载任务。你需要已有的 Transmission 服务。安装 Plus 只更换 Web 资源，无需 Node.js 或额外后端。
 
-> 当前分支 `plus/1.8` 用于开发。已接入桌面端[服务端标签](DEVELOPMENT.md#服务端标签)，支持在已有任务上查看、添加或移除标签。下方下载链接仍指向正式版 1.7.0。各版本的能力和开发进度见 [RPC 功能对照](RPC_COMPATIBILITY.md)。
+> 当前分支 `plus/1.8` 的 `1.8.0-alpha.1` 仅供[本地试用](release/INSTALL.md)。桌面端可按[服务端标签](DEVELOPMENT.md#服务端标签)筛选、查看容量、调整颜色和预览迁移。4.x 支持在桌面或移动端加种时指定标签。下方下载链接仍指向正式版 1.7.0。各版本的能力和开发进度见 [RPC 功能对照](RPC_COMPATIBILITY.md)。
 
 ## 选择下载包
 
@@ -13,7 +13,7 @@ Transmission 的社区维护版 Web 界面。保留桌面端的多列任务表�
 | 想用脚本安装、升级和回退 | [完整工具包 · kit.zip](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v1.7.0/twc-plus-1.7.0-kit.zip) | 包含网页、离线脚本和说明，脚本需要 Python 3.9+。 |
 | Docker、手动部署或设备没有 Python | [纯网页包 · web.tar.gz](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v1.7.0/twc-plus-1.7.0-web.tar.gz) | 解压到新目录，将 `TRANSMISSION_WEB_HOME` 指向解压出的 `web/`。 |
 
-先下载同版 [SHA256SUMS](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v1.7.0/twc-plus-1.7.0-SHA256SUMS) 并[核对文件](release/INSTALL.md)。建议保留原界面，使用独立目录部署。环境变量生效后，访问原来的 `/transmission/web/`，确认页面版本为 **1.7.0**。Docker 用户可直接参考 [Compose 配置](release/INSTALL.md#docker-compose-示例)。
+先下载同版 [SHA256SUMS](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v1.7.0/twc-plus-1.7.0-SHA256SUMS) 并[核对文件](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.7.0/release/INSTALL.md)。建议保留原界面，使用独立目录部署。环境变量生效后，访问原来的 `/transmission/web/`，确认页面版本为 **1.7.0**。Docker 用户可直接参考 [Compose 配置](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.7.0/release/INSTALL.md#docker-compose-示例)。
 
 从 `rc.1` 升级时，请使用新工具包中的脚本和同版校验文件。自动生成的 Source code 压缩包用于开发。旧版上游在线安装脚本会下载原项目的文件，请改用上面的 Plus 发布包。
 

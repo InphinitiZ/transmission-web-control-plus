@@ -337,3 +337,79 @@ test('lost access aborts the remaining batch without sending further writes', as
   assert.equal(calls, 1);
   assert.equal(writes().length, 0);
 });
+
+test('server label views count unique tasks, preserve exact names and exclude missing data', async t => {
+  const { client, list, mock } = await labelFixture(t);
+  mock.rows[0].labels = ['a', 'aa', '电影/剧', '🚲', '__proto__'];
+  mock.rows[1].labels = ['a', '电影剧'];
+  mock.rows[1].totalSize = 100;
+  const reload = () => list.getallids(null, null, null, true);
+  const view = name => list.labelViews.get(list.labelId(name));
+  await reload();
+  assert.equal(view('a').size, 4196);
+  assert.equal(view('a').torrents.length, 2);
+  for (const name of ['aa', '电影/剧', '🚲', '__proto__']) {
+    assert.equal(view(name).torrents[0].id, 11);
+    assert.match(list.labelId(name), /^sl-key-[0-9a-f-]+$/);
+  }
+  assert.equal(view('电影剧').size, 100);
+  assert.equal(list.labelViews.get('sl-tagged').size, 4196);
+  assert.equal(list.labelViews.get('sl-empty').torrents.length, 0);
+  mock.rows[0].labels = [];
+  await list.getallids();
+  assert.equal(view('aa'), undefined);
+  assert.equal(view('a').size, 100);
+  assert.equal(list.labelViews.get('sl-empty').size, 4096);
+  delete mock.rows[0].labels;
+  await reload();
+  assert.equal(list.labelViews.get('sl-empty').size, 0);
+  assert.equal(list.labelViews.get('sl-unknown').size, 4096);
+  client.capabilities = client.rpcCapabilities({ 'rpc-version': 15 });
+  await reload();
+  assert.equal(list.labelViews.size, 0);
+});
+
+test('migration previews only missing local names on selected hashes and preserves browser data', async t => {
+  const { mock, list, hashes, preview, writes } = await labelFixture(t);
+  const config = {
+    labels: [{ name: 'Shared' }, { name: ' 电影 ' }, null, { name: '电影' }, { name: 'other' }],
+    labelMaps: { [hashes[0]]: [0, '1', 2, 3, 50, -1], [hashes[1]]: [4] },
+  };
+  const before = JSON.stringify(config);
+  const plan = list.planLabelMigration(preview, config);
+  assert.deepEqual(Array.from(plan[0].additions), ['电影']);
+  assert.deepEqual(Array.from(plan[1].additions), ['other']);
+  assert.equal(writes().length, 0);
+  assert.deepEqual(Array.from(await list.changeServerLabels([plan[0]], 'merge')), ['saved']);
+  assert.deepEqual(mock.rows.map(row => row.labels), [['a', 'Shared', '电影'], ['b']]);
+  assert.equal(JSON.stringify(config), before);
+  const next = list.planLabelMigration(await list.readServerLabels(hashes), config);
+  mock.rows[1].labels.push('third-party');
+  assert.deepEqual(Array.from(await list.changeServerLabels(next, 'merge')), ['unchanged', 'changed']);
+  assert.equal(writes().length, 1);
+  await assert.rejects(list.changeServerLabels(preview, 'merge'));
+});
+
+test('adding URLs only includes normalized labels on RPC 17+ and never patches duplicates', async t => {
+  const { client } = load(t);
+  const labels = client.parseAddLabels(' 电影,  ,HD，电影, 4 K ');
+  assert.deepEqual(Array.from(labels), ['电影', 'HD', '4 K']);
+  const calls = [];
+  client.exec = (req, done) => {
+    calls.push(req);
+    done({ result: 'success', arguments: { 'torrent-duplicate': { hashString: 'a'.repeat(40) } } });
+  };
+  for (const version of [15, 16, 17, 19]) {
+    client.capabilities = client.rpcCapabilities({ 'rpc-version': version });
+    client.addTorrentFromUrl('https://example.invalid/test', '/demo', false,
+      data => assert.equal(data.status, 'duplicate'), labels);
+    const args = calls.at(-1).arguments;
+    assert.equal(args.paused, true);
+    if (version >= 17) assert.deepEqual(Array.from(args.labels), ['电影', 'HD', '4 K']);
+    else assert.ok(!('labels' in args));
+  }
+  client.addTorrentFromUrl('a'.repeat(40), null, false, null, []);
+  assert.ok(!('labels' in calls.at(-1).arguments));
+  assert.equal(calls.length, 5);
+  assert.ok(calls.every(req => req.method === 'torrent-add'));
+});

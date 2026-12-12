@@ -103,6 +103,10 @@
 			<div id="content-add-torrent" style="padding:15px;display:none;">
 				<label for="torrent-url" system-lang="dialog['torrent-add']['torrent-url']"></label>
 				<textarea id="torrent-url" style="height:130px;"></textarea>
+				<div id="mobile-label-field" style="display:none">
+					<label for="mobile-server-labels" system-lang="serverLabels.title"></label>
+					<input id="mobile-server-labels" type="text" autocomplete="off"/>
+				</div>
 				<label for="download-dir" system-lang="dialog['torrent-add']['download-dir']"></label>
 				<input id="download-dir"/>
                 <label for="used-download-dir" system-lang="dialog['torrent-add']['used-download-dir']"></label>
@@ -170,6 +174,8 @@
 <script type="text/javascript">
 	function showAddTorrent()
 	{
+		$("#mobile-label-field").toggle(!!transmission.capabilities.addLabels);
+		$("#mobile-server-labels").val("").attr("placeholder", system.lang.serverLabels.addHint);
 		var autostart = system.serverConfig['start-added-torrents'];
 		$("#autostart").val(autostart.toString()).slider('refresh');
 		$('#download-dir').val(system.downloadDir);
@@ -193,12 +199,12 @@
 			$("#torrent-url").fadeOut("fast").fadeIn("fast").fadeOut("fast").fadeIn("fast").select();
 			return;
 		}
-		urls = urls.split("\n");
+		urls = urls.split("\n").map(item => item.trim()).filter(Boolean);
 		var autostart = ($("#autostart").val()=="true"?true:false);
 		system.addTorrentsToServer(urls,urls.length,autostart,$("#download-dir").val(),function(){
 			$("#status").hide();
 			$("#navPanel").panel("close");
-		});
+		}, transmission.parseAddLabels($("#mobile-server-labels").val()));
 		$("#torrent-url").val("");
 		system.showContent('home');
 		$("#navPanel").panel("open");

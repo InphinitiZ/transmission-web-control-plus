@@ -26,7 +26,7 @@
 	const hashes = dialog.data("hashes");
 	let preview;
 	form.find(".label-note").text(strings.note);
-	for (const value of ["add", "remove"]) {
+	for (const value of ["add", "remove", "merge"]) {
 		$("<option>").val(value).text(strings[value]).appendTo(action);
 	}
 	action.attr("aria-label", strings.action);
@@ -35,22 +35,30 @@
 	save.text(strings.apply);
 	close.text(system.lang.dialog.public["button-close"]).on("click", () => dialog.dialog("close"));
 	function update() {
-		const adding = action.val() === "add";
-		input.prop("hidden", !adding);
-		existing.prop("hidden", adding);
-		save.prop("disabled", !preview || !(adding ? input.val().trim() : existing.val()));
+		const mode = action.val();
+		const merge = mode === "merge";
+		input.prop("hidden", mode !== "add");
+		existing.prop("hidden", mode !== "remove");
+		form.toggleClass("label-migration", merge);
+		form.find(".label-note").text(merge ? strings.mergeHint : strings.note);
+		save.text(merge ? strings.confirmMerge : strings.apply);
+		const ready = merge ? preview?.some(row => row.additions.length) :
+			(mode === "add" ? input.val().trim() : existing.val());
+		save.prop("disabled", !preview || !ready);
 	}
 	action.on("change", update);
 	input.on("input", update);
 	message.text(strings.loading);
 	transmission.torrents.readServerLabels(hashes).then(rows => {
-		preview = rows;
+		preview = transmission.torrents.planLabelMigration(rows, system.config);
 		message.text(strings.count.replace("%n", rows.length));
 		const choices = new Set();
-		for (const row of rows) {
+		for (const row of preview) {
 			const item = $("<li>").appendTo(list);
 			$("<strong>").text(row.name).appendTo(item);
-			$("<span>").text(row.labels.join(" · ") || strings.empty).appendTo(item);
+			const detail = $("<span>").text(row.labels.join(" · ") || strings.empty).appendTo(item);
+			$("<small class='migration-delta'>").text(row.additions.length ?
+				"+ " + row.additions.join(" · ") : strings.unchanged).appendTo(detail);
 			for (const label of row.labels) choices.add(label);
 		}
 		for (const label of choices) $("<option>").val(label).text(label).appendTo(existing);
