@@ -3,7 +3,9 @@
 *.vscode
 *.bat
 node_modules
-package.json
+/dist/
+/.dist-*/
+/artifacts/
 Gruntfile.js
 .DS_Store
 testFile/

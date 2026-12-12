@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve, sep } from 'node:path';
+
+const sessionHeader = 'X-Transmission-Session-Id';
+const stats = { uploadedBytes: 0, downloadedBytes: 0, filesAdded: 2, sessionCount: 1, secondsActive: 60 };
+
+function torrent(id, trackerId) {
+  return {
+    id, name: 'Demo ' + id, hashString: String(id).padStart(40, '0'),
+    status: 4, totalSize: 4096, leftUntilDone: 2048, percentDone: 0.5,
+    downloadDir: '/demo', rateDownload: 128, rateUpload: 0, uploadRatio: 0,
+    downloadedEver: 2048, uploadedEver: 0, error: 0, errorString: '',
+    addedDate: 1700000000, doneDate: 0, activityDate: 1700000001, queuePosition: id,
+    peersGettingFromUs: 0, peersSendingToUs: 1, recheckProgress: 0,
+    trackerStats: [{
+      id: trackerId, host: 'https://tracker.example.invalid',
+      announce: 'https://tracker.example.invalid/announce', announceState: 1,
+      lastAnnounceSucceeded: true, lastAnnounceResult: 'Success', leecherCount: 0, seederCount: 1,
+    }],
+  };
+}
+
+// All requests finish in memory. The real jQuery code handles parsing, headers and retries.
+export function mockTransport(window, directory) {
+  const mock = {
+    token: 'session-1', challenges: 0, calls: [], errors: [],
+    rows: [torrent(11, 37), torrent(12, 92)], removed: [],
+  };
+  function rpc({ method, arguments: args }) {
+    switch (method) {
+      case 'session-get':
+        return { 'download-dir': '/demo', 'rpc-version': 17, version: '4.0.5', 'alt-speed-enabled': false };
+      case 'session-stats':
+        return { activeTorrentCount: mock.rows.length, pausedTorrentCount: 0,
+          torrentCount: mock.rows.length, downloadSpeed: 256, uploadSpeed: 0,
+          'current-stats': stats, 'cumulative-stats': stats };
+      case 'free-space':
+        return { path: args.path, 'size-bytes': 1024 ** 3 };
+      case 'torrent-get': {
+        const rows = mock.rows.filter(row => !Array.isArray(args.ids) || args.ids.includes(row.id));
+        const torrents = rows.map(row => Object.fromEntries(args.fields.map(key => [key, row[key]])));
+        return args.ids === 'recently-active' ? { torrents, removed: mock.removed } : { torrents };
+      }
+      default:
+        throw new Error('Unexpected RPC method ' + method);
+    }
+  }
+
+  window.jQuery.ajaxTransport('+*', options => ({
+    send(headers, complete) {
+      queueMicrotask(() => {
+        try {
+          const url = new URL(options.url, window.location.href);
+          const json = data => complete(200, 'OK', { text: JSON.stringify(data) }, 'Content-Type: application/json');
+          if (url.href.startsWith('https://api.github.com/repos/ronggang/transmission-web-control/releases/latest')) {
+            return json({});
+          }
+          assert.equal(url.origin, window.location.origin);
+          if (url.pathname === '/transmission/rpc') {
+            assert.equal(options.type, 'POST');
+            if (headers[sessionHeader] !== mock.token) {
+              mock.challenges++;
+              assert.ok(mock.challenges <= 3, 'Repeated session challenge');
+              return complete(409, 'Conflict', {}, sessionHeader + ': ' + mock.token);
+            }
+            const request = JSON.parse(options.data);
+            mock.calls.push(request);
+            return json({ result: 'success', arguments: rpc(request) });
+          }
+          const prefix = '/transmission/web/';
+          assert.ok(url.pathname.startsWith(prefix), url.pathname);
+          const file = resolve(directory, url.pathname.slice(prefix.length));
+          assert.ok(file.startsWith(resolve(directory) + sep));
+          const type = file.endsWith('.json') ? 'application/json' : 'text/javascript';
+          complete(200, 'OK', { text: readFileSync(file, 'utf8') }, 'Content-Type: ' + type);
+        } catch (error) {
+          mock.errors.push(error);
+        }
+      });
+    },
+    abort() {},
+  }));
+  return mock;
+}

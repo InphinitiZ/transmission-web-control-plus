@@ -1,0 +1,57 @@
+import { createHash } from 'node:crypto';
+import { chmodSync, cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { transformSync } from 'esbuild';
+
+const root = join(import.meta.dirname, '..');
+const source = join(root, 'src');
+const { version } = JSON.parse(readFileSync(join(root, 'package.json')));
+const scripts = 'tr-web-control/script';
+const modules = ['public', 'transmission', 'transmission.torrents', 'system', 'system.mobile'];
+
+export function build(output) {
+  // Keep the historical src/ snapshot usable for comparison. FileSaver is vendored.
+  cpSync(source, output, { recursive: true });
+  cpSync(join(root, 'LICENSE'), join(output, 'LICENSE'));
+  for (const name of modules) {
+    const filename = `${scripts}/${name}.js`;
+    const input = readFileSync(join(source, filename), 'utf8');
+    // Classic scripts share globals and use eval. Preserve identifiers and script order.
+    const { code, warnings } = transformSync(input, {
+      sourcefile: filename,
+      minifyWhitespace: true,
+      legalComments: 'inline',
+      footer: name.startsWith('system') ? `system.version = ${JSON.stringify(version)};` : '',
+    });
+    if (warnings.length) throw new Error(JSON.stringify(warnings));
+    writeFileSync(join(output, scripts, 'min', name + '.min.js'), code);
+  }
+
+  for (const entry of ['index.html', 'index.mobile.html']) {
+    const html = readFileSync(join(source, entry), 'utf8');
+    const stamped = html.replace(
+      /((?:src|href)=")(tr-web-control\/[\w./-]+\.(?:js|css))(?:\?v=[^"]*)?"/g,
+      (_, attr, path) => {
+        const hash = createHash('sha256').update(readFileSync(join(output, path))).digest('hex');
+        return `${attr}${path}?v=${hash.slice(0, 12)}"`;
+      },
+    );
+    writeFileSync(join(output, entry), stamped);
+  }
+}
+
+if (pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const staging = mkdtempSync(join(root, '.dist-'));
+  try {
+    build(staging);
+    // mkdtemp defaults to 0700. The daemon may run as a different user.
+    chmodSync(staging, 0o755);
+    const dest = join(root, 'dist');
+    rmSync(dest, { recursive: true, force: true });
+    renameSync(staging, dest);
+    console.log(`TWC+ ${version} → dist/`);
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
+}

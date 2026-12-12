@@ -1,0 +1,19 @@
+{
+  "name": "transmission-web-control-plus",
+  "version": "1.7.0-dev.0",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": "^22.13.0 || >=24"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/source.test.mjs",
+    "test:dist": "node --test test/dist.test.mjs",
+    "check": "npm test && npm run build && npm run test:dist"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1",
+    "jsdom": "29.1.1"
+  }
+}
