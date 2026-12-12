@@ -26,16 +26,16 @@
 
 ## 本地试用
 
-建议先用下方隔离实例和演示任务验证。下载 [v1.7.0 发布包](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0)，按[正式版安装说明](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.7.0/release/INSTALL.md)校验后使用。分支上的试用版请用本地构建和[对应的安装说明](release/INSTALL.md)。只下载其中一个包时，按文件名筛选对应的校验行。若在本地用 `npm run package:web` 同时生成了两个包，可以在仓库根目录验证全部文件。
+建议先用下方隔离实例和演示任务验证。下载 [v1.8.0 发布包](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.8.0)，按[正式版安装说明](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.8.0/release/INSTALL.md)校验后使用。本地构建请使用[当前分支的安装说明](release/INSTALL.md)。只下载其中一个包时，按文件名筛选对应的校验行。若在本地用 `npm run package:web` 同时生成了两个包，可以在仓库根目录验证全部文件。
 
 ```sh
 version=$(node -p "require('./package.json').version")
 (cd artifacts && shasum -a 256 -c "twc-plus-$version-SHA256SUMS")
 ```
 
-### 1.8 Beta 试用
+### 跨页批量操作
 
-使用 `1.8.0-beta.1` 打开桌面端，选择「全部」，勾选两个演示任务。左下角会显示已选数量、任务名称和当前服务端支持的操作。4.0.5 可用「服务端标签」和「带宽分组」，4.1.5 还可以切换「顺序下载」。已有页面请强制刷新。
+使用 `1.8.0` 打开桌面端，选择「全部」，勾选两个演示任务。左下角会显示已选数量、任务名称和当前服务端支持的操作。4.0.5 可用「服务端标签」和「带宽分组」，4.1.5 还可以切换「顺序下载」。已有页面请强制刷新。
 
 - **跨页核对**。同一分类里翻页会保留勾选。「清空选择」会清除所有页的勾选。换分类或更换搜索词会清空选择。右键点击已勾选的任务可操作整批，右键点击未勾选的任务只操作这一项。启用「在种子列表上单击鼠标右键时，仅选中一个种子」后，右键始终只操作当前项。
 - **列表刷新**。如果选中的任务被移除或离开当前筛选范围，刷新时会清空本次选择。末页变空时会回到最近的有效页。已搜索过的任务改名或移除后，结果和数量随刷新更新。

@@ -1,9 +1,20 @@
 # 更新日志
 ## [English](CHANGELOG-EN.md)
 
+## 2026-12-13 · Plus v1.8.0
+
+[下载正式版](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.8.0) · [安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.8.0/release/INSTALL.md)
+
+- 新增服务端标签。桌面端可筛选、统计容量、批量增减和预览迁移，浏览器本地标签继续保留。Transmission 4.x 支持在桌面端和移动端加种时指定标签。
+- 桌面端支持 Transmission 4.x 带宽分组。组内任务共用上传和下载限额，保留各自的单任务设置。
+- 连接 Transmission 4.1 时，可在桌面端和移动端为新任务或已有任务开启顺序下载。桌面端还能调整新任务默认值。
+- 勾选后可在左下角核对跨页清单，直接操作选中任务。修复切换分类可能误操作、末页变空、搜索结果过期和部分名称显示不完整的问题。批量改标签可查看进度和停止后续操作。
+
+在隔离的 Transmission 4.0.5 和 4.1.5 上验证。升级后请强制刷新。回退网页会保留已提交到服务端的修改。
+
 ## 2026-12-12 · Plus v1.7.0
 
-[下载正式版](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0) · [安装与回退](release/INSTALL.md)
+[下载正式版](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0) · [安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.7.0/release/INSTALL.md)
 
 首个 Plus 正式版。基于上游归档代码，保留原有桌面和移动入口。在 Transmission 4.0.5、4.1.5 上测试。
 

@@ -2,9 +2,9 @@
 	移动版
 */
 var system = {
-	version: "1.8.0-beta.1",
+	version: "1.8.0",
 	rootPath: "tr-web-control/",
-	codeupdate: "20261212",
+	codeupdate: "20261213",
 	configHead: "transmission-web-control",
 	config: {
 		autoReload: true,

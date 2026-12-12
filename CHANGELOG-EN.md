@@ -1,8 +1,19 @@
 # ChangeLog
 
+## 2026-12-13 · Plus v1.8.0
+
+[Download v1.8.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.8.0) · [Installation and rollback (Chinese)](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.8.0/release/INSTALL.md)
+
+- Filter torrents by server label, view totals, edit labels in batches and preview migration on desktop. Existing browser labels stay local. Desktop and mobile users can set labels when adding torrents on Transmission 4.x.
+- Create bandwidth groups on desktop with Transmission 4.x. Torrents share upload and download limits while retaining their individual settings.
+- Toggle sequential downloads for new or existing torrents on desktop and mobile with Transmission 4.1. Desktop users can also change the default for new torrents.
+- Review selections across pages and open batch actions from the sidebar. Fix stale selections after switching filters, empty last pages, outdated search results and truncated names. Track label edits and stop pending changes.
+
+Tested on isolated instances of Transmission 4.0.5 and 4.1.5. Force a browser refresh after upgrading. Rolling back the Web UI preserves changes already saved on the server.
+
 ## 2026-12-12 · Plus v1.7.0
 
-[Download the first stable Plus release](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0) · [Installation and rollback (Chinese)](release/INSTALL.md)
+[Download the first stable Plus release](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.7.0) · [Installation and rollback (Chinese)](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.7.0/release/INSTALL.md)
 
 Tested with Transmission 4.0.5 and 4.1.5.
 
