@@ -92,6 +92,32 @@ class InstallTest(unittest.TestCase):
         self.run_cli("rollback", env=env)
         self.assertFalse(home.exists())
 
+    def test_checksum_file_selects_the_package_by_name(self):
+        sums = self.root / "SHA256SUMS"
+        target = self.root / "independent"
+        web = self.digest + "  " + self.package.name + "\n"
+        kit = "0" * 64 + "  local-kit.zip\n"
+        for manifest in (kit + web, web + kit, web, web.replace("  ", " *")):
+            with self.subTest(manifest=manifest):
+                sums.write_text(manifest)
+                self.run_cli("install", "--package", self.package, "--sha256-file", sums,
+                             "--target", target)
+                self.assertEqual((target / "index.html").read_text(), "one")
+
+    def test_untrusted_checksum_file_leaves_live_files_unchanged(self):
+        sums = self.root / "SHA256SUMS"
+        target = self.original("web")
+        before = webui.fingerprint(target)
+        web = self.digest + "  " + self.package.name + "\n"
+        for manifest in ("", web + web, web.replace("local.", "other-local."),
+                         web.replace(self.digest, "xyz"), web.replace(self.digest, "0" * 64)):
+            with self.subTest(manifest=manifest):
+                sums.write_text(manifest)
+                self.run_cli("install", "--package", self.package, "--sha256-file", sums,
+                             "--target", target, fail=True)
+                self.assertEqual(webui.fingerprint(target), before)
+                self.assertFalse((self.root / ".web.twc-backups").exists())
+
     def test_bad_package_or_link_leaves_live_files(self):
         target = self.original("web")
         before = webui.fingerprint(target)

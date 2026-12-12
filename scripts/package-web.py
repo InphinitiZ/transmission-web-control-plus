@@ -46,16 +46,20 @@ if __name__ == "__main__":
     package(base / "dist", archive, int(epoch))
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     checksum = digest + "  " + archive.name + "\n"
-    (artifacts / (prefix + "-SHA256SUMS")).write_text(checksum)
-    print(checksum, end="")
+    manifest = artifacts / (prefix + "-SHA256SUMS")
 
     # The portable kit can be unpacked and used without a source checkout.
     kit = artifacts / (prefix + "-kit.zip")
     with ZipFile(kit, "w") as output:
-        for path in (archive, artifacts / (prefix + "-SHA256SUMS"), base / "LICENSE",
+        for path in (archive, manifest, base / "LICENSE",
                      base / "release/INSTALL.md", base / "release/install-tr-control.sh",
                      base / "release/webui.py"):
             entry = ZipInfo(path.relative_to(base).as_posix())
             entry.external_attr = 0o100644 << 16
-            output.writestr(entry, path.read_bytes(), compress_type=ZIP_DEFLATED)
-    print(hashlib.sha256(kit.read_bytes()).hexdigest(), kit.name)
+            # The kit can verify its contents, but cannot contain its own digest.
+            data = checksum.encode() if path == manifest else path.read_bytes()
+            output.writestr(entry, data, compress_type=ZIP_DEFLATED)
+    kit_digest = hashlib.sha256(kit.read_bytes()).hexdigest()
+    published = kit_digest + "  " + kit.name + "\n" + checksum
+    manifest.write_text(published, encoding="utf-8")
+    print(published, end="")

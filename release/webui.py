@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sys
 import tarfile
@@ -55,6 +56,19 @@ def fingerprint(directory):
         key = str(path.relative_to(directory))
         result[key] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
     return result
+
+
+def package_digest(package, manifest):
+    matches = []
+    for line in manifest.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        match = re.fullmatch(r"([0-9a-fA-F]{64}) [ *](.+)", line)
+        require(match, "Invalid SHA256SUMS entry")
+        if match[2] == package.name:
+            matches.append(match[1])
+    require(len(matches) == 1, "Expected exactly one checksum for " + package.name)
+    return matches[0]
 
 
 def unpack(package, expected, stage):
@@ -161,11 +175,14 @@ def main():
         group.add_argument("--root", type=Path, help="parent containing web or public_html")
         if action == "install":
             command.add_argument("--package", type=Path, required=True)
-            command.add_argument("--sha256", required=True, help="trusted SHA-256 hex digest")
+            checksum = command.add_mutually_exclusive_group(required=True)
+            checksum.add_argument("--sha256", help="trusted SHA-256 hex digest")
+            checksum.add_argument("--sha256-file", type=Path, help="trusted SHA256SUMS file")
     args = parser.parse_args()
     target = target_path(args.target, args.root)
     if args.command == "install":
-        deploy(target, args.package, args.sha256)
+        digest = package_digest(args.package, args.sha256_file) if args.sha256_file else args.sha256
+        deploy(target, args.package, digest)
     else:
         deploy(target)
 

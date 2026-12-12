@@ -10,7 +10,6 @@ import { connect, fixtures } from './lab.mjs';
 
 const { version } = JSON.parse(readFileSync('package.json'));
 const pkg = 'artifacts/twc-plus-' + version;
-const digest = readFileSync(pkg + '-SHA256SUMS', 'utf8').split(' ')[0];
 const install = (...args) => execFileSync('sh', ['release/install-tr-control.sh', ...args]);
 function manifest(root) {
   return readdirSync(root, { recursive: true }).sort().filter(name => statSync(join(root, name)).isFile())
@@ -72,7 +71,8 @@ for (const fixture of fixtures) {
     }
 
     const priorTitle = await open();
-    const args = ['install', '--root', work, '--package', pkg + '-web.tar.gz', '--sha256', digest];
+    const args = ['install', '--root', work, '--package', pkg + '-web.tar.gz',
+      '--sha256-file', pkg + '-SHA256SUMS'];
     install(...args);
     assert.ok((await open()).endsWith(version));
     install(...args);
