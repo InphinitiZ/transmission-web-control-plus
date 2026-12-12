@@ -1,0 +1,12 @@
+{
+    admin off
+    auto_https off
+}
+
+http://127.0.0.1:9405, http://localhost:9405 {
+    reverse_proxy tr405:9091
+}
+
+http://127.0.0.1:9415, http://localhost:9415 {
+    reverse_proxy tr415:9091
+}

@@ -22,6 +22,28 @@
 
 上游两个 HTML 入口直接加载仓库内的压缩文件。对比原版和本次重建后两个入口的 `system`、`transmission` 和 `transmission.torrents` 方法，桌面端新增可用的 `expandIpInfoUrl`，未发现丢失的方法。对应 [#638](https://github.com/ronggang/transmission-web-control/issues/638) 的 URL 展开逻辑已有测试。原始 `src/` 仍可用于对照。
 
+## 在 Docker 里测试两套 Transmission
+
+安装 Docker Compose v2 或更新版本，确认本机 9405、9415 端口空闲。首次运行会下载镜像，从[官方发布包](https://github.com/transmission/transmission/releases/tag/4.1.5)校验并编译 4.1.5。4.0.5 使用固定摘要的 LinuxServer 镜像，直接运行守护进程。
+
+```sh
+npm run lab:up
+npm run test:lab
+```
+
+| 版本 | RPC | 桌面端 | 移动端 |
+| --- | --- | --- | --- |
+| 4.0.5 | 17 | [本机 9405](http://127.0.0.1:9405/transmission/web/) | [移动页面](http://127.0.0.1:9405/transmission/web/index.mobile.html) |
+| 4.1.5 | 19 | [本机 9415](http://127.0.0.1:9415/transmission/web/) | [移动页面](http://127.0.0.1:9415/transmission/web/index.mobile.html) |
+
+点「全部」或「已暂停」查看 `TWC-Demo-A` 与 `TWC-Demo-B`。两个私有测试种子各有两个文件，旧 Tracker `https://old.example.invalid/announce` 在 A 的第一组、B 的第二组。要复现批量替换，在桌面端插件菜单里将该地址替换为 `https://new.example.invalid/announce`，分别检查两个任务的服务器列表。正常情况下应同时保留各自的备用 Tracker 和分组顺序。
+
+- `npm run test:lab` 先比对本地 Web 文件、会话、版本、隔离配置和下载目录，再为每个实例添加一个临时任务。使用该任务的哈希限定写入范围，验证选文件、单任务限速、启动、暂停、增量刷新、分组写入与删除。此项直接调用 RPC，界面批量替换另测。
+- `npm run lab:up` **每次都会重建测试容器并重置测试数据**。两个实例分别使用内存目录，下载空间各 64 MiB。网页只读挂载自 `artifacts/lab-web/`，普通构建不会改变运行中实例。修改前端后重新运行该命令加载新版本。
+- `npm run lab:seed` 补充缺失的演示任务，`npm run lab:down` 停止并移除本项目的测试容器及网络。
+
+两套守护进程分属不同的内部网络，没有默认外网路由。只有 Caddy 的 HTTP 入口映射到本机回环地址，未发布 Peer 端口。4.1.5 可能记录无法获取外网源地址的 `ip-cache` 日志，这是隔离环境的预期现象。测试实例免登录，仅用于本机模拟任务，无法验证公网下载和真实做种。
+
 ## 测试边界
 
-测试使用发布包中的实际脚本和 jQuery 请求流程，通过内存传输层响应会话、统计、磁盘空间及任务列表请求。模拟服务不会连接外部地址。jsdom 没有可视窗口，移动端测试模拟了媒体查询支持和滚动接口。浏览器排版、触控、真实守护进程、安装与回退另按[测试矩阵](DEVELOPMENT_PLAN.md)验证。
+`npm run check` 使用发布包中的实际脚本和 jQuery 请求流程，通过内存传输层响应会话、统计、磁盘空间及任务列表请求。模拟服务不会连接外部地址。jsdom 没有可视窗口，移动端测试模拟了媒体查询支持和滚动接口。真实守护进程使用上面的 Docker 环境，浏览器、安装与回退详见[测试矩阵](DEVELOPMENT_PLAN.md)。

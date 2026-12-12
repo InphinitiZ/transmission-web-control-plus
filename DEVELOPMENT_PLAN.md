@@ -27,12 +27,18 @@
 
 ### 01 的具体交付
 
-本地开发版 `1.7.0-dev.0` 已生成。源码、内存模拟 RPC 和两个入口共 6 项检查通过。当前环境使用锁定版本的本机依赖，`npm ci` 仅完成安装预检。联网干净安装、真实浏览器和两套 4.x 隔离实例仍待验证。详细流程见[开发说明](DEVELOPMENT.md)。
+本地开发版 `1.7.0-dev.0` 已生成。源码、内存模拟 RPC 和两个入口共 6 项检查通过。详细流程见[开发说明](DEVELOPMENT.md)。
 
 - [x] 对比 [桌面入口](https://github.com/ronggang/transmission-web-control/blob/master/src/index.html)、[移动入口](https://github.com/ronggang/transmission-web-control/blob/master/src/index.mobile.html) 引用的 `script/min/` 与源码。例如 `system.js` 定义了 `expandIpInfoUrl`，当前 `system.min.js` 缺少对应逻辑，见 [#638](https://github.com/ronggang/transmission-web-control/issues/638)。记录差异，避免一次重压缩引入未经检查的行为变化。
 - [x] 调整上游忽略 `package.json` 的规则，提交依赖清单和锁文件。使用 npm、esbuild、Node 内置测试工具和 jsdom。开发流程统一为 `npm ci` → `npm test` → `npm run build` → `npm run test:dist`。可通过 `npm run check` 一次执行安装之后的三步。
 - [x] 构建到 `dist/`，自动生成项目自有脚本的压缩文件并更新两个入口的缓存版本。保留第三方资源、模板和语言包。检查资源引用、版本号及关键行为，连续两次干净构建的文件清单和内容哈希应一致。
-- [ ] 用全新环境执行 `npm ci` 和 `npm run check`。已编写 GitHub Actions 工作流，等待首次运行。
+- [x] 全新克隆后执行 `npm ci` 和 `npm run check` 通过。GitHub Actions 尚未在线运行。
+
+### 02 的实测结果 · 2026-12-12
+
+基线为 `496009d` 的 Web 源码，环境为 OrbStack ARM64。4.0.5（RPC 17）与 4.1.5（RPC 19）分别使用隔离容器。两版均通过 `npm run test:lab` 的任务生命周期和分组写入验证。在 Chrome 158 中，分别使用归档版 `src/` 和重建版 `dist/` 的资源，桌面和移动入口均能显示两条演示任务。移动端使用浏览器模拟，未做真机验证。
+
+两个版本的桌面端都复现了 [#639](https://github.com/ronggang/transmission-web-control/issues/639)。任务 A 的目标 Tracker 位于位置 0，ID 为 0，替换成功。任务 B 的目标位于位置 1，ID 为 3，页面发送了 1，回读仍是旧地址。错误分支读取 `system.lang.dialog.error` 时抛出异常，实际语言包位于 `system.lang.error`。下一步同时验证请求参数、部分失败提示和回读结果。
 
 ## 三、首版验收用例
 

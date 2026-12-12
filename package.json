@@ -10,7 +10,11 @@
     "build": "node scripts/build.mjs",
     "test": "node --test test/source.test.mjs",
     "test:dist": "node --test test/dist.test.mjs",
-    "check": "npm test && npm run build && npm run test:dist"
+    "check": "npm test && npm run build && npm run test:dist",
+    "lab:up": "npm run build && node test/lab.mjs --snapshot && docker compose -f compose.test.yaml up --build --force-recreate --wait --wait-timeout 90 && npm run lab:seed",
+    "lab:seed": "node test/lab.mjs --seed",
+    "lab:down": "docker compose -f compose.test.yaml down",
+    "test:lab": "node --test test/lab.test.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.1",

@@ -1,6 +1,6 @@
 # Transmission Web Control Plus
 
-这是基于 [栽培者的 Transmission Web Control](https://github.com/ronggang/transmission-web-control) 的社区维护分支。当前为开发版，用于验证构建和测试流程。Transmission 4.x 的实机兼容性仍待验证。
+这是基于 [栽培者的 Transmission Web Control](https://github.com/ronggang/transmission-web-control) 的社区维护分支。当前为开发版，已在隔离的 Transmission 4.0.5 和 4.1.5 上验证基础操作。批量替换 Tracker 仍可能部分失败。
 
 开发环境推荐使用 Node.js 24。在仓库根目录运行以下命令。
 
@@ -9,7 +9,7 @@ npm ci
 npm run check
 ```
 
-检查通过后，桌面端入口为 `dist/index.html`，移动端入口为 `dist/index.mobile.html`。静态包使用同源的 `../rpc`，测试时由内存中的模拟服务响应。详见[开发说明](DEVELOPMENT.md)和[开发计划](DEVELOPMENT_PLAN.md)。
+检查通过后，桌面端入口为 `dist/index.html`，移动端入口为 `dist/index.mobile.html`。静态包使用同源的 `../rpc`。运行 `npm run lab:up` 可重建两套隔离的 Docker 测试实例，详见[开发说明](DEVELOPMENT.md)和[开发计划](DEVELOPMENT_PLAN.md)。
 
 **以下为原作者的归档说明与历史文档。** 原有安装脚本、下载链接和版本徽章均指向上游项目，请勿用于安装 Plus。
 

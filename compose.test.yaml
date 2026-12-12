@@ -1,0 +1,81 @@
+name: twc-plus-test
+
+x-daemon: &daemon
+  user: "65534:65534"
+  entrypoint: ["/bin/sh", "-ec"]
+  command:
+    - |
+      mkdir -p "$$TWC_DATA"
+      echo '[]' > /config/queue.json
+      printf '%s\n' '{"pex-enabled":false,"start-added-torrents":false}' > /config/settings.json
+      exec transmission-daemon --foreground --config-dir /config --download-dir "$$TWC_DATA" \
+        --port 9091 --rpc-bind-address 0.0.0.0 --allowed '127.0.0.1,172.*.*.*,192.168.*.*,10.*.*.*' \
+        --no-auth --no-watch-dir --no-dht --no-lpd --no-portmap --paused \
+        --bind-address-ipv4 127.0.0.1 --bind-address-ipv6 ::1
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp:size=16m,mode=1777
+    - /config:size=16m,uid=65534,gid=65534
+    - /downloads:size=64m,uid=65534,gid=65534
+  volumes:
+    - type: bind
+      source: ./artifacts/lab-web
+      target: /twc
+      read_only: true
+      bind:
+        create_host_path: false
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:9091/transmission/web/index.html"]
+    interval: 10s
+    start_period: 5s
+    timeout: 3s
+    retries: 4
+
+services:
+  tr405:
+    <<: *daemon
+    image: linuxserver/transmission:4.0.5@sha256:c6a95f014f7ec812c9173be5a0afef4656e7c09be1c2d063786f42bdc3ee3d8a
+    environment:
+      TRANSMISSION_WEB_HOME: /twc
+      TWC_DATA: /downloads/twc-405
+    networks: [lab405]
+  tr415:
+    <<: *daemon
+    image: twc-plus/transmission:4.1.5
+    build: ./test/docker
+    pull_policy: never
+    environment:
+      TRANSMISSION_WEB_HOME: /twc
+      TWC_DATA: /downloads/twc-415
+    networks: [lab415]
+  # Docker does not publish ports on internal-only networks. Only this HTTP
+  # proxy joins the host-facing bridge. Neither daemon has an external route.
+  web:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/config:uid=65534,gid=65534", "/data:uid=65534,gid=65534"]
+    volumes:
+      - ./test/docker/Caddyfile:/etc/caddy/Caddyfile:ro
+    ports: ["127.0.0.1:9405:9405", "127.0.0.1:9415:9415"]
+    networks: [edge, lab405, lab415]
+    depends_on:
+      tr405: { condition: service_healthy }
+      tr415: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:9405/transmission/web/ && wget -qO /dev/null http://127.0.0.1:9415/transmission/web/"]
+      interval: 10s
+      start_period: 5s
+      timeout: 5s
+      retries: 3
+
+networks:
+  edge: {}
+  lab405:
+    internal: true
+  lab415:
+    internal: true
