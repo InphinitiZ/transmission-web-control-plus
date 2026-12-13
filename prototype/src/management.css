@@ -84,10 +84,15 @@
   .inspecting .sidebar { display:none }
   .inspecting .nav-toggle { display:none }
   .inspecting .toolbar .tool { padding:0 5px; gap:4px }
-  .inspecting .grid-row .eta-cell,.inspecting .grid-row .sent-cell { display:none }
   .inspecting .totals { gap:12px }
   .inspecting .search { width:180px }
-  .inspecting .grid-row .done-cell { width:118px; padding-left:9px }
+}
+@media (min-width:1101px) {
+  @container (max-width:1020px) {
+    .inspecting .grid-row .eta-cell,.inspecting .grid-row .sent-cell,
+    .inspecting .popup .eta-toggle,.inspecting .popup .sent-toggle { display:none }
+    .inspecting .grid-row .done-cell { width:118px; padding-left:9px }
+  }
 }
 @media (min-width:1101px) and (max-width:1280px) {
   .inspecting .grid-row .up-cell,.inspecting .grid-row .down-cell { display:none }

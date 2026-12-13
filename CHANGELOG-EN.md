@@ -1,5 +1,17 @@
 # ChangeLog
 
+## 2026-12-13 · Plus v2.0.0
+
+[Download v2.0.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.0) · [Installation and rollback (Chinese)](release/INSTALL.md) · [Desktop](docs/modern-overview.png) · [Mobile](docs/modern-phone.png)
+
+- Both interfaces ship in one package. Classic opens on the first visit. Choose **Modern UI** on the classic desktop toolbar or in the mobile menu. Choose **Classic UI** to return. The browser remembers your choice for that Web directory.
+- The modern list supports virtual scrolling, pagination, combined filters, configurable columns, a speed chart and dark mode. A stable row container prevents WebKit from losing the scroll position when a focused row leaves the viewport.
+- Inspect files, priorities, peers, pieces and tracker tiers. Rename files and folders or change a torrent’s location. Bulk tracker replacement in the modern UI is limited to selected torrents.
+- Add local torrents, URLs, hashes and magnets together. Choose files before submitting supported local torrents. For magnets, wait for metadata and open Files. Removing a torrent from the modern UI keeps files on disk.
+- Configure queues, speed schedules, seeding, networking and bandwidth groups. Sequential downloads and IP-specific port tests require Transmission 4.1 or later. The new interface supports English and Simplified and Traditional Chinese.
+
+After upgrading, force a browser refresh. Open `index.html` directly to return to the classic interface. Its local label migration and plugins remain available.
+
 ## 2026-12-13 · Plus v1.10.0
 
 [Download v1.10.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.10.0) · [Installation and rollback (Chinese)](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.10.0/release/INSTALL.md) · [Benchmarks (Chinese)](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.10.0/PERFORMANCE.md)

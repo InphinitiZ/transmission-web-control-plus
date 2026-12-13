@@ -1,6 +1,6 @@
 {
   "name": "transmission-web-control-plus",
-  "version": "2.0.0-alpha.2",
+  "version": "2.0.0",
   "private": true,
   "license": "MIT",
   "engines": {
@@ -25,11 +25,13 @@
     "test:beta": "node --test test/beta.test.mjs",
     "test:sequential": "node --test test/sequential.test.mjs",
     "test:groups": "node --test test/groups.test.mjs",
-    "test:firefox": "node test/firefox.mjs",
+    "test:firefox": "node test/cross-browser.mjs firefox",
+    "test:webkit": "node test/cross-browser.mjs webkit",
     "test:browser": "node --test test/browser.test.mjs",
     "test:modern": "node --test prototype/smoke.test.mjs test/modern.test.mjs",
     "test:alpha": "node --test test/alpha.test.mjs",
     "test:management": "node --test test/management.test.mjs",
+    "test:languages": "node --test test/languages.test.mjs",
     "test:settings": "node --test test/settings.test.mjs"
   },
   "devDependencies": {

@@ -42,6 +42,22 @@ async function demo(t, count, locale = 'zh-CN') {
           headers: { 'X-Transmission-Session-Id': 'bench', 'X-Transmission-Rpc-Version': '6.0.1' },
         });
       const message = request.postDataJSON();
+      if (state.files && message.method === 'torrent_get' && message.params.fields.includes('file_stats')) {
+        const [hash_string] = message.params.ids;
+        const row = {
+          hash_string,
+          name: 'Files',
+          file_stats: [{ wanted: true, priority: 0, bytes_completed: state.files.bytes }],
+        };
+        if (message.params.fields.includes('files')) {
+          row.files = [{ name: 'one.bin', length: 1024 }];
+          row.metadata_percent_complete = 1;
+        } else {
+          state.files.reads++;
+          assert.deepEqual(message.params.fields, ['hash_string', 'name', 'file_stats']);
+        }
+        return route.fulfill({ json: { jsonrpc: '2.0', id: message.id, result: { torrents: [row] } } });
+      }
       if (state.replace && message.method === 'torrent_get' && Array.isArray(message.params.ids)) {
         assert.deepEqual(message.params.ids, [1]);
         return route.fulfill({
@@ -53,6 +69,12 @@ async function demo(t, count, locale = 'zh-CN') {
         });
       }
       let { body } = rpc(state.phase, message, true);
+      if (state.files && message.method === 'torrent_get' && state.phase === 'changed') {
+        const reply = JSON.parse(body);
+        const [fields, row] = reply.result.torrents;
+        row[fields.indexOf('left_until_done')] -= 256;
+        body = JSON.stringify(reply);
+      }
       if (state.replace && message.method === 'torrent_get') {
         const reply = JSON.parse(body);
         const [fields, row] = reply.result.torrents;
@@ -68,6 +90,10 @@ async function demo(t, count, locale = 'zh-CN') {
   await page.addInitScript(() => {
     const set = window.setInterval;
     window.setInterval = (fn, ms, ...args) => {
+      if (ms === 5000) {
+        window.pollDetails = fn;
+        return 124;
+      }
       if (ms !== 2000) return set(fn, ms, ...args);
       window.poll = fn;
       return 123;
@@ -187,7 +213,7 @@ test('localized controls, display preferences, and compact screens survive navig
   assert.equal(await page.locator('.traffic').count(), 0);
   await page.getByLabel('Select all matches').check();
   assert.match(await page.locator('.selection').textContent(), /10000 selected/);
-  for (const width of [320, 360, 390, 760, 768, 962, 1024, 1101, 1280, 1440]) {
+  for (const width of [320, 360, 390, 760, 768, 962, 1024, 1101, 1151, 1280, 1440]) {
     await page.setViewportSize({ width, height: 700 });
     await page.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
@@ -204,7 +230,26 @@ test('localized controls, display preferences, and compact screens survive navig
   await page.setViewportSize({ width: 320, height: 620 });
   await rows.first().locator('.name-cell button').click();
   await page.getByRole('tab', { name: 'Overview' }).waitFor();
+  // The sidebar comes back at 1600px and the drawer shares the remaining width.
+  for (const width of [1101, 1281, 1440, 1600, 1740, 1900, 2048]) {
+    await page.setViewportSize({ width, height: 810 });
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    assert.deepEqual(
+      await page
+        .locator('.list,.toolbar,.inspector,.detail-body')
+        .evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.className)),
+      [],
+      String(width),
+    );
+  }
   await click('Close details');
+  await page.setViewportSize({ width: 320, height: 620 });
+  await page.getByLabel('Page size').selectOption('10');
+  await click('Next');
+  assert.match(await page.locator('.page[aria-current]').innerText(), /^2\s*\/\s*1000$/);
+  assert.ok(await page.locator('.list-footer').evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
   await click('Preferences');
   await dialog.getByLabel('Language').selectOption('zh-CN');
   await click('完成');
@@ -217,4 +262,40 @@ test('unsupported browser languages default to English', async (t) => {
   const { page } = await demo(t, 100, 'de-DE');
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
   assert.equal(await page.locator('h1').innerText(), 'All torrents');
+});
+
+test('progress-only updates leave the file draft intact and skip inactive polls', async (t) => {
+  const { page, rows, state } = await demo(t, 100);
+  state.files = { bytes: 256, reads: 0 };
+  await rows.first().locator('.name-cell button').click();
+  await page.getByRole('tab', { name: '文件' }).click();
+  const file = page.locator('.file-row').filter({ hasText: 'one.bin' });
+  await file.getByText(/25%/).waitFor();
+  await file.getByRole('combobox').selectOption('1');
+  await page.evaluate(() => window.pollDetails());
+  state.phase = 'changed';
+  state.files.bytes = 512;
+  await page.evaluate(() => window.poll());
+  await page.waitForFunction(() => !document.querySelector('[aria-label="刷新任务"]').disabled);
+  await page.evaluate(() => window.pollDetails());
+  await file.getByText(/50%/).waitFor();
+  await page.evaluate(() => window.pollDetails());
+  assert.equal(await file.getByRole('combobox').inputValue(), '1');
+  assert.ok(await page.getByRole('button', { name: '保存文件设置' }).isEnabled());
+  assert.equal(state.files.reads, 1);
+});
+
+test('the live UI opens with storage disabled and leaves the classic escape link usable', async (t) => {
+  const { page, load } = await demo(t, 100);
+  await page.addInitScript(() =>
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('Disabled', 'SecurityError');
+      },
+    }),
+  );
+  await load();
+  await page.getByRole('button', { name: '切换深色模式' }).click();
+  assert.ok(await page.locator('.app.dark .task').first().isVisible());
+  assert.equal(await page.locator('a.classic').getAttribute('href'), 'index.html');
 });

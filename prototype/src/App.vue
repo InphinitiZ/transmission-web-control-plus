@@ -170,7 +170,14 @@ const dense = preference('compact', false, (v) => typeof v === 'boolean')
 const collapsed = ref(false)
 const navOpen = ref(false)
 const mobileSearch = ref(false)
-const dark = ref(false)
+// Retain the theme from the local preview until this mount has a preference.
+let previousDark = false
+try {
+  previousDark = localStorage.getItem('twc-prototype.theme') === 'dark'
+} catch {
+  /* Browser storage is optional */
+}
+const dark = preference('dark', previousDark, (v) => typeof v === 'boolean')
 const message = ref('')
 const allStatus = { type: 'status', value: '' } as const
 const extraFilters = ['全部进度', '未完成', '已完成', '正在传输'] as const
@@ -414,18 +421,6 @@ function shortcut(e: KeyboardEvent) {
     focusSearch()
   }
 }
-try {
-  dark.value = localStorage.getItem('twc-prototype.theme') === 'dark'
-} catch {
-  /* local file without storage */
-}
-watch(dark, () => {
-  try {
-    localStorage.setItem('twc-prototype.theme', dark.value ? 'dark' : 'light')
-  } catch {
-    /* optional */
-  }
-})
 async function refresh(force = false) {
   if (reading.value || busy.value) return
   await remote.refresh(force)

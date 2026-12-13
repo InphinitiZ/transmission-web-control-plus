@@ -5,7 +5,13 @@ import { t } from './i18n'
 import { sizeText } from './tasks'
 import type { FileEntry, FileChoice } from './metainfo'
 
-const props = defineProps<{ files: FileEntry[]; rename?: boolean; renameBlocked?: boolean; disabled?: boolean }>()
+const props = defineProps<{
+  files: FileEntry[]
+  progress?: number[]
+  rename?: boolean
+  renameBlocked?: boolean
+  disabled?: boolean
+}>()
 const draft = defineModel<FileChoice[]>({ required: true })
 const emit = defineEmits<{ rename: [path: string] }>()
 type Node = { path: string; name: string; indexes: number[]; children?: Map<string, Node>; depth: number }
@@ -92,7 +98,7 @@ const rows = computed(() =>
       done = 0
     for (const index of node.indexes) {
       length += props.files[index].length
-      done += props.files[index].done
+      done += props.progress?.[index] ?? props.files[index].done
     }
     return { ...node, length, progress: length ? Math.min(100, Math.floor((100 * done) / length)) : 0 }
   }),

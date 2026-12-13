@@ -1,3 +1,4 @@
+import { isolated } from './isolated.mjs';
 import { readRequest, replyFor } from './wire.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -5,8 +6,9 @@ import test from 'node:test';
 import { engine as browserName, launch } from './ui.mjs';
 import { connect, fixtures, metainfo } from './lab.mjs';
 
-for (const fixture of fixtures) {
-  test('Transmission ' + fixture.version + ' • Tracker replacement in ' + browserName, async t => {
+for (const target of fixtures) {
+  test('Transmission ' + target.version + ' • Tracker replacement in ' + browserName, async t => {
+    const fixture = isolated(target);
     const rpc = await connect(fixture);
     const origin = 'http://127.0.0.1:' + fixture.port;
     const token = randomUUID();
@@ -149,8 +151,9 @@ for (const fixture of fixtures) {
   });
 }
 
-for (const fixture of fixtures) {
-  test('Transmission ' + fixture.version + ' • folder selection and refresh in ' + browserName, async t => {
+for (const target of fixtures) {
+  test('Transmission ' + target.version + ' • folder selection and refresh in ' + browserName, async t => {
+    const fixture = isolated(target);
     const rpc = await connect(fixture);
     const origin = 'http://127.0.0.1:' + fixture.port;
     const token = randomUUID();

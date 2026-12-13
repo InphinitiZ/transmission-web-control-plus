@@ -1,6 +1,6 @@
 # Transmission RPC 功能对照
 
-对照版本为 Transmission **4.1.5**、[上游 v1.6.1-update1](https://github.com/ronggang/transmission-web-control/releases/tag/v1.6.1-update1) 和 [Plus v1.10.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.10.0)。2026-12-13 更新。下表区分上游与 Plus 正式版，列表刷新和协议选择见 [Plus 1.10.0 正式版](#plus-1100-正式版)。
+对照版本为 Transmission **4.1.5**、[上游 v1.6.1-update1](https://github.com/ronggang/transmission-web-control/releases/tag/v1.6.1-update1) 和 [Plus v1.10.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.10.0)。下方逐方法对照保留 1.10.0 基线。2026-12-13 增补 [Plus 2.0.0 双界面](#plus-200-双界面)，列表刷新和协议选择沿用 [Plus 1.10.0](#plus-1100-正式版)。
 
 - [官方 RPC 规范](https://github.com/transmission/transmission/blob/4.1.5/docs/rpc-spec.md)第 3、4 节定义 24 个方法，第 5 节记录历次变更。下表采用新版命名。旧请求使用 `torrent-get`、`hashString` 等名称，不能简单地替换连接符。
 - [原作者说明](https://github.com/ronggang/transmission-web-control/wiki/Home-CN)给出的最低版本为 2.40。1.6.1 系列发布于 2020 年 9 月，当时 3.00 已经发布。最低要求不代表支持此后增加的全部功能。
@@ -69,6 +69,21 @@
 | 协议和错误 | Plus 支持 JSON-RPC 2.0 与旧协议，处理 409、认证失败、断线和业务错误 | 只读会话调用明确返回方法不存在时才回退。写请求不跨协议重发。 |
 
 BitTorrent v2、混合种子、IPv6 Tracker 支持及下载引擎优化属于守护进程。单独记录 UI 能展示或配置的部分，不把内核支持计为网页操作已完成。
+
+## Plus 2.0.0 双界面
+
+两套界面共用协议协商、字段转换和服务端能力判断。下表补充新版的操作范围。测试覆盖 4.0.5 的旧 RPC 和 4.1.5 的 JSON-RPC 2.0，字段名按[4.1.5 规范](https://github.com/transmission/transmission/blob/4.1.5/docs/rpc-spec.md)书写。
+
+| 新版入口 | 调用与限制 |
+| --- | --- |
+| 任务详情 | 按哈希读取 `files`、`file_stats`、`tracker_stats`、`peers` 和 `availability`。节点和文件进度按需更新。分片来源需要 RPC 17，映射文件需要 RPC 18。 |
+| 文件与位置 | `torrent_set` 仅发送变化的文件索引。`torrent_rename_path` 可修改任务、文件或目录名。`torrent_set_location` 的 `move` 默认为关闭。响应丢失时先回读，避免重发磁盘操作。 |
+| 添加任务 | `torrent_add` 接受本地种子、磁力链接或网址。本地种子在浏览器生成索引，跳过的文件和优先级随同一次请求发送。链接取得元数据后才能选择文件。 |
+| Tracker | RPC 17 起可编辑单任务 `tracker_list`。批量替换只读取所选哈希的匹配项，私有种子写入前需确认。经典版全库插件保留。 |
+| 偏好设置 | `session_get` 读取服务端实际提供的字段，`session_set` 仅写入有变化的可用项。RPC 18 起支持顺序下载和分协议端口测试。`preferred_transports` 返回有效值时可编辑 TCP 和 µTP 偏好。 |
+| 带宽分组 | RPC 17 起通过 `group_get`、`group_set` 管理共享限速，通过 `torrent_set` 分配或清空任务的 `group`。保留单任务限速。 |
+
+界面切换与本地显示偏好不写入 Transmission。服务端设置会影响其他客户端。新版使用服务端标签，本地标签迁移和传统插件从经典界面进入。
 
 ## Plus 1.10.0 正式版
 

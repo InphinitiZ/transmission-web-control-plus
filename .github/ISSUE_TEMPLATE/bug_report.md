@@ -11,6 +11,7 @@ Remove tracker URLs, passkeys, account details, IP addresses, private paths and 
 - Plus 版本 / Plus version
 - Transmission 版本 / Transmission version
 - 系统和安装方式 / OS and installation method (Docker, DSM, OpenWrt…)
+- 新版界面或经典界面 / Modern or classic UI
 - 桌面或移动端、浏览器版本 / Desktop or mobile, browser version
 
 ### 复现步骤 / Steps to reproduce

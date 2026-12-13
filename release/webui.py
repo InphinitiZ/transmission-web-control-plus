@@ -93,7 +93,13 @@ def unpack(package, expected, stage):
             with archive.extractfile(item) as source, dest.open("xb") as output:
                 shutil.copyfileobj(source, output)
             dest.chmod(0o644)
-    for name in REQUIRED:
+    # Keep classic-only packages installable and reject incomplete dual-UI archives.
+    required = REQUIRED
+    if (stage / "modern.html").exists() or any(
+            (stage / name).is_file() and b'switch-modern' in (stage / name).read_bytes()
+            for name in ("index.html", "index.mobile.html")):
+        required += ("modern.html", "tr-web-control/script/ui-switch.js")
+    for name in required:
         path = stage / name
         require(path.is_file() and path.stat().st_size, "Incomplete Web package: " + name)
     for folder in [stage, *stage.rglob("*")]:

@@ -293,89 +293,97 @@ defineExpose({ firstPage, restore, neighbor })
       </div>
       <div class="last-cell" role="columnheader" :aria-label="tr('操作')"></div>
     </div>
-    <div aria-hidden="true" v-if="start" :style="{ height: start * rowHeight + 'px' }"></div>
+    <!-- Keep a fixed virtual extent across DOM updates. Removing a focused
+         checkbox can cause WebKit to lay out the list midway through a patch. -->
     <div
-      v-for="(t, i) in shown"
-      :key="identity(t)"
-      :aria-rowindex="start + i + 2"
-      @contextmenu.prevent="emit('menu', t, $event)"
-      :class="[
-        'grid-row',
-        'task',
-        t.status,
-        { checked: selectedSet.has(identity(t)), inspected: inspected === identity(t) },
-      ]"
-      role="row"
-      :aria-selected="selectedSet.has(identity(t))"
-      @click="emit('info', t)"
+      role="rowgroup"
+      :style="
+        pageSize
+          ? undefined
+          : {
+              height: rows.length * rowHeight + 'px',
+              paddingTop: Math.min(start, rows.length) * rowHeight + 'px',
+            }
+      "
     >
-      <label class="checkcell" role="cell" @click.stop>
-        <input v-model="selected" type="checkbox" :value="identity(t)" :aria-label="tr('选择 {0}', t.name)" />
-      </label>
-      <div class="name-cell" :style="colStyle('name')" role="cell">
-        <button :title="t.name">
-          <FileIcon :kind="t.kind" /><span>{{ t.name }}</span>
-        </button>
-      </div>
-      <div v-if="!hidden.includes('size')" class="size-cell" :style="colStyle('size')" role="cell">
-        {{ sizeText(t.size) }}
-      </div>
-      <div class="done-cell" :style="colStyle('done')" role="cell">
-        <div class="progress"><i :style="{ width: percent(t) + '%' }"></i></div>
-        <span>{{ percent(t) }}%</span>
-      </div>
-      <div class="status-cell" :style="colStyle('status')" role="cell">
-        <span class="status-pill"
-          ><component :is="icons[t.status]" :size="13" :stroke-width="2.45" />{{ tr(statuses[t.status]) }}</span
-        >
-      </div>
       <div
-        v-if="!hidden.includes('down')"
-        class="down-cell"
-        :style="colStyle('down')"
-        :class="t.down ? 'down' : 'idle'"
-        role="cell"
+        v-for="(t, i) in shown"
+        :key="identity(t)"
+        :aria-rowindex="start + i + 2"
+        @contextmenu.prevent="emit('menu', t, $event)"
+        :class="[
+          'grid-row',
+          'task',
+          t.status,
+          { checked: selectedSet.has(identity(t)), inspected: inspected === identity(t) },
+        ]"
+        role="row"
+        :aria-selected="selectedSet.has(identity(t))"
+        @click="emit('info', t)"
       >
-        <ArrowDown class="mobile-only" :size="13" />{{ rateText(t.down) }}
-      </div>
-      <div
-        v-if="!hidden.includes('up')"
-        class="up-cell"
-        :style="colStyle('up')"
-        :class="t.up ? 'up' : 'idle'"
-        role="cell"
-      >
-        <ArrowUp class="mobile-only" :size="13" />{{ rateText(t.up) }}
-      </div>
-      <div v-if="!hidden.includes('sent')" class="sent-cell" :style="colStyle('sent')" role="cell">
-        {{ ratioText(t) }}
-      </div>
-      <div v-if="!hidden.includes('eta')" class="eta-cell" :style="colStyle('eta')" role="cell">
-        {{ duration(remaining(t)) }}
-      </div>
-      <div class="last-cell" role="cell">
-        <button
-          class="icon"
-          :aria-label="tr('更多操作 {0}', t.name)"
-          :title="tr('更多操作')"
-          @click.stop="emit('menu', t, $event)"
+        <label class="checkcell" role="cell" @click.stop>
+          <input v-model="selected" type="checkbox" :value="identity(t)" :aria-label="tr('选择 {0}', t.name)" />
+        </label>
+        <div class="name-cell" :style="colStyle('name')" role="cell">
+          <button :title="t.name">
+            <FileIcon :kind="t.kind" /><span>{{ t.name }}</span>
+          </button>
+        </div>
+        <div v-if="!hidden.includes('size')" class="size-cell" :style="colStyle('size')" role="cell">
+          {{ sizeText(t.size) }}
+        </div>
+        <div class="done-cell" :style="colStyle('done')" role="cell">
+          <div class="progress"><i :style="{ width: percent(t) + '%' }"></i></div>
+          <span>{{ percent(t) }}%</span>
+        </div>
+        <div class="status-cell" :style="colStyle('status')" role="cell">
+          <span class="status-pill"
+            ><component :is="icons[t.status]" :size="13" :stroke-width="2.45" />{{ tr(statuses[t.status]) }}</span
+          >
+        </div>
+        <div
+          v-if="!hidden.includes('down')"
+          class="down-cell"
+          :style="colStyle('down')"
+          :class="t.down ? 'down' : 'idle'"
+          role="cell"
         >
-          <Ellipsis :size="18" />
-        </button>
+          <ArrowDown class="mobile-only" :size="13" />{{ rateText(t.down) }}
+        </div>
+        <div
+          v-if="!hidden.includes('up')"
+          class="up-cell"
+          :style="colStyle('up')"
+          :class="t.up ? 'up' : 'idle'"
+          role="cell"
+        >
+          <ArrowUp class="mobile-only" :size="13" />{{ rateText(t.up) }}
+        </div>
+        <div v-if="!hidden.includes('sent')" class="sent-cell" :style="colStyle('sent')" role="cell">
+          {{ ratioText(t) }}
+        </div>
+        <div v-if="!hidden.includes('eta')" class="eta-cell" :style="colStyle('eta')" role="cell">
+          {{ duration(remaining(t)) }}
+        </div>
+        <div class="last-cell" role="cell">
+          <button
+            class="icon"
+            :aria-label="tr('更多操作 {0}', t.name)"
+            :title="tr('更多操作')"
+            @click.stop="emit('menu', t, $event)"
+          >
+            <Ellipsis :size="18" />
+          </button>
+        </div>
       </div>
     </div>
-    <div
-      aria-hidden="true"
-      v-if="end < rows.length"
-      :style="{ height: (rows.length - end) * rowHeight + 'px' }"
-    ></div>
     <div v-if="!tasks.length" class="empty">
       <Search :size="32" /><strong>{{ filtered ? tr('没有匹配的任务') : tr('暂时没有任务') }}</strong>
       <button v-if="filtered" @click="emit('reset')"><RotateCcw :size="15" />{{ tr('清除筛选') }}</button>
     </div>
   </div>
   <footer class="list-footer">
-    <span>{{ tr('共 {0} 个任务', tasks.length) }}</span>
+    <span class="task-total">{{ tr('共 {0} 个任务', tasks.length) }}</span>
     <span class="summary-size desktop-only"
       >{{ selected.length ? tr('已选大小') : tr('总大小') }} {{ sizeText(totalSize) }}</span
     >
@@ -397,7 +405,7 @@ defineExpose({ firstPage, restore, neighbor })
         class="page"
         @click="page = n"
       >
-        {{ n }}
+        {{ n }}<span v-if="page === n" class="page-total">/ {{ pages }}</span>
       </button>
       <button class="icon" :aria-label="tr('下一页')" :disabled="page === pages" @click="page++">
         <ChevronRight :size="16" />

@@ -1,6 +1,6 @@
 // Current system global object
 var system = {
-	version: "2.0.0-alpha.2",
+	version: "2.0.0",
 	rootPath: "tr-web-control/",
 	codeupdate: "20261213",
 	configHead: "transmission-web-control",

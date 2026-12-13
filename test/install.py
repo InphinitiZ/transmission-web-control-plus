@@ -57,6 +57,13 @@ class InstallTest(unittest.TestCase):
     def install(self, *args, **kwargs):
         self.run_cli("install", "--package", self.package, "--sha256", self.digest, *args, **kwargs)
 
+    def test_missing_modern_entry_preserves_previous_install(self):
+        target = self.original("web")
+        before = webui.fingerprint(target)
+        self.make_package('<a id="switch-modern" href="modern.html">Modern</a>')
+        self.install("--target", target, fail=True)
+        self.assertEqual(webui.fingerprint(target), before)
+
     def test_layouts_upgrade_and_restore(self):
         for name in ["web", "public_html"]:
             with self.subTest(name=name):

@@ -13,7 +13,7 @@ export async function connect({ port, version, rpc, directory }) {
   const request = (path, options) => fetch(base + path, {
     redirect: 'error', signal: AbortSignal.timeout(5000), ...options,
   });
-  for (const file of ['index.html', 'index.mobile.html', 'tr-web-control/script/min/system.min.js',
+  for (const file of ['index.html', 'index.mobile.html', 'modern.html', 'tr-web-control/script/ui-switch.js', 'tr-web-control/script/min/system.min.js',
     'tr-web-control/script/min/inspector.min.js', 'tr-web-control/script/min/pieces.min.js', 'tr-web-control/style/inspector.css',
     'tr-web-control/script/min/tracker-tiers.min.js', 'tr-web-control/script/min/tracker-editor.min.js',
     'tr-web-control/script/min/sequential.min.js', 'tr-web-control/style/sequential.css',

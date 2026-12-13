@@ -4,7 +4,7 @@ import { RefreshCw } from '@lucide/vue'
 import { describe, t } from './i18n'
 import FileTree from './FileTree.vue'
 import RenameDialog from './RenameDialog.vue'
-import { readFiles, saveFiles } from './operations'
+import { readFiles, readProgress, saveFiles } from './operations'
 import { choices, type FileChoice } from './metainfo'
 import { useResource } from './resource'
 import { useConnection } from './remote'
@@ -13,6 +13,19 @@ const props = defineProps<{ task: Task }>()
 const hash = props.task.hash!
 const { blocked, busy, write } = useConnection()
 const { data: files, loading, error, reload } = useResource(() => readFiles(hash))
+// A light stats request tracks progress without resetting the user's selections.
+const sampled = ref(props.task.done)
+const { data: progress, error: progressError } = useResource(
+  async () => {
+    const base = files.value!
+    const done = props.task.done
+    const bytes = await readProgress(hash, base.length)
+    if (files.value === base) sampled.value = done
+    return { base, bytes }
+  },
+  5000,
+  () => !!files.value && !loading.value && sampled.value !== props.task.done,
+)
 const draft = ref<FileChoice[]>([])
 const rename = ref('')
 const saved = ref(false)
@@ -24,7 +37,11 @@ defineExpose({ dirty })
 watch(
   files,
   (files) => {
-    if (files) draft.value = choices(files)
+    if (files) {
+      sampled.value = props.task.done
+      progressError.value = ''
+      draft.value = choices(files)
+    }
   },
   { flush: 'sync' },
 )
@@ -66,13 +83,14 @@ function renamed() {
       v-if="files"
       v-model="draft"
       :files="files"
+      :progress="progress?.base === files ? progress.bytes : undefined"
       :disabled="busy || loading"
       rename
       :rename-blocked="dirty"
       @rename="rename = $event"
     />
-    <div class="detail-save" v-if="dirty || saved || error">
-      <p role="alert" v-if="error" class="validation">{{ error }}</p>
+    <div class="detail-save" v-if="dirty || saved || error || progressError">
+      <p role="alert" v-if="error || progressError" class="validation">{{ error || progressError }}</p>
       <p role="status" v-else-if="saved" class="up">{{ t('已保存并核对文件设置') }}</p>
       <p v-else class="muted">{{ t('先保存文件修改，再重命名。') }}</p>
       <button

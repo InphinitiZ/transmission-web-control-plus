@@ -4,7 +4,7 @@ import { before, after } from 'node:test';
 import { fixtures } from './lab.mjs';
 import { compose, start } from './compose.mjs';
 
-// The Linux Firefox runner already owns a fresh Compose project. Its
+// The Linux browser runner already owns a fresh Compose project. Its
 // browser sees the web container's internal ports, not the host's ports.
 const inside = process.env.TWC_ISOLATED_CONTAINER === '1' && existsSync('/.dockerenv');
 if (!inside) {

@@ -1,3 +1,4 @@
+import { isolated } from './isolated.mjs';
 import { isAdd, addResult } from './wire.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -19,7 +20,7 @@ for (const fixture of fixtures) {
   }
   for (const mobile of [false, true]) test(version + ' • connection challenge, outage, recovery and empty list on ' +
     (mobile ? 'mobile' : 'desktop'), async t => {
-    const { page, state, open, rpc, hashes, add } = await setup(t, fixture, mobile);
+    const { page, state, open, rpc, hashes, add } = await setup(t, isolated(fixture), mobile);
     const name = await add();
     const alert = page.locator('#rpc-connection-error');
     state.intercept = method => method === 'challenge' && { status: 401 };
@@ -68,7 +69,7 @@ for (const fixture of fixtures) {
   });
 
   test(version + ' • server labels coexist with local labels and respect other clients', async t => {
-    const { page, state, open, rpc, hashes, add } = await setup(t, fixture);
+    const { page, state, open, rpc, hashes, add } = await setup(t, isolated(fixture));
     const first = await add(), second = await add();
     const set = (i, labels) => rpc('torrent-set', { ids: [hashes[i]], labels });
     const read = async () => {
@@ -122,7 +123,7 @@ for (const fixture of fixtures) {
   });
 
   test(version + ' • label navigation, colours, counts and local migration', async t => {
-    const { page, state, open, rpc, hashes, add } = await setup(t, fixture);
+    const { page, state, open, rpc, hashes, add } = await setup(t, isolated(fixture));
     const first = await add(), second = await add();
     const set = (i, labels) => rpc('torrent-set', { ids: [hashes[i]], labels });
     await set(0, ['A', '电影 <HD>']);
@@ -188,7 +189,7 @@ for (const fixture of fixtures) {
   });
 
   test(version + ' • labels from the drop dialog reach the new torrent', async t => {
-    const { page, state, rpc, open, hashes } = await setup(t, fixture);
+    const { page, state, rpc, open, hashes } = await setup(t, isolated(fixture));
     const name = 'RC-drop-' + randomUUID();
     const data = metainfo(name);
     state.intercept = (method, args) => {
@@ -215,7 +216,7 @@ for (const fixture of fixtures) {
   });
 
   test(version + ' • labelled batch magnets and duplicate protection', async t => {
-    const { page, state, open, hashes, rpc } = await setup(t, fixture);
+    const { page, state, open, hashes, rpc } = await setup(t, isolated(fixture));
     const urls = [0, 1].map(() => {
       const hash = randomBytes(20).toString('hex');
       hashes.push(hash);
@@ -251,7 +252,7 @@ for (const fixture of fixtures) {
   });
 
   test(version + ' • multi-select, partial limit edits and failure recovery', async t => {
-    const { page, state, open, rpc, hashes, add, read } = await setup(t, fixture);
+    const { page, state, open, rpc, hashes, add, read } = await setup(t, isolated(fixture));
     const first = await add(), second = await add();
     await rpc('torrent-set', { ids: [hashes[1]], uploadLimit: 42, uploadLimited: true });
     await open();
@@ -303,7 +304,7 @@ for (const fixture of fixtures) {
   });
 
   test(version + ' • upload a file and recover the settings button', async t => {
-    const { page, state, open, hashes, read, rpc } = await setup(t, fixture);
+    const { page, state, open, hashes, read, rpc } = await setup(t, isolated(fixture));
     const name = 'RC-file-' + randomUUID();
     const data = metainfo(name);
     state.intercept = (method, args) => {
@@ -342,7 +343,7 @@ for (const fixture of fixtures) {
   });
 
   test(version + ' • mobile magnet, resume and pause', async t => {
-    const { page, state, open, hashes, ids, read, rpc } = await setup(t, fixture, true);
+    const { page, state, open, hashes, ids, read, rpc } = await setup(t, isolated(fixture), true);
     const hash = randomBytes(20).toString('hex');
     const url = 'magnet:?xt=urn:btih:' + hash + '&dn=RC-' + hash;
     state.intercept = (method, args) => {

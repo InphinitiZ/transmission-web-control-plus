@@ -4,7 +4,7 @@ import { useConnection } from './remote'
 
 // Each inspector tab is keyed by task hash. Ignore late responses after
 // navigation, and keep edits independent of the background list refresh.
-export function useResource<T>(read: () => Promise<T>, interval = 0) {
+export function useResource<T>(read: () => Promise<T>, interval = 0, enabled: () => boolean = () => true) {
   const data = shallowRef<T>()
   const error = ref('')
   const loading = ref(false)
@@ -25,10 +25,16 @@ export function useResource<T>(read: () => Promise<T>, interval = 0) {
     }
   }
   onMounted(() => {
-    void reload()
+    if (enabled()) void reload()
     if (interval)
       timer = window.setInterval(() => {
-        if (!document.hidden && !connection.busy.value && !connection.error.value && connection.auto.value)
+        if (
+          !document.hidden &&
+          !connection.busy.value &&
+          !connection.error.value &&
+          connection.auto.value &&
+          enabled()
+        )
           void reload()
       }, interval)
   })

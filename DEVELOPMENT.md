@@ -14,7 +14,9 @@
 
 ## 2.0 双界面构建
 
-根目录的 npm 工作区统一管理依赖。构建先在 `prototype/` 对 Vue 界面做类型检查并生成独立演示页，再由 `scripts/build.mjs` 加入同源 RPC 脚本和版本标志，生成 `dist/modern.html`。两个经典入口保留在同一目录。[试用说明](prototype/README.md)列出浏览器回归、隔离服务和性能对比命令。
+根目录的 npm 工作区统一管理依赖。构建先在 `prototype/` 对 Vue 界面做类型检查并生成独立演示页，再由 `scripts/build.mjs` 加入同源 RPC 脚本和版本标志，生成 `dist/modern.html`。两个经典入口保留在同一目录。[新版指南](prototype/README.md)列出界面操作与验证命令。`src/` 不包含新版构建产物，部署时请使用完整的 `dist/` 或发布包。
+
+新版组件位于 `prototype/src/`。`remote.ts` 负责列表和写入锁，`client.ts` 约定共用脚本的接口，`session.ts` 描述服务端选项和保存前的冲突检查。新增文案时以简体中文为键，在 `messages.json` 补充英文和繁体中文，保持参数编号一致。`npm test` 会检查翻译、文件索引与异常种子处理。
 
 ## 修改和调试
 
@@ -31,7 +33,7 @@
 
 ## 本地试用
 
-建议先用下方隔离实例和演示任务验证。下载 [v1.10.0 发布包](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.10.0)，按[正式版安装说明](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.10.0/release/INSTALL.md)校验后使用。本地构建请使用[当前分支的安装说明](release/INSTALL.md)。只下载其中一个包时，按文件名筛选对应的校验行。若在本地用 `npm run package:web` 同时生成了两个包，可以在仓库根目录验证全部文件。
+建议先用下方隔离实例和演示任务验证。下载 [v2.0.0 发布包](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.0)，按[正式版安装说明](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.0/release/INSTALL.md)校验后使用。本地构建请使用[当前分支的安装说明](release/INSTALL.md)。只下载其中一个包时，按文件名筛选对应的校验行。若在本地用 `npm run package:web` 同时生成了两个包，可以在仓库根目录验证全部文件。
 
 ```sh
 version=$(node -p "require('./package.json').version")
@@ -64,7 +66,7 @@ version=$(node -p "require('./package.json').version")
 
 ### 跨页批量操作
 
-使用 `1.10.0` 打开桌面端，选择「全部」，勾选两个演示任务。左下角会显示已选数量、任务名称和当前服务端支持的操作。4.0.5 可用「服务端标签」和「带宽分组」，4.1.5 还可以切换「顺序下载」。已有页面请强制刷新。
+使用 `2.0.0` 的经典桌面版，选择「全部」，勾选两个演示任务。左下角会显示已选数量、任务名称和当前服务端支持的操作。4.0.5 可用「服务端标签」和「带宽分组」，4.1.5 还可以切换「顺序下载」。已有页面请强制刷新。
 
 - **跨页核对**。同一分类里翻页会保留勾选。「清空选择」会清除所有页的勾选。换分类或更换搜索词会清空选择。右键点击已勾选的任务可操作整批，右键点击未勾选的任务只操作这一项。启用「在种子列表上单击鼠标右键时，仅选中一个种子」后，右键始终只操作当前项。
 - **列表刷新**。如果选中的任务被移除或离开当前筛选范围，刷新时会清空本次选择。末页变空时会回到最近的有效页。已搜索过的任务改名或移除后，结果和数量随刷新更新。
@@ -115,11 +117,10 @@ version=$(node -p "require('./package.json').version")
 
 ## 在 Docker 里测试两套 Transmission
 
-安装 Docker Compose v2 或更新版本，确认本机 9405、9415 端口空闲。首次运行会下载镜像，从[官方发布包](https://github.com/transmission/transmission/releases/tag/4.1.5)校验并编译 4.1.5。4.0.5 使用固定摘要的 LinuxServer 镜像，直接运行守护进程。
+手动启动演示环境时，安装支持 `!override` 的 Docker Compose v2 或更新版本，确认本机 9405、9415 端口空闲。首次运行会下载镜像，从[官方发布包](https://github.com/transmission/transmission/releases/tag/4.1.5)校验并编译 4.1.5。4.0.5 使用固定摘要的 LinuxServer 镜像，直接运行守护进程。
 
 ```sh
 npm run lab:up
-npm run test:lab
 ```
 
 | 版本 | RPC | 桌面端 | 移动端 |
@@ -145,10 +146,15 @@ npm run test:lab
 
 `npm run package:web` 需要 Python 3.9+，依次运行 `npm run check`、`npm run test:install` 并在 `artifacts/` 生成带 `web/` 的静态包、SHA-256 和含安装脚本的工具包。归档时间取 `SOURCE_DATE_EPOCH` 或最近的 Git 提交时间。安装测试只操作临时目录，覆盖两种目录布局、不可唯一确定的路径、重复安装、损坏包、备份损坏、写入失败和第二次改名失败。打包后还会自动核对发布页的双文件校验表和 ZIP 内的单文件校验表，使用解压出的安装器验证两种校验文件和回退。GitHub Actions 使用同一条构建命令。
 
-启动隔离环境后，按以下顺序运行，避免不同测试同时操作同一组任务。Chrome 使用本机安装，Firefox 和 WebKit 用 Playwright 提供的版本。
+自动化测试使用独立的临时 Compose 项目和随机回环端口。无需重建正在试用的 `lab:up` 环境。首次准备镜像可用 `docker compose -f compose.test.yaml pull tr405 web` 和 `docker compose -f compose.test.yaml build tr415`。各套件运行时只读挂载当前 `dist/`，测试期间请勿重新构建。Chrome 使用本机安装。
 
 ```sh
 npm run package:web
+npm run test:modern
+npm run test:alpha
+npm run test:management
+npm run test:settings
+npm run test:languages
 npm run test:diagnostics
 npm run test:groups
 npm run test:sequential
@@ -157,26 +163,23 @@ npm run test:beta
 npm run test:lab
 npm run test:browser
 npm run test:rc
-node_modules/.bin/playwright-core install firefox webkit
-for engine in firefox webkit; do
-  for suite in browser rc diagnostics groups sequential refresh beta; do
-    TWC_ENGINE=$engine npm run test:$suite
-  done
-done
 npm run test:upgrade
 ```
 
 `test:rc` 会在浏览器中拦截指定的 RPC 请求，模拟 401、重复 409、断线、空列表、业务拒绝和服务器保存失败。服务端标签、多选、限速保存、详情、添加文件以及移动端磁力任务启停均使用真实守护进程。测试地址和种子均为虚构数据。默认不访问外部 Tracker。
 
-如果本机 Playwright Firefox 无法启动，可以用 Linux 容器运行同一套测试。先准备上面的守护进程镜像并构建 `dist/`，测试期间不要重新构建。每组测试使用独立的临时实例，浏览器共享该组 Caddy 的网络。容器只读挂载测试代码、构建结果和 Playwright 库。
+`test:modern` 组合离线演示和新版模拟 RPC 测试。`test:alpha` 保留原命令名，验证正式包的双向切换、断线恢复和真实任务操作。`test:management` 检查抽屉、文件、重命名、位置、私有 Tracker 和加种。`test:settings` 检查设置保存、并发修改、时间表、带宽分组和成员分配。`test:languages` 在两个版本的桌面与手机入口实际加载经典版的所有语言。
+
+下列命令使用与 `playwright-core` 对应的 Linux 容器运行 Firefox 或 WebKit。浏览器共享该组 Caddy 的网络，只读挂载测试代码、构建结果和 Playwright 库。默认运行新版模拟 RPC、双向切换、任务管理、设置和经典版七组浏览器回归。独立演示、语言遍历和升级回退在本机 Chrome 中单独验证。
 
 ```sh
 npm run test:firefox
-# 也可只运行新功能回归
-npm run test:firefox -- diagnostics
+npm run test:webkit
+# 只运行指定套件
+npm run test:webkit -- modern alpha management settings
 ```
 
-`test:upgrade` 默认复制当前构建作为初始界面。跨版本验收时指定 `TWC_BASELINE_WEB=/path/to/old/web npm run test:upgrade`。测试只在临时目录中安装两次并回退，Chrome 从临时目录加载静态文件，RPC 仍连接两套隔离实例。测试前后比对界面文件、任务、文件信息及 Tracker 列表，并在同一浏览器环境中检查本地标签、任务关联和标签颜色配置是否保留。
+`test:upgrade` 默认复制当前构建作为初始界面。跨版本验收时指定 `TWC_BASELINE_WEB=/path/to/old/web npm run test:upgrade`。测试只在临时目录中安装两次并回退，Chrome 从临时目录加载静态文件，RPC 仍连接两套隔离实例。每次测试创建两个暂停任务，并为其中一个设置文件选择、标签、分组和限速。两次安装后分别从经典版切到新版再切回。回退后比对原始网页目录摘要、任务快照及 Tracker 列表，并核对本地标签、任务关联和标签颜色配置。
 
 ## 测试边界
 

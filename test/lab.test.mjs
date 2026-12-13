@@ -1,3 +1,4 @@
+import { isolated } from './isolated.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
@@ -6,7 +7,7 @@ import { connect, fixtures, metainfo } from './lab.mjs';
 
 for (const fixture of fixtures) {
   test('Transmission ' + fixture.version + ' • WebUI and isolated torrent lifecycle', async t => {
-    const rpc = await connect(fixture);
+    const rpc = await connect(isolated(fixture));
     const name = 'TWC-Lab-' + randomUUID();
     const added = await rpc('torrent-add', { metainfo: metainfo(name), paused: true });
     const torrent = added['torrent-added'];

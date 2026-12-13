@@ -1,6 +1,18 @@
 # 更新日志
 ## [English](CHANGELOG-EN.md)
 
+## 2026-12-13 · Plus v2.0.0
+
+[下载 v2.0.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.0) · [安装与回退](release/INSTALL.md) · [新版操作指南](prototype/README.md)
+
+- 同一个包保留经典桌面和手机入口，新增响应式界面。首次访问默认打开经典版。浏览器记住上次选择，可双向切换。
+- 新版支持连续滚动、分页、多条件筛选、列宽和顺序、速度图、深色模式。修复 WebKit 在带焦点的首行滚出列表后跳回顶部的问题。对比数据见[性能报告](PERFORMANCE.md)。
+- 在详情中选择文件、调整优先级、查看节点与分片、管理 Tracker 和修改下载位置。新版批量替换 Tracker 只影响选中任务。经典版保留原全库插件。
+- 支持批量添加本地种子、磁力链接、哈希和网址。本地种子可预选文件。新版移除任务保留磁盘文件。
+- 新版增加下载、限速、做种、网络设置和带宽分组，支持简中、繁中与英文。检查设置冲突，并在写入后回读验证。顺序下载和分协议端口测试需 Transmission 4.1 或更新版本。
+
+从 1.x 升级后请强制刷新。新版从经典版的「新版界面」进入，直接打开 `index.html` 可恢复经典入口。本地标签迁移和原有插件仍通过经典版使用。
+
 ## 2026-12-13 · Plus v1.10.0
 
 [下载正式版](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.10.0) · [安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.10.0/release/INSTALL.md) · [性能测试](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.10.0/PERFORMANCE.md)

@@ -18,6 +18,14 @@ type FileRow = {
   files: { name: string; length: number }[]
   fileStats: { wanted: boolean; priority: number; bytesCompleted: number }[]
 }
+export async function readProgress(hash: string, count: number) {
+  const { fileStats } = await api().inspector.read<Pick<FileRow, 'fileStats'>>(hash, ['fileStats'])
+  if (!Array.isArray(fileStats) || fileStats.length !== count) throw Error('changed')
+  return fileStats.map((stat) => {
+    if (!Number.isSafeInteger(stat?.bytesCompleted) || stat.bytesCompleted < 0) throw Error('invalid')
+    return stat.bytesCompleted
+  })
+}
 export async function readFiles(hash: string): Promise<FileEntry[]> {
   const row = await api().inspector.read<FileRow>(hash, ['files', 'fileStats', 'metadataPercentComplete'])
   if (row.metadataPercentComplete !== 1) throw Error('metadata')

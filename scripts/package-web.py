@@ -11,7 +11,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
 def package(root, archive, mtime):
-    if not (root / "index.html").is_file():
+    if not all((root / name).is_file() for name in (
+            "index.html", "index.mobile.html", "modern.html", "tr-web-control/script/ui-switch.js")):
         raise ValueError("Build dist/ first")
     with tempfile.TemporaryDirectory(dir=archive.parent) as work:
         temp = Path(work) / archive.name

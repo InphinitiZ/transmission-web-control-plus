@@ -230,6 +230,8 @@ dd button.edit-link { max-width:100%; white-space:normal; overflow-wrap:anywhere
 }
 @media (min-width:1600px) {
   .app { --side:245px; --inset:34px }
+}
+@container (min-width:1200px) {
   .grid-row { font-size:14px }
   .task .name-cell button { font-size:14px }
   .grid-row .status-cell,.size-cell,.sent-cell,.eta-cell { width:110px }
@@ -417,14 +419,14 @@ dd button.edit-link { max-width:100%; white-space:normal; overflow-wrap:anywhere
 @keyframes rotate { to { transform:rotate(360deg) } }
 
 /* Use the actual space between sidebar and inspector, including on tablets. */
-@container (max-width:880px) {
+@container (max-width:1030px) {
   .toolbar { gap:3px }
   .toolbar .tool { padding-inline:6px; gap:4px }
   .toolbar .anchor .tool span,.toolbar .divider { display:none }
   .top { gap:5px }
   .search:not(.expanded) { width:min(28cqw,210px) }
 }
-@container (max-width:660px) {
+@container (max-width:710px) {
   .toolbar .tool { padding-inline:4px }
   .toolbar .tool:not(.filter) > span,.toolbar .anchor .tool svg:last-child { display:none }
   .toolbar .tool:not(.filter) { width:35px; height:36px }
@@ -443,4 +445,13 @@ dd button.edit-link { max-width:100%; white-space:normal; overflow-wrap:anywhere
   .table-head button { font-size:11px }
   .table-head.grid-row { gap:4px }
   .list-footer { font-size:11px }
+}
+
+.page-total { display:none }
+@container (max-width:470px) {
+  .list-footer .page:not([aria-current]) { display:none }
+  .list-footer .page[aria-current] { width:auto; gap:3px; padding-inline:5px; font-size:12px }
+  .page-total { display:inline; color:var(--muted); font-weight:400 }
+  .task-total { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .page-size { white-space:nowrap }
 }
