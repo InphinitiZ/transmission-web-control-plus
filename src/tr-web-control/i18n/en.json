@@ -235,6 +235,7 @@
 		"search-prompt": "Search Local Torrents",
 		"tracker-replace": "Replace trackers",
 		"queue": "Queue",
+		"ui-modern": "Modern UI",
 		"ui-mobile": "Mobile UI",
 		"ui-original": "Original UI",
 		"ui-computer": "Desktop UI",

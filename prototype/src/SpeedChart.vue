@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as tr } from './i18n'
 import { computed, ref, watch } from 'vue'
 import { online } from './remote'
 import { ArrowDown, ArrowUp } from '@lucide/vue'
@@ -62,11 +63,11 @@ function inspect(e: PointerEvent) {
 </script>
 
 <template>
-  <section class="traffic" aria-label="最近一分钟传输速度">
+  <section class="traffic" :aria-label="tr('最近一分钟传输速度')">
     <div class="totals">
       <div v-for="s in series" :key="s.key" :class="['metric', s.key]">
         <span
-          ><i><component :is="s.icon" :size="15" :stroke-width="2.6" /></i>{{ s.text }}</span
+          ><i><component :is="s.icon" :size="15" :stroke-width="2.6" /></i>{{ tr(s.text) }}</span
         >
         <div>
           <b>{{ props[s.key].toFixed(2) }}</b> MB/s
@@ -74,7 +75,7 @@ function inspect(e: PointerEvent) {
       </div>
     </div>
     <div class="plot" @pointermove="inspect" @pointerleave="hover = null">
-      <svg viewBox="0 0 600 98" preserveAspectRatio="none" role="img" aria-label="下载和上传速度趋势">
+      <svg viewBox="0 0 600 98" preserveAspectRatio="none" role="img" :aria-label="tr('下载和上传速度趋势')">
         <defs>
           <linearGradient v-for="s in series" :key="s.key" :id="s.key" x2="0" y2="1" :class="s.key">
             <stop stop-color="currentColor" stop-opacity=".24" />
@@ -112,14 +113,14 @@ function inspect(e: PointerEvent) {
         }"
       />
       <div class="axis">
-        <span v-for="n of [60, 45, 30, 15, 0]" :key="n">{{ n ? n + ' 秒前' : '现在' }}</span>
+        <span v-for="n of [60, 45, 30, 15, 0]" :key="n">{{ n ? tr('{0} 秒前', n) : tr('现在') }}</span>
       </div>
       <div
         v-if="focus && hover !== null"
         class="tip"
         :style="{ left: Math.min(88, Math.max(12, (hover / 30) * 100)) + '%' }"
       >
-        {{ hover === 30 ? '现在' : (30 - hover) * 2 + ' 秒前' }}
+        {{ hover === 30 ? tr('现在') : tr('{0} 秒前', (30 - hover) * 2) }}
         <span v-for="s in series" :key="s.key"
           ><component :is="s.icon" :class="s.key" :size="14" />{{ focus[s.key].toFixed(2) }} MB/s</span
         >

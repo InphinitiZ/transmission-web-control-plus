@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { locale, t as tr } from './i18n'
 import { preference } from './preferences'
 import { online } from './remote'
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
@@ -247,13 +248,13 @@ defineExpose({ firstPage, restore, neighbor })
     :class="{ dense, virtual: !pageSize }"
     :style="{ '--row-height': rowHeight + 'px' }"
     role="table"
-    aria-label="任务列表"
+    :aria-label="tr('任务列表')"
   >
     <div class="table-head grid-row" role="row">
       <div class="checkcell" role="columnheader">
         <input
           type="checkbox"
-          :aria-label="pageSize ? '全选当前页' : '全选筛选结果'"
+          :aria-label="pageSize ? tr('全选当前页') : tr('全选筛选结果')"
           :checked="all"
           :indeterminate="!!onPage && !all"
           :disabled="!shown.length"
@@ -276,20 +277,21 @@ defineExpose({ firstPage, restore, neighbor })
           @dragend="drag = undefined"
           @click="orderBy(key)"
           :class="{ sorted: key === sort }"
-          :title="'按' + name + '排序'"
+          :title="tr('按{0}排序', tr(name))"
+          :aria-label="tr(name)"
         >
-          {{ name }}
+          {{ locale === 'en' && key === 'down' ? 'Down' : locale === 'en' && key === 'up' ? 'Up' : tr(name) }}
           <component v-if="key === sort" :is="ascending ? ArrowUp : ArrowDown" :size="13" />
           <ArrowUpDown v-else-if="key === 'name'" :size="13" />
         </button>
         <span
           class="grip"
-          :title="'拖动调整' + name + '列宽，双击恢复'"
+          :title="tr('拖动调整{0}列宽，双击恢复', tr(name))"
           @pointerdown.prevent="resize(key, $event)"
           @dblclick="delete widths[key]"
         ></span>
       </div>
-      <div class="last-cell" role="columnheader" aria-label="操作"></div>
+      <div class="last-cell" role="columnheader" :aria-label="tr('操作')"></div>
     </div>
     <div aria-hidden="true" v-if="start" :style="{ height: start * rowHeight + 'px' }"></div>
     <div
@@ -308,7 +310,7 @@ defineExpose({ firstPage, restore, neighbor })
       @click="emit('info', t)"
     >
       <label class="checkcell" role="cell" @click.stop>
-        <input v-model="selected" type="checkbox" :value="identity(t)" :aria-label="'选择 ' + t.name" />
+        <input v-model="selected" type="checkbox" :value="identity(t)" :aria-label="tr('选择 {0}', t.name)" />
       </label>
       <div class="name-cell" :style="colStyle('name')" role="cell">
         <button :title="t.name">
@@ -324,7 +326,7 @@ defineExpose({ firstPage, restore, neighbor })
       </div>
       <div class="status-cell" :style="colStyle('status')" role="cell">
         <span class="status-pill"
-          ><component :is="icons[t.status]" :size="13" :stroke-width="2.45" />{{ statuses[t.status] }}</span
+          ><component :is="icons[t.status]" :size="13" :stroke-width="2.45" />{{ tr(statuses[t.status]) }}</span
         >
       </div>
       <div
@@ -354,8 +356,8 @@ defineExpose({ firstPage, restore, neighbor })
       <div class="last-cell" role="cell">
         <button
           class="icon"
-          :aria-label="'更多操作 ' + t.name"
-          title="更多操作"
+          :aria-label="tr('更多操作 {0}', t.name)"
+          :title="tr('更多操作')"
           @click.stop="emit('menu', t, $event)"
         >
           <Ellipsis :size="18" />
@@ -368,24 +370,24 @@ defineExpose({ firstPage, restore, neighbor })
       :style="{ height: (rows.length - end) * rowHeight + 'px' }"
     ></div>
     <div v-if="!tasks.length" class="empty">
-      <Search :size="32" /><strong>{{ filtered ? '没有匹配的任务' : '暂时没有任务' }}</strong>
-      <button v-if="filtered" @click="emit('reset')"><RotateCcw :size="15" />清除筛选</button>
+      <Search :size="32" /><strong>{{ filtered ? tr('没有匹配的任务') : tr('暂时没有任务') }}</strong>
+      <button v-if="filtered" @click="emit('reset')"><RotateCcw :size="15" />{{ tr('清除筛选') }}</button>
     </div>
   </div>
   <footer class="list-footer">
-    <span>共 {{ tasks.length }} 个任务</span>
+    <span>{{ tr('共 {0} 个任务', tasks.length) }}</span>
     <span class="summary-size desktop-only"
-      >{{ selected.length ? '已选大小' : '总大小' }} {{ sizeText(totalSize) }}</span
+      >{{ selected.length ? tr('已选大小') : tr('总大小') }} {{ sizeText(totalSize) }}</span
     >
     <label class="page-size"
-      >{{ pageSize ? '每页 ' + pageSize + ' 条' : '连续滚动' }} <ChevronDown :size="14" />
-      <select v-model.number="pageSize" aria-label="每页任务数">
-        <option :value="0">连续滚动</option>
-        <option v-for="n in [10, 20, 50, 100]" :key="n" :value="n">每页 {{ n }} 条</option>
+      >{{ pageSize ? tr('每页 {0} 条', pageSize) : tr('连续滚动') }} <ChevronDown :size="14" />
+      <select v-model.number="pageSize" :aria-label="tr('每页任务数')">
+        <option :value="0">{{ tr('连续滚动') }}</option>
+        <option v-for="n in [10, 20, 50, 100]" :key="n" :value="n">{{ tr('每页 {0} 条', n) }}</option>
       </select>
     </label>
     <template v-if="pageSize">
-      <button class="icon" aria-label="上一页" :disabled="page === 1" @click="page--">
+      <button class="icon" :aria-label="tr('上一页')" :disabled="page === 1" @click="page--">
         <ChevronLeft :size="16" />
       </button>
       <button
@@ -397,7 +399,7 @@ defineExpose({ firstPage, restore, neighbor })
       >
         {{ n }}
       </button>
-      <button class="icon" aria-label="下一页" :disabled="page === pages" @click="page++">
+      <button class="icon" :aria-label="tr('下一页')" :disabled="page === pages" @click="page++">
         <ChevronRight :size="16" />
       </button>
     </template>

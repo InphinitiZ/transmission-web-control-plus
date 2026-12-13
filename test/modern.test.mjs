@@ -8,9 +8,9 @@ import { launch } from './ui.mjs';
 
 const origin = 'http://127.0.0.1:41234';
 const base = origin + '/transmission/web/';
-async function demo(t, count) {
+async function demo(t, count, locale = 'zh-CN') {
   const browser = await launch();
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'zh-CN' });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale });
   page.setDefaultTimeout(6000);
   const errors = [];
   t.after(async () => {
@@ -167,4 +167,54 @@ test('column size, order, visibility and density survive reload and can be resto
   assert.equal(await width(), initial);
   assert.equal(await order(), '1');
   assert.ok((await page.locator('.eta-cell').count()) > 1);
+});
+
+test('localized controls, display preferences, and compact screens survive navigation', async (t) => {
+  const { page, load, rows } = await demo(t, 10000, 'zh-HK');
+  const click = (name) => page.getByRole('button', { name, exact: true }).click();
+  const dialog = page.locator('dialog[open]');
+  const language = () => page.locator('html').getAttribute('lang');
+  assert.equal(await language(), 'zh-TW');
+  await click('偏好設定');
+  await dialog.getByLabel('介面語言').selectOption('en');
+  await dialog.getByLabel('Dark mode').check();
+  await dialog.getByLabel('Compact list').check();
+  await dialog.getByLabel('Show transfer chart').uncheck();
+  await click('Done');
+  await load();
+  assert.equal(await language(), 'en');
+  assert.ok(await page.locator('.app.dark .list.dense').isVisible());
+  assert.equal(await page.locator('.traffic').count(), 0);
+  await page.getByLabel('Select all matches').check();
+  assert.match(await page.locator('.selection').textContent(), /10000 selected/);
+  for (const width of [320, 360, 390, 760, 768, 962, 1024, 1101, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    const overflow = await page
+      .locator('main,.top,.toolbar,.list,.list-footer')
+      .evaluateAll((els) =>
+        els
+          .filter((el) => el.scrollWidth > el.clientWidth + 1)
+          .map((el) => [el.className, el.scrollWidth - el.clientWidth]),
+      );
+    assert.deepEqual(overflow, [], String(width));
+  }
+  await page.setViewportSize({ width: 320, height: 620 });
+  await rows.first().locator('.name-cell button').click();
+  await page.getByRole('tab', { name: 'Overview' }).waitFor();
+  await click('Close details');
+  await click('Preferences');
+  await dialog.getByLabel('Language').selectOption('zh-CN');
+  await click('完成');
+  await load();
+  assert.equal(await language(), 'zh-CN');
+  assert.ok(await page.getByRole('button', { name: '添加任务' }).isVisible());
+});
+
+test('unsupported browser languages default to English', async (t) => {
+  const { page } = await demo(t, 100, 'de-DE');
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+  assert.equal(await page.locator('h1').innerText(), 'All torrents');
 });

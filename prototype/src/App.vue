@@ -29,6 +29,7 @@ import {
   CircleCheck,
   RotateCcw,
 } from '@lucide/vue'
+import SettingsDialog from './SettingsDialog.vue'
 import AddDialog from './AddDialog.vue'
 import TaskDetails from './TaskDetails.vue'
 import TaskCommand from './TaskCommand.vue'
@@ -84,9 +85,15 @@ const labels = computed(() => {
   }
   return Array.from(all.values())
 })
+const groupFilter = ref<string | null>(null)
+const groupNames = computed(() => Array.from(new Set(tasks.value.flatMap((t) => (t.group ? [t.group] : [])))))
+const groupManager = ref(false)
+const graph = preference('graph', true, (v) => typeof v === 'boolean')
 const conditions = ref({ status: '', label: '', tracker: '', directory: '' })
 const dimensions = { status: '状态', label: '标签', tracker: 'Tracker', directory: '下载目录' }
-const conditionCount = computed(() => Object.values(conditions.value).filter(Boolean).length)
+const conditionCount = computed(
+  () => Object.values(conditions.value).filter(Boolean).length + Number(groupFilter.value !== null),
+)
 const tick = ref(0)
 const command = shallowRef<{ type: Management; targets: Task[] }>()
 const details = ref<InstanceType<typeof TaskDetails>>()
@@ -118,6 +125,10 @@ function step(delta: number) {
   if (!details.value?.canLeave()) return
   const task = list.value?.neighbor(delta, true)
   if (task) inspected.value = task.hash
+}
+function closeSettings() {
+  groupManager.value = false
+  dialog.value = undefined
 }
 function commandSuccess(text: string) {
   command.value = undefined
@@ -166,7 +177,7 @@ const extraFilters = ['全部进度', '未完成', '已完成', '正在传输'] 
 const extra = ref(0)
 const title = computed(() =>
   filter.value.type === 'status'
-    ? statuses[filter.value.value as keyof typeof statuses] || '全部任务'
+    ? tr(statuses[filter.value.value as keyof typeof statuses] || '全部任务')
     : filter.value.value,
 )
 const filtered = computed(() => {
@@ -177,6 +188,7 @@ const filtered = computed(() => {
     if (
       (status && t.status !== status) ||
       (directory && t.directory !== directory) ||
+      (groupFilter.value !== null && t.group !== groupFilter.value) ||
       (label && !labelsOf(t).includes(label)) ||
       (tracker && !hostsOf(t).includes(tracker))
     )
@@ -195,7 +207,7 @@ const totalUp = computed(() => tasks.value.reduce((sum, t) => sum + t.up, 0))
 
 // Keep changes scoped to the current filter, including multi-page selections.
 watch(
-  [query, conditions, extra],
+  [query, conditions, extra, groupFilter],
   () => {
     selected.value = []
     list.value?.firstPage()
@@ -210,6 +222,7 @@ watch(filtered, (visible) => {
 function choose(next: Filter) {
   navOpen.value = false
   filter.value = next
+  groupFilter.value = null
   conditions.value = { status: '', label: '', tracker: '', directory: '', [next.type]: next.value }
   query.value = ''
   extra.value = 0
@@ -268,10 +281,10 @@ async function perform(operation: () => Promise<string>) {
     const code = e instanceof Error ? e.message : ''
     notify(
       code === 'changed'
-        ? '任务或连接已变更，请重新选择'
+        ? tr('任务或连接已变更，请重新选择')
         : code === 'file'
-          ? '请检查链接或种子文件'
-          : '操作未确认，请刷新并核对任务',
+          ? tr('请检查链接或种子文件')
+          : tr('操作未确认，请刷新并核对任务'),
     )
   }
 }
@@ -302,25 +315,25 @@ function act(action: Action, targets: Task[]) {
   changed.forEach((t) => changeState(t, start))
   dialog.value = undefined
   popup.value = undefined
-  notify((start ? '已开始 ' : '已暂停 ') + changed.length + ' 个任务')
+  notify(tr(start ? '已开始 {0} 个任务' : '已暂停 {0} 个任务', changed.length))
 }
 function remove() {
   if (online) return perform(() => remote.apply('delete', targets.value))
   const ids = new Set(dialog.value!.targets.map((t) => t.id))
   tasks.value = tasks.value.filter((t) => !ids.has(t.id))
   dialog.value = undefined
-  notify('已移除 ' + ids.size + ' 个模拟任务')
+  notify(tr('已移除 {0} 个模拟任务', ids.size))
 }
 function assign(label: string, remove: boolean) {
   if (online) return perform(() => remote.apply('label', targets.value, {}, label, remove))
   for (const t of dialog.value!.targets) t.label = label
   dialog.value = undefined
-  notify('任务标签已更新')
+  notify(tr('任务标签已更新'))
 }
 function create(name: string, color: string) {
   ownLabels.value.push({ name, color })
   dialog.value = undefined
-  notify('已新建标签「' + name + '」')
+  notify(tr('已新建标签「{0}」', name))
 }
 let nextId = tasks.value.length
 function added(text: string) {
@@ -350,7 +363,7 @@ function add(data: Addition) {
   selected.value = []
   list.value?.firstPage(true)
   dialog.value = undefined
-  notify('已添加模拟任务')
+  notify(tr('已添加模拟任务'))
 }
 function reset() {
   tasks.value = makeTasks()
@@ -361,7 +374,7 @@ function reset() {
   tick.value = 0
   generation.value++
   dialog.value = undefined
-  notify('已恢复示例数据')
+  notify(tr('已恢复示例数据'))
 }
 const generation = ref(0)
 function clearSearch() {
@@ -460,14 +473,14 @@ onUnmounted(() => {
     />
     <main :inert="navOpen || (!!inspectedTask && cover)">
       <header class="top">
-        <button class="icon nav-toggle" aria-label="切换侧栏" aria-controls="nav" @click="toggleNav">
+        <button class="icon nav-toggle" :aria-label="tr('切换侧栏')" aria-controls="nav" @click="toggleNav">
           <PanelLeft class="desktop-only" /><Menu class="mobile-only" />
         </button>
         <h1>{{ title }}</h1>
         <span class="count">{{ filtered.length }}</span>
         <div class="spacer"></div>
-        <a v-if="online" class="classic" :href="classic">经典界面</a>
-        <button class="icon mobile-only" aria-label="展开搜索" @click="focusSearch"><Search /></button>
+        <a v-if="online" class="classic" :href="classic">{{ tr('经典界面') }}</a>
+        <button class="icon mobile-only" :aria-label="tr('展开搜索')" @click="focusSearch"><Search /></button>
         <label class="search" :class="{ expanded: mobileSearch }">
           <Search :size="17" />
           <input
@@ -475,60 +488,67 @@ onUnmounted(() => {
             v-model="query"
             type="text"
             autocomplete="off"
-            aria-label="搜索任务"
-            placeholder="搜索任务、标签或站点"
+            :aria-label="tr('搜索任务')"
+            :placeholder="tr('搜索任务、标签或站点')"
           />
-          <button v-if="query || mobileSearch" class="icon" aria-label="清除搜索" @click.prevent="clearSearch">
+          <button
+            v-if="query || mobileSearch"
+            class="icon"
+            :aria-label="tr('清除搜索')"
+            @click.prevent="clearSearch"
+          >
             <X :size="15" />
           </button>
           <kbd v-else>/</kbd>
         </label>
         <button
           class="icon"
-          :aria-label="dark ? '切换浅色模式' : '切换深色模式'"
-          :title="dark ? '切换浅色模式' : '切换深色模式'"
+          :aria-label="dark ? tr('切换浅色模式') : tr('切换深色模式')"
+          :title="dark ? tr('切换浅色模式') : tr('切换深色模式')"
           @click="dark = !dark"
         >
           <Sun v-if="dark" /><Moon v-else />
         </button>
-        <button class="icon" title="偏好设置" aria-label="偏好设置" @click="open('settings')"><Settings /></button>
+        <button class="icon" :title="tr('偏好设置')" :aria-label="tr('偏好设置')" @click="open('settings')">
+          <Settings />
+        </button>
         <i class="divider"></i>
-        <button class="primary add-btn" :disabled="blocked" @click="open('add')" aria-label="添加任务">
-          <Plus :size="18" :stroke-width="2.4" /><span>添加任务</span>
+        <button class="primary add-btn" :disabled="blocked" @click="open('add')" :aria-label="tr('添加任务')">
+          <Plus :size="18" :stroke-width="2.4" /><span>{{ tr('添加任务') }}</span>
         </button>
       </header>
-      <SpeedChart :down="totalDown" :up="totalUp" :tick="tick" :key="generation" />
+      <SpeedChart v-if="graph" :down="totalDown" :up="totalUp" :tick="tick" :key="generation" />
       <div v-if="online && (error || !version)" class="connection" role="status">
-        {{ error || '正在连接 Transmission…' }}
-        <button v-if="error" :disabled="reading" @click="refresh(true)">重试</button>
+        {{ tr(error || '正在连接 Transmission…') }}
+        <button v-if="error" :disabled="reading" @click="refresh(true)">{{ tr('重试') }}</button>
       </div>
-      <section class="toolbar" aria-label="任务操作">
+      <section class="toolbar" :aria-label="tr('任务操作')">
         <button
           class="tool"
           :disabled="blocked || !selectedTasks.some((t) => !active(t))"
           @click="act('start', selectedTasks)"
-          aria-label="开始"
-          title="开始所选任务"
+          :aria-label="tr('开始')"
+          :title="tr('开始所选任务')"
         >
-          <Play />开始
+          <Play /><span>{{ tr('开始') }}</span>
         </button>
         <button
           class="tool"
           :disabled="blocked || !selectedTasks.some(active)"
           @click="act('pause', selectedTasks)"
-          aria-label="暂停"
-          title="暂停所选任务"
+          :aria-label="tr('暂停')"
+          :title="tr('暂停所选任务')"
         >
-          <Pause />暂停
+          <Pause /><span>{{ tr('暂停') }}</span>
         </button>
         <button
           class="tool remove"
           :disabled="blocked || !selected.length"
           @click="act('delete', selectedTasks)"
-          aria-label="移除"
-          title="移除所选任务"
+          :aria-label="tr('移除')"
+          :title="tr('移除所选任务')"
         >
-          <Trash2 />移除
+          <Trash2 /><span>{{ tr('移除') }}</span>
         </button>
         <i class="divider"></i>
         <button
@@ -536,36 +556,40 @@ onUnmounted(() => {
           :disabled="blocked || !selected.length"
           @click="act('label', selectedTasks)"
           v-if="!online || hasLabels"
-          aria-label="设置标签"
-          title="设置所选任务的标签"
+          :aria-label="tr('设置标签')"
+          :title="tr('设置所选任务的标签')"
         >
-          <Tag />标签
+          <Tag /><span>{{ tr('标签') }}</span>
         </button>
         <button
           v-if="online"
           class="tool desktop-only"
           :disabled="blocked || !selected.length"
+          :aria-label="tr('校验')"
+          :title="tr('校验')"
           @click="act('verify', selectedTasks)"
         >
-          <ListChecks />校验
+          <ListChecks /><span>{{ tr('校验') }}</span>
         </button>
         <button
           v-if="online"
           class="tool desktop-only"
           :disabled="blocked || !selected.length"
+          :aria-label="tr('限速')"
+          :title="tr('限速')"
           @click="act('limits', selectedTasks)"
         >
-          <Gauge />限速
+          <Gauge /><span>{{ tr('限速') }}</span>
         </button>
-        <button class="selection" v-if="selected.length" aria-label="清空选择" @click="selected = []">
-          已选 {{ selected.length }}<X :size="13" />
+        <button class="selection" v-if="selected.length" :aria-label="tr('清空选择')" @click="selected = []">
+          {{ tr('已选 {0}', selected.length) }}<X :size="13" />
         </button>
         <div class="spacer"></div>
         <button
           v-if="online"
           class="icon"
-          :title="live ? '立即刷新' : '自动刷新已暂停，点击手动刷新'"
-          aria-label="刷新任务"
+          :title="live ? tr('立即刷新') : tr('自动刷新已暂停，点击手动刷新')"
+          :aria-label="tr('刷新任务')"
           :disabled="busy || reading"
           @click="refresh(true)"
         >
@@ -576,22 +600,30 @@ onUnmounted(() => {
             class="tool filter"
             :class="{ highlight: extra || conditionCount }"
             @click="togglePopup('filter')"
-            aria-label="筛选"
+            :aria-label="tr('筛选')"
             :aria-expanded="popup === 'filter'"
           >
             <ListFilter /><span>{{
-              extra ? extraFilters[extra] : conditionCount ? '筛选 ' + conditionCount : '筛选'
+              extra ? tr(extraFilters[extra]) : conditionCount ? tr('筛选 {0}', conditionCount) : tr('筛选')
             }}</span
             ><ChevronDown :size="14" />
           </button>
           <div v-if="popup === 'filter'" class="popup combos">
             <label v-for="(text, key) of dimensions" :key="key">
-              {{ text }}
-              <select v-model="conditions[key]" :aria-label="'筛选' + text" @change="updateTitle">
-                <option value="">全部</option>
+              {{ tr(text) }}
+              <select v-model="conditions[key]" :aria-label="tr('筛选{0}', tr(text))" @change="updateTitle">
+                <option value="">{{ tr('全部') }}</option>
                 <option v-for="value in facets[key].keys()" :key="value" :value="value">
-                  {{ key === 'status' ? statuses[value as keyof typeof statuses] : value }}
+                  {{ key === 'status' ? tr(statuses[value as keyof typeof statuses]) : value }}
                 </option>
+              </select>
+            </label>
+            <label v-if="capabilities.bandwidthGroups"
+              >{{ tr('带宽分组') }}
+              <select :aria-label="tr('筛选带宽分组')" v-model="groupFilter">
+                <option :value="null">{{ tr('全部') }}</option>
+                <option value="">{{ tr('未分组') }}</option>
+                <option v-for="name in groupNames" :key="name" :value="name">{{ name }}</option>
               </select>
             </label>
             <button
@@ -600,19 +632,20 @@ onUnmounted(() => {
               @click="setFilter(i)"
               :class="{ current: extra === i }"
             >
-              {{ name }} <Check v-if="extra === i" />
+              {{ tr(name) }} <Check v-if="extra === i" />
             </button>
-            <button class="line" @click="choose(allStatus)"><RotateCcw />重置全部条件</button>
+            <button class="line" @click="choose(allStatus)"><RotateCcw />{{ tr('重置全部条件') }}</button>
           </div>
         </div>
         <div class="anchor desktop-only">
           <button
             class="tool"
-            aria-label="列设置"
+            :aria-label="tr('列设置')"
             :aria-expanded="popup === 'columns'"
             @click="togglePopup('columns')"
           >
-            <Columns3 />列设置<ChevronDown :size="14" />
+            <Columns3 /><span>{{ tr('列设置') }}</span
+            ><ChevronDown :size="14" />
           </button>
           <div v-if="popup === 'columns'" class="popup">
             <label v-for="(name, key) in optional" :key="key" :class="key + '-toggle'">
@@ -620,9 +653,9 @@ onUnmounted(() => {
                 type="checkbox"
                 :checked="!hidden.includes(key)"
                 @change="hidden = hidden.includes(key) ? hidden.filter((v) => v !== key) : [...hidden, key]"
-              />{{ name }}
+              />{{ tr(name) }}
             </label>
-            <button class="line" @click="restoreColumns"><RotateCcw />恢复默认列</button>
+            <button class="line" @click="restoreColumns"><RotateCcw />{{ tr('恢复默认列') }}</button>
           </div>
         </div>
       </section>
@@ -650,7 +683,8 @@ onUnmounted(() => {
       @action="act($event, [inspectedTask])"
     />
     <TaskCommand
-      v-if="command"
+      v-if="command && !groupManager"
+      @groups="groupManager = true"
       :command="command.type"
       :targets="command.targets"
       @close="command = undefined"
@@ -658,19 +692,23 @@ onUnmounted(() => {
     />
     <div v-if="popup" class="dismiss" @click="popup = undefined"></div>
     <div v-if="popup === 'row' && row" class="popup row-menu" :style="menuPosition">
-      <button @click="inspect(row)"><Info />任务详情</button>
-      <small v-if="menuTargets.length > 1">已选 {{ menuTargets.length }} 个任务</small>
+      <button @click="inspect(row)"><Info />{{ tr('任务详情') }}</button>
+      <small v-if="menuTargets.length > 1">{{ tr('已选 {0} 个任务', menuTargets.length) }}</small>
       <button v-if="menuTargets.some((t) => !active(t))" :disabled="blocked" @click="act('start', menuTargets)">
-        <Play />开始
+        <Play />{{ tr('开始') }}
       </button>
       <button v-if="menuTargets.some(active)" :disabled="blocked" @click="act('pause', menuTargets)">
-        <Pause />暂停
+        <Pause />{{ tr('暂停') }}
       </button>
       <button v-if="!online || hasLabels" :disabled="blocked" @click="act('label', menuTargets)">
-        <Tag />设置标签
+        <Tag />{{ tr('设置标签') }}
       </button>
-      <button v-if="online" :disabled="blocked" @click="act('verify', menuTargets)"><ListChecks />校验</button>
-      <button v-if="online" :disabled="blocked" @click="act('limits', menuTargets)"><Gauge />限速</button>
+      <button v-if="online" :disabled="blocked" @click="act('verify', menuTargets)">
+        <ListChecks />{{ tr('校验') }}
+      </button>
+      <button v-if="online" :disabled="blocked" @click="act('limits', menuTargets)">
+        <Gauge />{{ tr('限速') }}
+      </button>
       <template v-if="online">
         <button v-if="menuTargets.length === 1" :disabled="blocked" @click="act('rename', menuTargets)">
           <Pencil />{{ tr('重命名') }}
@@ -689,11 +727,19 @@ onUnmounted(() => {
         </button>
       </template>
       <button class="line danger" :disabled="blocked" @click="act('delete', menuTargets)">
-        <Trash2 />移除任务
+        <Trash2 />{{ tr('移除任务') }}
       </button>
     </div>
+    <SettingsDialog
+      v-if="online && (groupManager || dialog?.type === 'settings')"
+      :initial-groups="groupManager"
+      v-model:dense="dense"
+      v-model:dark="dark"
+      v-model:graph="graph"
+      @close="closeSettings"
+    />
     <AddDialog
-      v-if="online && dialog?.type === 'add'"
+      v-else-if="online && dialog?.type === 'add'"
       :labels="labels"
       :directories="facets.directory"
       @close="dialog = undefined"

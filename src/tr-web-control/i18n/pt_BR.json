@@ -42,6 +42,7 @@
 		"search-prompt":"Pesquisar",
 		"tracker-replace":"Substituir trackers",
 		"queue":"Fila",
+		"ui-modern": "Nova interface",
 		"ui-mobile":"Interface Mobile",
 		"ui-original":"Interface Web",
 		"ui-computer":"Interface Desktop",

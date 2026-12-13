@@ -37,7 +37,7 @@ const loading = ref(false)
 const groups = shallowRef(new Map<string, Group>())
 const members = shallowRef<Member[]>([])
 const sequential = shallowRef<Sequence[]>([])
-const value = ref('')
+const value = ref<string | null>('')
 const oldAddress = ref('')
 const newAddress = ref('')
 const preview = shallowRef<Replacement>()
@@ -49,7 +49,7 @@ const disabled = computed(() => {
   if (saving.value || loading.value || blocked.value) return true
   if (props.command === 'location') return !absolute(path.value.trim()) || path.value.trim() === single.directory
   if (props.command === 'group')
-    return !members.value.length || members.value.every((row) => row.group === value.value)
+    return value.value === null || !members.value.length || members.value.every((row) => row.group === value.value)
   if (props.command === 'sequential')
     return (
       !sequential.value.length ||
@@ -84,8 +84,9 @@ async function load() {
     } else if (props.command === 'group') {
       groups.value = await api().bandwidth.readGroups()
       members.value = await api().bandwidth.readMembers(ids)
-      value.value = members.value[0].group
-      if (!groups.value.has(value.value)) value.value = ''
+      const initial = members.value[0].group
+      value.value =
+        members.value.every((m) => m.group === initial) && (!initial || groups.value.has(initial)) ? initial : null
     }
   } catch (e) {
     error.value = describe(e)
@@ -122,6 +123,7 @@ async function submit() {
         return emit('success', summary(report))
       }
       case 'group': {
+        if (value.value === null) return
         const group = groups.value.get(value.value)
         if (value.value && !group) throw Error('changed')
         const report = await write((c) => c.bandwidth.moveMembers(members.value, group || null))
@@ -252,6 +254,7 @@ async function submit() {
         <label class="field"
           >{{ t('带宽分组')
           }}<select v-model="value" :disabled="busy">
+            <option :value="null">{{ t('保持不变') }}</option>
             <option value="">{{ t('未分组') }}</option>
             <option v-for="name in groups.keys()" :key="name" :value="name">{{ name }}</option>
           </select></label

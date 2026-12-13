@@ -91,7 +91,7 @@
 }
 @media (min-width:1101px) and (max-width:1280px) {
   .inspecting .grid-row .up-cell,.inspecting .grid-row .down-cell { display:none }
-  .inspecting .toolbar .tool svg,.inspecting .top .count { display:none }
+  .inspecting .top .count { display:none }
   .inspecting .toolbar { gap:2px }
   .inspecting .top { gap:3px }
   .inspecting .top .divider { margin-inline:4px }
@@ -103,7 +103,6 @@
 }
 @media (max-width:760px) {
   .detail-body { padding-top:15px }
-  .sheet-inner { max-height:93dvh }
   .sheet .modal-content { padding:16px }
   .file-row { padding-left:calc(var(--depth) * 5px); gap:6px }
   .file-row select { padding-inline:2px }
@@ -124,3 +123,38 @@
 .add-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(208px,100%),1fr)); gap:16px }
 .add-results li { display:flex; align-items:center; gap:5px }
 .sheet progress { width:100%; height:8px; accent-color:var(--teal) }
+
+/* Preference panels. Keep the save state visible on short, touch-sized screens. */
+.settings-tabs { display:flex; gap:4px; flex-wrap:wrap; background:var(--base); position:sticky; top:-22px; z-index:2; padding:12px 0; margin:-12px 0 0; border-bottom:1px solid var(--border) }
+.settings-tabs button { flex:auto; padding:9px 7px; font-size:13px; font-weight:500; position:relative; color:var(--muted) }
+.settings-tabs button[aria-pressed=true],.group-list button[aria-pressed=true],.days button[aria-pressed=true] { background:var(--tint); color:var(--accent) }
+.settings-tabs button i { background:var(--accent); width:5px; height:5px; border-radius:50%; position:absolute; top:6px; right:5px }
+.interface-options { font-size:14px; gap:19px }
+.interface-options .field { display:flex; align-items:center; justify-content:space-between }
+.interface-options select { max-width:58% }
+.setting-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-block:10px; min-height:47px; border-bottom:1px solid var(--line); font-size:13px }
+.setting-row:last-child { border-bottom:none }
+.setting-row.stacked { display:grid; grid-template-columns:minmax(0,1fr); gap:8px }
+.setting-row input:not([type=checkbox]),.setting-row select { padding:6px 10px; border-radius:7px; border:1px solid var(--edge); background:var(--base); min-width:0; font-size:14px; color:var(--title) }
+.setting-row select { font:inherit }
+.setting-row input[type=number] { width:110px; text-align:right }
+.setting-row input:disabled,.setting-row.inactive { color:var(--subtle) }
+.setting-row.invalid input { border-color:var(--accent) }
+.days { display:grid; gap:4px; grid-template-columns:repeat(7,1fr) }
+.days button { border:1px solid var(--border); height:34px }
+.port-test .line-controls { flex-wrap:wrap }
+.group-list { display:flex; flex-wrap:wrap; gap:6px; max-height:170px; overflow:auto }
+.group-list button { padding:8px 10px; border:1px solid var(--border); max-width:100%; overflow-wrap:anywhere; white-space:normal }
+.group-list small { font-size:12px; opacity:.85 }
+.inline-number { white-space:nowrap }
+.save-status { margin-right:auto; font-size:12px }
+@media(max-width:760px) {
+ .settings-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); top:-16px; margin-top:-14px; padding-block:6px }
+ .settings-tabs button { padding-inline:1px; font-size:12px; white-space:normal }
+ .settings-tabs .lucide { display:none }
+ .setting-row input[type=number] { width:80px }
+ .setting-row input:not([type=checkbox]),.setting-row select,.field textarea { font-size:16px }
+ .setting-row select { max-width:56% }
+ .sheet footer { flex-wrap:wrap; padding:13px 15px }
+ .save-status:not(:empty) { flex-basis:100% }
+}

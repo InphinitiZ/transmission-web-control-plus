@@ -77,7 +77,7 @@ h3 .icon { margin-right:-7px; width:27px; height:27px }
 .environment i { width:7px; height:7px; background:var(--teal); box-shadow:0 0 0 3px var(--teal-soft); border-radius:50% }
 
 /* Overview */
-main { flex:1; min-width:0; display:flex; flex-direction:column; padding:0 var(--inset) }
+main { container-type:inline-size; flex:1; min-width:0; display:flex; flex-direction:column; padding:0 var(--inset) }
 .top { display:flex; align-items:center; gap:7px; min-height:81px; flex:none }
 .top h1 { color:var(--title); font-size:22px; font-weight:650; letter-spacing:-.65px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; min-width:60px }
 .nav-toggle { margin:0 5px 0 -7px }
@@ -355,7 +355,6 @@ dd button.edit-link { max-width:100%; white-space:normal; overflow-wrap:anywhere
 @media (max-width:379px) {
   .app { --inset:10px }
   .tool { padding:0 4px }
-  .toolbar .tool:not(.filter) svg { display:none }
   .top .icon { width:29px }
   .top .count { display:none }
   .grid-row { column-gap:7px }
@@ -406,7 +405,6 @@ dd button.edit-link { max-width:100%; white-space:normal; overflow-wrap:anywhere
 @media (max-width:760px) {
   .classic { padding:5px; margin:0; font-size:12px }
   .top:has(.classic) .count { display:none }
-  .toolbar:has(.selection) .tool:not(.filter) svg { display:none }
 }
 @media (max-width:399px) {
   .top:has(.classic) h1 { min-width:0 }
@@ -417,3 +415,32 @@ dd button.edit-link { max-width:100%; white-space:normal; overflow-wrap:anywhere
   .spinning { animation:rotate 1s linear infinite }
 }
 @keyframes rotate { to { transform:rotate(360deg) } }
+
+/* Use the actual space between sidebar and inspector, including on tablets. */
+@container (max-width:880px) {
+  .toolbar { gap:3px }
+  .toolbar .tool { padding-inline:6px; gap:4px }
+  .toolbar .anchor .tool span,.toolbar .divider { display:none }
+  .top { gap:5px }
+  .search:not(.expanded) { width:min(28cqw,210px) }
+}
+@container (max-width:660px) {
+  .toolbar .tool { padding-inline:4px }
+  .toolbar .tool:not(.filter) > span,.toolbar .anchor .tool svg:last-child { display:none }
+  .toolbar .tool:not(.filter) { width:35px; height:36px }
+  .toolbar .tool:not(.filter) .lucide { width:17px; height:17px }
+  .top h1 { font-size:18px }
+}
+@container (max-width:410px) {
+  .toolbar { gap:1px }
+  .toolbar .filter svg:last-child { display:none }
+  .toolbar .filter { width:32px }
+  .toolbar .filter svg:first-child { width:17px; height:17px }
+  .top h1 { font-size:16px }
+}
+@container (max-width:320px) {
+  .toolbar .tool:not(.filter),.toolbar .icon { width:32px }
+  .table-head button { font-size:11px }
+  .table-head.grid-row { gap:4px }
+  .list-footer { font-size:11px }
+}

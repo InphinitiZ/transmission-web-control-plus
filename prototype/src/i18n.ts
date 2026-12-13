@@ -1,4 +1,5 @@
 import { watch } from 'vue'
+import translations from './messages.json'
 import { preference } from './preferences'
 
 export const languages = { 'zh-CN': '简体中文', en: 'English', 'zh-TW': '繁體中文' }
@@ -17,7 +18,7 @@ watch(
   { immediate: true },
 )
 
-const messages: Record<string, [string, string]> = {}
+const messages: Record<string, string[]> = translations
 export function t(key: string, ...values: (number | string)[]) {
   const translated = locale.value === 'zh-CN' ? key : (messages[key]?.[locale.value === 'en' ? 0 : 1] ?? key)
   return translated.replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)]))

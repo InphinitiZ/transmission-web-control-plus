@@ -1,4 +1,6 @@
 import { computed, ref, shallowRef, inject, provide, type InjectionKey } from 'vue'
+import { preference } from './preferences'
+import { t as tr } from './i18n'
 import type { Task, Kind, Status } from './tasks'
 
 // Only the packaged modern.html has this marker. Never replace a failed
@@ -85,7 +87,7 @@ export type LimitsChange = Partial<Limits>
 export type Addition = { source: string; file?: File; start: boolean; label: string }
 
 export function useRemote() {
-  const auto = ref(true)
+  const auto = preference('auto', true, (v) => typeof v === 'boolean')
   const sessionInfo = shallowRef<Params>({})
   const capabilities = shallowRef<Record<string, boolean>>({})
   const tasks = shallowRef<Task[]>([])
@@ -231,8 +233,8 @@ export function useRemote() {
         )
         const count = results.filter((r) => r === 'saved' || r === 'unchanged').length
         return count === ids.length
-          ? '已核对 ' + count + ' 个任务的标签'
-          : '标签已核对 ' + count + ' / ' + ids.length + '，其余任务发生变化或写入失败'
+          ? tr('已核对 {0} 个任务的标签', count)
+          : tr('已核对 {0} / {1} 个任务', count, ids.length) + tr('，其余任务已变化或写入失败')
       }
       if (action === 'limits') {
         if (!Object.keys(args).length) throw Error('invalid')
@@ -252,7 +254,7 @@ export function useRemote() {
         await c.rpc('torrent-set', { ids, ...args })
         const after = await check()
         if (ids.some((hash) => keys.some((k) => after.get(hash)?.[k] !== args[k]))) throw Error('unverified')
-        return '已保存并核对限速'
+        return tr('已保存并核对限速')
       }
       const method = {
         start: 'torrent-start',
@@ -261,11 +263,14 @@ export function useRemote() {
         verify: 'torrent-verify',
       }[action]
       await c.rpc(method, action === 'delete' ? { ids, 'delete-local-data': false } : { ids })
-      return (
-        { start: '已请求启动', pause: '已请求暂停', delete: '已移除', verify: '已请求校验' }[action] +
-        ' ' +
-        ids.length +
-        ' 个任务'
+      return tr(
+        {
+          start: '已请求启动 {0} 个任务',
+          pause: '已请求暂停 {0} 个任务',
+          delete: '已移除 {0} 个任务',
+          verify: '已请求校验 {0} 个任务',
+        }[action],
+        ids.length,
       )
     })
   }
