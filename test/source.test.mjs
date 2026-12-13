@@ -9,7 +9,7 @@ function load(t) {
     url: 'https://twc.invalid/transmission/web/', runScripts: 'outside-only',
   });
   t.after(() => window.close());
-  for (const file of ['jquery/jquery-1.12.4.min', 'jquery/Base64', 'public', 'transmission', 'transmission.torrents']) {
+  for (const file of ['jquery/jquery-1.12.4.min', 'jquery/Base64', 'public', 'rpc-wire', 'transmission', 'transmission.torrents']) {
     window.eval(readFileSync('src/tr-web-control/script/' + file + '.js', 'utf8'));
   }
   const mock = mockTransport(window, 'src');
@@ -667,9 +667,9 @@ test('invalid table and mismatched tracker replies never poison the last good sn
   const good = list.all;
   mock.rows[0].editDate++;
   mock.rows[0].rateDownload = 999;
-  const badReply = torrents => (req, complete) => {
+  const badReply = torrents => (req, complete, respond) => {
     if (req.method !== 'torrent-get') return;
-    complete(200, 'OK', { text: JSON.stringify({ result: 'success', arguments: { torrents } }) });
+    respond({ torrents });
     return true;
   };
   for (const table of [[['id', 'id'], [11, 11]], [['id', 'name'], [11]], [['__proto__']]]) {
@@ -682,8 +682,10 @@ test('invalid table and mismatched tracker replies never poison the last good sn
   const saved = list.all[11];
   mock.rows[0].editDate++;
   mock.rows[0].rateDownload = 123;
-  mock.intercept = (req, complete) => {
-    if (Array.isArray(req.arguments.ids)) return badReply([{ id: 11, hashString: 'b'.repeat(40), trackerStats: [] }])(req, complete);
+  mock.intercept = (req, complete, respond) => {
+    if (!Array.isArray(req.arguments.ids)) return;
+    respond({ torrents: [{ id: 11, hashString: 'b'.repeat(40), trackerStats: [] }] });
+    return true;
   };
   await ui.reloadData();
   assert.equal(ui.lastSnapshot, 0);

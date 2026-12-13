@@ -1,3 +1,4 @@
+import { isAdd, addResult } from './wire.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import test from 'node:test';
@@ -203,9 +204,9 @@ for (const fixture of fixtures) {
     const dialog = page.locator('#dialog-torrent-addfile');
     await dialog.locator('.add-server-labels').fill('Drop, 测试');
     await chooseSequential(dialog);
-    const response = page.waitForResponse(r => r.request().postData()?.includes('torrent-add'));
+    const response = page.waitForResponse(r => isAdd(r.request()));
     await dialog.locator('#torrent-button-ok').click();
-    const torrent = (await (await response).json()).arguments['torrent-added'];
+    const torrent = (await addResult(await response))['torrent-added'];
     hashes.push(torrent.hashString);
     const result = await rpc('torrent-get', { ids: hashes, fields: addFields });
     assert.deepEqual(result.torrents[0].labels.sort(), ['Drop', '测试']);
@@ -233,10 +234,10 @@ for (const fixture of fixtures) {
       await chooseSequential(dialog, input.includes('\n') ? 'on' : 'off');
       const result = page.waitForResponse(response => {
         const body = response.request().postData();
-        return body?.includes('torrent-add') && body.includes(input.split('\n').at(-1));
+        return isAdd(response.request()) && body.includes(input.split('\n').at(-1));
       });
       await dialog.locator('#torrent-button-ok').click();
-      return (await (await result).json()).arguments;
+      return addResult(await result);
     }
     assert.ok((await submit(urls.join('\n\n'), '归档,alpha'))['torrent-added']);
     assert.ok((await submit(urls[0], '不应覆盖'))['torrent-duplicate']);
@@ -319,9 +320,9 @@ for (const fixture of fixtures) {
     await add.locator('#torrent_upload_file').setInputFiles({
       name: name + '.torrent', mimeType: 'application/x-bittorrent', buffer: Buffer.from(data, 'base64'),
     });
-    const response = page.waitForResponse(r => r.url().endsWith('/rpc') && r.request().postData()?.includes('torrent-add'));
+    const response = page.waitForResponse(r => isAdd(r.request()));
     await add.locator('#torrent-button-ok').click();
-    const row = (await (await response).json()).arguments['torrent-added'];
+    const row = (await addResult(await response))['torrent-added'];
     hashes.push(row.hashString);
     assert.equal(row.name, name);
     const added = await rpc('torrent-get', { ids: hashes, fields: addFields });
@@ -355,9 +356,9 @@ for (const fixture of fixtures) {
     await page.locator('#mobile-server-labels').fill('Mobile,测试');
     assert.equal(await page.locator('#mobile-sequential-field').isVisible(), sequential);
     if (sequential) await page.locator('#mobile-sequential').selectOption('on');
-    const added = page.waitForResponse(r => r.url().endsWith('/rpc') && r.request().postData()?.includes('torrent-add'));
+    const added = page.waitForResponse(r => isAdd(r.request()));
     await page.locator('button[onclick="addUrl();"]').click();
-    const row = (await (await added).json()).arguments['torrent-added'];
+    const row = (await addResult(await added))['torrent-added'];
     assert.equal(row.hashString, hash);
     hashes.push(hash);
     ids.push(row.id);

@@ -13,7 +13,7 @@ async function fixture(t, version = 17) {
     url: 'https://twc.invalid/transmission/web/', runScripts: 'outside-only',
   });
   t.after(() => window.close());
-  for (const file of ['jquery/jquery-1.12.4.min', 'transmission', 'transmission.torrents', 'tracker-tiers']) {
+  for (const file of ['jquery/jquery-1.12.4.min', 'rpc-wire', 'transmission', 'transmission.torrents', 'tracker-tiers']) {
     window.eval(readFileSync('src/tr-web-control/script/' + file + '.js', 'utf8'));
   }
   const mock = mockTransport(window, 'src');

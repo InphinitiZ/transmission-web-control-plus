@@ -1,3 +1,4 @@
+import { readRequest, replyFor } from './wire.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
@@ -87,10 +88,12 @@ export function mockTransport(window, directory) {
               assert.ok(mock.challenges <= 3, 'Repeated session challenge');
               return complete(409, 'Conflict', {}, sessionHeader + ': ' + mock.token);
             }
-            const request = JSON.parse(options.data);
+            const wire = JSON.parse(options.data);
+            const request = readRequest(wire);
             mock.calls.push(request);
-            if (mock.intercept?.(request, complete)) return;
-            return json({ result: 'success', arguments: rpc(request) });
+            const respond = args => json(replyFor(wire, { result: 'success', arguments: args }));
+            if (mock.intercept?.(request, complete, respond)) return;
+            return respond(rpc(request));
           }
           const prefix = '/transmission/web/';
           assert.ok(url.pathname.startsWith(prefix), url.pathname);

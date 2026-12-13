@@ -1,3 +1,4 @@
+import { readRequest, replyFor } from './wire.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chromium, firefox, webkit } from 'playwright-core';
@@ -31,7 +32,8 @@ export async function setup(t, fixture, mobile = false) {
     const req = route.request(), url = new URL(req.url());
     if (url.origin !== origin) return route.abort();
     if (url.pathname.endsWith('/rpc')) {
-      const body = JSON.parse(req.postData() || '{}');
+      const wire = JSON.parse(req.postData() || '{}');
+      const body = readRequest(wire);
       const method = body.method || 'challenge';
       const args = body.arguments || {};
       state.calls.push(method);
@@ -39,9 +41,10 @@ export async function setup(t, fixture, mobile = false) {
         errors.push('Unsupported sequential download field in ' + method);
         return route.abort();
       }
-      const override = state.intercept?.(method, args);
+      const override = state.intercept?.(method, args, wire);
       if (override === 'offline') return route.abort();
       if (override === false) return route.continue();
+      if (override?.json) return route.fulfill({ ...override, json: replyFor(wire, override.json) });
       if (override) return route.fulfill(override);
       if (!['session-get', 'session-stats', 'free-space', 'torrent-get', 'challenge'].includes(method)) {
         const allowed = ['torrent-set', 'torrent-start', 'torrent-stop'].includes(method) &&

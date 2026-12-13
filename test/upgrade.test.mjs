@@ -1,3 +1,4 @@
+import { readRequest } from './wire.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -60,7 +61,7 @@ for (const fixture of fixtures) {
           return route.fulfill({ path });
         }
         if (url.pathname.endsWith('/rpc')) {
-          const { method } = JSON.parse(req.postData() || '{}');
+          const { method } = readRequest(JSON.parse(req.postData() || '{}'));
           if (!method || ['session-get', 'session-stats', 'free-space', 'torrent-get'].includes(method)) {
             return route.continue();
           }

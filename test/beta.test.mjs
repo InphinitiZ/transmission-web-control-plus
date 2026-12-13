@@ -143,7 +143,8 @@ for (const fixture of fixtures) {
     await form.locator('li').nth(1).waitFor();
     await form.locator('[name=label]').fill('Partial');
     const gate = Promise.withResolvers();
-    const writing = request => request.url().endsWith('/rpc') && JSON.parse(request.postData() || '{}').method === 'torrent-set';
+    const writing = request => request.url().endsWith('/rpc') &&
+      JSON.parse(request.postData() || '{}').method === (fixture.rpc >= 18 ? 'torrent_set' : 'torrent-set');
     await page.route('**/rpc', async route => {
       if (writing(route.request())) await gate.promise;
       await route.fallback();

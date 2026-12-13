@@ -1,3 +1,4 @@
+import { readRequest, replyFor } from './wire.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
@@ -40,7 +41,8 @@ for (const fixture of fixtures) {
       const url = new URL(request.url());
       if (url.origin !== origin) return route.abort();
       if (url.pathname.endsWith('/rpc') && request.postData()) {
-        const body = JSON.parse(request.postData());
+        const wire = JSON.parse(request.postData());
+        const body = readRequest(wire);
         if (body.method === 'torrent-set') {
           const ids = body.arguments.ids;
           if (ids?.length !== 1 || !hashes.includes(ids[0])) {
@@ -48,7 +50,7 @@ for (const fixture of fixtures) {
             return route.abort();
           }
           writes.push(ids[0]);
-          if (ids[0] === denied) return route.fulfill({ json: { result: 'denied ' + newUrl } });
+          if (ids[0] === denied) return route.fulfill({ json: replyFor(wire, { result: 'denied ' + newUrl }) });
         }
       }
       return route.continue();
@@ -176,7 +178,7 @@ for (const fixture of fixtures) {
       const url = new URL(req.url());
       if (url.origin !== origin) return route.abort();
       if (url.pathname.endsWith('/rpc') && req.postData()) {
-        const { method } = JSON.parse(req.postData());
+        const { method } = readRequest(JSON.parse(req.postData()));
         if (!['session-get', 'session-stats', 'free-space', 'torrent-get'].includes(method)) {
           errors.push('Unexpected RPC in folder UI: ' + method);
           return route.abort();

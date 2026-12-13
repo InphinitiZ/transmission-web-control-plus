@@ -1,3 +1,4 @@
+import { isAdd, addResult } from './wire.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import test from 'node:test';
@@ -72,9 +73,9 @@ for (const fixture of fixtures) {
       assert.equal(await selector.inputValue(), 'inherit');
       assert.match(await selector.locator('option:checked').textContent(), /当前开启/);
       if (choice) await selector.selectOption(choice);
-      const reply = page.waitForResponse(r => r.request().postData()?.includes('torrent-add'));
+      const reply = page.waitForResponse(r => isAdd(r.request()));
       await dialog.locator('#torrent-button-ok').click();
-      assert.equal((await (await reply).json()).arguments['torrent-added'].hashString, hash);
+      assert.equal((await addResult(await reply))['torrent-added'].hashString, hash);
     };
 
     assert.equal(await row.locator('[field=sequential_download]').innerText(), '关闭');

@@ -2,6 +2,9 @@
 // 栽培者
 var transmission = {
 	SessionId: "",
+	jsonRpc: false,
+	rpcSequence: 0,
+	legacyOnly: false,
 	isInitialized: false,
 	host: "",
 	port: "9091",
@@ -73,12 +76,20 @@ var transmission = {
 	islocal: false,
 	// The list of directories that currently exist
 	downloadDirs: new Array(),
-	// Only a session challenge can cause an RPC to be sent a second time.
+	// Only an explicit session challenge permits retransmitting a write.
 	// Never expose the response body, which may contain private announce URLs.
 	acceptSession: function(request) {
 		const header = "X-Transmission-Session-Id";
 		const id = request.status === 409 && request.getResponseHeader(header);
 		if (!id) return false;
+		const version = request.getResponseHeader("X-Transmission-Rpc-Version");
+		if (!this.isInitialized || this.SessionId !== id) {
+			this.legacyOnly = false;
+			// A proxy can also strip the hint during a token renewal.
+			if (!this.isInitialized || version) {
+				this.jsonRpc = this.rpcCapabilities({ rpc_version_semver: version }).jsonRpc2;
+			}
+		}
 		this.isInitialized = true;
 		this.SessionId = this.headers[header] = id;
 		return true;
@@ -118,30 +129,60 @@ var transmission = {
 			fail("offline");
 			return false;
 		}
+		const method = config.method;
 		let renewed = false;
-		const settings = {
-			type: "POST", url: this.fullpath, headers: this.headers,
-			timeout: 15000, dataType: "json",
-			data: JSON.stringify(jQuery.extend({ arguments: {}, tag: "" }, config)),
-			success: reply => {
-				if (!reply || typeof reply.result !== "string") return fail("invalid");
-				if (reply.result !== "success") {
-					if (config.method === "port-test" && /No Response \(0\)/i.test(reply.result)) return fail("noResponse");
-					return fail("rejected");
+		const send = modern => {
+			const payload = modern ? rpcWire.request(config, ++this.rpcSequence) :
+				jQuery.extend({ arguments: {}, tag: "" }, config);
+			const settings = {
+				type: "POST", url: this.fullpath, headers: this.headers,
+				timeout: 15000, dataType: "json", contentType: "application/json",
+				data: JSON.stringify(payload),
+				success: reply => {
+					if (modern) {
+						// A proxy may advertise a newer daemon than the one it
+						// forwards to. Only negotiate on read-only session calls.
+						const unsupported = reply?.jsonrpc === "2.0" && reply.id === payload.id &&
+							!("result" in reply) && reply.error?.code === -32601 &&
+							typeof reply.error.message === "string";
+						if ((method === "session-get" || method === "session-stats") &&
+							(unsupported || (reply?.jsonrpc == null && reply?.result === "method name not recognized"))) {
+							this.legacyOnly = true;
+							this.jsonRpc = false;
+							return send(false);
+						}
+						try {
+							reply = rpcWire.response(method, payload.id, reply);
+						} catch (error) {
+							return fail(["rejected", "noResponse"].includes(error.message) ? error.message : "invalid");
+						}
+					}
+					if (!reply || typeof reply.result !== "string") return fail("invalid");
+					if (reply.result !== "success") {
+						if (method === "port-test" && /No Response \(0\)/i.test(reply.result)) return fail("noResponse");
+						return fail("rejected");
+					}
+					if (method.endsWith("-get") && !reply.arguments) return fail("invalid");
+					if (method === "torrent-get" && !Array.isArray(reply.arguments.torrents)) return fail("invalid");
+					if (method === "session-get" && Number.isInteger(reply.arguments["rpc-version"])) {
+						// Some proxies strip the version header from the first 409.
+						this.jsonRpc = !this.legacyOnly && this.rpcCapabilities(reply.arguments).jsonRpc2;
+					}
+					if (callback) callback(reply, tags);
+				},
+				error: (request, event) => {
+					if (!renewed && this.acceptSession(request)) {
+						renewed = true;
+						// Retry the exact same body and request ID once, never a
+						// different encoding after a timeout or ambiguous response.
+						jQuery.ajax(settings);
+					} else if (event === "timeout" && method === "port-test") fail("noResponse");
+					else fail(this.errorKind(request, event));
 				}
-				if (config.method.endsWith("-get") && !reply.arguments) return fail("invalid");
-				if (config.method === "torrent-get" && !Array.isArray(reply.arguments.torrents)) return fail("invalid");
-				if (callback) callback(reply, tags);
-			},
-			error: (request, event) => {
-				if (!renewed && this.acceptSession(request)) {
-					renewed = true;
-					jQuery.ajax(settings);
-				} else if (event === "timeout" && config.method === "port-test") fail("noResponse");
-				else fail(this.errorKind(request, event));
-			}
+			};
+			jQuery.ajax(settings);
 		};
-		jQuery.ajax(settings);
+		send(this.jsonRpc);
 	},
 	rpc: function(method, args = {}) {
 		return new Promise((resolve, reject) => {

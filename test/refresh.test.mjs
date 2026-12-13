@@ -17,14 +17,43 @@ for (const fixture of fixtures) {
         await delay(100);
       }
       assert.deepEqual((await read()).map(row => row.status), [0, 0]);
-      const reads = [];
-      state.intercept = (method, args) => {
+      const reads = [], requests = [];
+      state.intercept = (method, args, wire) => {
+        if (wire.method) requests.push(wire);
         if (method === 'torrent-get') reads.push(args);
       };
       await open();
       await page.waitForFunction(() => !system.reloading && transmission.torrents.count === 2);
       assert.equal(reads[0].format, 'table');
       assert.ok(reads[0].fields.includes('trackerStats'));
+      await page.waitForFunction(() => system.serverConfig['download-dir-free-space'] != null);
+      const modern = fixture.rpc >= 18;
+      assert.deepEqual(requests.map(req => req.method), modern
+        ? ['session_get', 'session_stats', 'torrent_get', 'free_space']
+        : ['session-get', 'session-stats', 'torrent-get', 'free-space']);
+      for (const req of requests) {
+        assert.equal(req.jsonrpc, modern ? '2.0' : undefined);
+        assert.equal('arguments' in req, !modern);
+        assert.equal('params' in req, modern);
+      }
+      if (modern) {
+        assert.ok(requests.every(req => Number.isSafeInteger(req.id)));
+        assert.equal(new Set(requests.map(req => req.id)).size, requests.length);
+        assert.ok(requests[2].params.fields.includes('tracker_stats'));
+        // Compare both protocols on the same paused tasks, without a mock codec.
+        const fields = ['id', 'hashString', 'name', 'totalSize', 'downloadDir', 'status', 'labels', 'trackerList',
+          'trackerStats', 'fileStats', 'files', 'wanted', 'pieceCount', 'pieceSize', 'peer-limit', 'group', 'sequential_download'];
+        for (const args of [{ ids: hashes, fields }, { ids: hashes, fields, format: 'table' }]) {
+          const actual = await page.evaluate(args => transmission.rpc('torrent-get', args), args);
+          assert.deepEqual(actual, await rpc('torrent-get', args));
+        }
+        const session = await page.evaluate(() => transmission.rpc('session-get'));
+        const legacy = await rpc('session-get');
+        for (const key of ['rpc-version', 'download-dir', 'cache-size-mb', 'seedRatioLimit', 'units', 'preferred_transports', 'encryption']) {
+          assert.ok(key in legacy, key);
+          assert.deepEqual(session[key], legacy[key], key);
+        }
+      }
       const poll = async seconds => {
         reads.length = 0;
         await page.evaluate(async seconds => {

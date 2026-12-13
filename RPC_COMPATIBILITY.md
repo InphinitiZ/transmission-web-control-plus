@@ -80,7 +80,7 @@ BitTorrent v2、混合种子、IPv6 Tracker 支持及下载引擎优化属于守
 
 ## Plus 1.8.0 正式版
 
-**服务端标签**。桌面端可管理已有任务的服务端标签，支持查看、筛选、统计、配色、批量增减和预览后合并本地标签。从 RPC 17 起，桌面端与移动端添加任务时都能指定标签。单独使用 `serverLabels` 存放字符串，保留浏览器原有的 `labels` 列。按 RPC 整数与可用的语义版本取共同支持的能力。JSON-RPC 2.0 目前只识别版本，客户端继续使用旧协议。详见[试用步骤](DEVELOPMENT.md#服务端标签)。
+**服务端标签**。桌面端可管理已有任务的服务端标签，支持查看、筛选、统计、配色、批量增减和预览后合并本地标签。从 RPC 17 起，桌面端与移动端添加任务时都能指定标签。单独使用 `serverLabels` 存放字符串，保留浏览器原有的 `labels` 列。按 RPC 整数与可用的语义版本取共同支持的能力。1.8 和 1.9 正式版只识别 JSON-RPC 2.0 的版本，实际请求使用旧协议。详见[试用步骤](DEVELOPMENT.md#服务端标签)。
 
 **[带宽分组](DEVELOPMENT.md#带宽分组)**。RPC 17 起，列表的 `torrent-get` 一并读取 `group`，打开管理窗口才调用 `group-get` 取得包含空组的完整列表。旧协议用 `group-set` 写入 `name` 和变动的 `speed-limit-up`、`speed-limit-down`、对应的 `-enabled` 开关及 `honorsSessionLimits`。任务分配只发送 `torrent-set` 的哈希列表和 `group`，空字符串表示移出。保存分组与分配任务分开执行，均复核并回读。
 
@@ -92,18 +92,29 @@ BitTorrent v2、混合种子、IPv6 Tracker 支持及下载引擎优化属于守
 
 - 桌面端和移动端按能力请求 [`torrent-get` 表格响应](https://github.com/transmission/transmission/blob/4.1.5/docs/rpc-spec.md)。RPC 16 及以上用第一行字段名还原每条任务，并读取 `editDate`。继续接受对象响应。旧版服务端保留原有对象请求。
 - 列表与 Tracker 统计分别定时更新。普通列表请求可复用之前的统计，身份、状态或编辑时间变化时按任务补查。详情面板、编辑预览和写后核对仍直接读取服务端，具体时限及实测见[性能报告](PERFORMANCE.md)。
-- 本阶段仍用现有的 RPC 请求协议。表格响应仅改变列表数据的编码。
+- 表格格式与协议分别判断。RPC 16、17 使用旧协议也可以读取表格。
 
 ## 后续开发与验收
 
-| 优先级 | 工作 | 通过标准 |
-| --- | --- | --- |
-| 1.10 | JSON-RPC 2.0、性能 | 比较两种协议的列表和详情结果，在混合版本下验证会话续期、错误与无重复写入。记录大批量任务下的请求体积、刷新时间和内存。 |
+### 1.10 开发分支的协议选择
+
+桌面和移动端共用[会话协商](src/tr-web-control/script/transmission.js)和[协议转换](src/tr-web-control/script/rpc-wire.js)。按 [Transmission 4.1.5 RPC 规范](https://github.com/transmission/transmission/blob/4.1.5/docs/rpc-spec.md)处理方法、参数、字段列表和响应。
+
+- 第一次 HTTP 409 返回会话凭据。`X-Transmission-Rpc-Version` 指明 RPC 6.0.0 或以上时使用 JSON-RPC 2.0。缺少有效版本头时先用旧协议读取 `session-get`，按 RPC 18 和 6.0.0 的能力门槛选择后续协议。整数与有效语义版本同时存在时须同时满足。
+- 只有只读的 `session_get` 或 `session_stats` 明确返回方法不存在时，才回退一次并在本次会话中沿用旧协议。JSON-RPC 2.0 的成功和错误响应都要核对版本及请求编号。超时、断线、编号不符或业务错误均不会触发写入重发。带有会话凭据的 HTTP 409 最多重试一次，正文和请求编号保持不变。
+- 同一个 `download_dir` 在任务中对应 `downloadDir`，在会话中对应 `download-dir`。加密选项 `allowed` 对应原界面的 `tolerated`。任务顶层 `wanted` 布尔数组转换成旧界面的 0/1，`fileStats[].wanted` 保留布尔值。路径、名称、标签和 Tracker 地址的内容保持原样。
+
+### 本地验证
+
+本阶段共 173 项通过，按服务端和浏览器分别计数。源码与模拟 RPC 82 项、静态构建 7 项、隔离任务生命周期 2 项、Chrome 49 项、Linux Firefox 22 项、安装与工具包 9 项、从 1.9.0 正式包重复升级和回退 2 项。开发版暂用 1.9.0 版本号，测试包在临时目录单独生成。
+
+- 2026-12-13 在隔离的 Transmission 4.0.5（RPC 17）和 4.1.5（RPC 19）上，Chrome 和 Linux Firefox 的桌面、移动视口分别验证旧协议和 JSON-RPC 2.0。检查浏览器发出的请求，再在 4.1.5 对照同一批暂停任务的对象、表格、文件、Tracker 和会话设置。加种、重复任务、标签修改等写入使用独立的旧协议客户端回读。
+- [协议测试](test/protocol.test.mjs)模拟代理缺少版本头、方法不支持、并发乱序、编号不符、超时和连续两次 409。2.x、3.00、实际反向代理和群晖部署未做实机验证。大任务量结果见[性能报告](PERFORMANCE.md)。
 
 ## 复核方法
 
 1. 固定目标服务端的发布标签。对照规范第 3、4 节的方法和参数表，再检查第 5 节的新增、弃用和类型变化。区分新增字段与同一字段在新协议下的改名。
-2. 对比源文件 [请求和响应](src/tr-web-control/script/transmission.js)、[刷新](src/tr-web-control/script/refresh.js)、[任务](src/tr-web-control/script/transmission.torrents.js)、[桌面](src/tr-web-control/script/system.js)、[移动](src/tr-web-control/script/system.mobile.js)和[弹窗](src/tr-web-control/template)。搜索时包括动态拼接的操作名。单纯在配置或语言包里出现不算已接入。
+2. 对比源文件 [协议转换](src/tr-web-control/script/rpc-wire.js)、[请求和响应](src/tr-web-control/script/transmission.js)、[刷新](src/tr-web-control/script/refresh.js)、[任务](src/tr-web-control/script/transmission.torrents.js)、[桌面](src/tr-web-control/script/system.js)、[移动](src/tr-web-control/script/system.mobile.js)和[弹窗](src/tr-web-control/template)。搜索时包括动态拼接的操作名。单纯在配置或语言包里出现不算已接入。
 3. 按[开发说明](DEVELOPMENT.md)跑隔离测试。先对两种协议只读核对，再用临时任务测试修改、拒绝、超时、外部编辑和移除。回读结果并清理测试任务。对未实测的版本保留模拟标记。
 4. 发布时更新版本行、方法状态、验收环境与未完成项。将已验证的工作从开发进度移到对应发布版。
 

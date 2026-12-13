@@ -169,8 +169,12 @@ for (const fixture of fixtures) {
       if (!mobile) {
         await page.evaluate(() => system.panel.layout_body.layout('expand', 'south'));
         await page.locator('#torrent-attribute-tabs').waitFor();
-        await page.locator('#m_list .datagrid-view2 tr.datagrid-row').filter({ hasText: name })
-          .locator('td[field=name]').click();
+        // A refresh can retain the selected row. Clicking it again deselects
+        // the task before the newly expanded panel has loaded its details.
+        const row = page.locator('#m_list .datagrid-view2 tr.datagrid-row').filter({ hasText: name });
+        if (!await row.evaluate(el => el.classList.contains('datagrid-row-selected'))) {
+          await row.locator('td[field=name]').click();
+        }
         await page.locator('#torrent-attribute-value-name').filter({ hasText: name }).waitFor();
         await page.locator('#piece-inspect').click();
         await page.locator('#inspector-pieces .inspect-close').click();
@@ -226,6 +230,26 @@ for (const fixture of fixtures) {
 }
 
 for (const fixture of fixtures) {
+  test(fixture.version + ' • encryption preference round trip in ' + engine, async t => {
+    const { page, open, rpc, state } = await setup(t, isolated(fixture));
+    const original = (await rpc('session-get')).encryption;
+    t.after(() => rpc('session-set', { encryption: original }));
+    const writes = [];
+    state.intercept = (method, args, wire) => {
+      if (method === 'session-set' && Object.keys(args).length === 1 &&
+          args.encryption === (fixture.rpc >= 18 ? 'allowed' : 'tolerated')) {
+        writes.push(wire.method);
+        return false;
+      }
+    };
+    await open();
+    await page.waitForFunction(() => window.system?.uiIsInitialized && !system.reloading);
+    const saved = await page.evaluate(() => transmission.saveSession({ encryption: 'tolerated' }));
+    assert.equal(saved.encryption, 'tolerated');
+    assert.equal((await rpc('session-get')).encryption, 'tolerated');
+    assert.deepEqual(writes, [fixture.rpc >= 18 ? 'session_set' : 'session-set']);
+  });
+
   test(fixture.version + ' • network tests keep draft ports separate from settings in ' + engine, async t => {
     const { page, open, rpc, state } = await setup(t, isolated(fixture));
     const initial = await rpc('session-get');

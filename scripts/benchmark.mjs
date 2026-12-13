@@ -41,17 +41,18 @@ async function sample(browser, count, rpc, warmup) {
       req.setEncoding('utf8');
       let raw = '';
       for await (const chunk of req) raw += chunk;
-      if (!raw) return res.writeHead(409, { 'X-Transmission-Session-Id': 'bench' }).end();
+      if (!raw) return res.writeHead(409, { 'X-Transmission-Session-Id': 'bench', 'X-Transmission-Rpc-Version': '6.0.1' }).end();
       assert.equal(req.headers['x-transmission-session-id'], 'bench');
       const message = JSON.parse(raw);
-      if (message.method === 'session-get') cycle++;
+      assert.equal(message.jsonrpc, '2.0');
+      if (message.method === 'session_get') cycle++;
       const phase = phases[cycle];
       const { body, trackerBytes, rows } = rpc(phase, message, warmup);
       const data = traffic[phase] ??= { methods: [], requestBytes: 0, responseBytes: 0 };
       data.methods.push(message.method);
       data.requestBytes += Buffer.byteLength(raw);
       data.responseBytes += body.length;
-      if (message.method === 'torrent-get') Object.assign(data, { rows, torrentBytes: body.length, trackerBytes });
+      if (message.method === 'torrent_get') Object.assign(data, { rows, torrentBytes: body.length, trackerBytes });
       res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': body.length }).end(body);
     } catch (error) {
       errors.push(error.message);
@@ -76,7 +77,7 @@ async function sample(browser, count, rpc, warmup) {
     const actions = await page.evaluate(interactions, count);
     assert.deepEqual(errors, []);
     for (const phase of phases) {
-      assert.deepEqual(traffic[phase].methods, ['session-get', 'session-stats', 'torrent-get', 'free-space']);
+      assert.deepEqual(traffic[phase].methods, ['session_get', 'session_stats', 'torrent_get', 'free_space']);
       assert.equal(traffic[phase].rows, { initial: count, idle: 0, changed: count / 20, full: count, renew: count }[phase]);
       assert.ok(timings[phase].elapsedMs > 0);
     }
@@ -100,7 +101,7 @@ function median(values) {
 const browser = await chromium.launch({ channel: 'chrome' });
 const report = { version, timestamp: new Date().toISOString(), platform: os.platform() + ' ' + os.release(),
   cpu: os.cpus()[0].model, ramBytes: os.totalmem(), node: process.version, chrome: browser.version(),
-  viewport, interval, rounds, results: [] };
+  viewport, interval, rounds, jsonrpc: '2.0', results: [] };
 try {
   for (const count of sizes) {
     const rpc = workload(count);

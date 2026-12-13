@@ -1,5 +1,6 @@
-// Deterministic Transmission 4.1.5 legacy RPC workload. Never uses a real daemon.
+// Deterministic Transmission 4.1.5 RPC workload. Never uses a real daemon.
 import assert from 'node:assert/strict';
+import { replyFor, readRequest } from './wire.mjs';
 import { createHash } from 'node:crypto';
 
 export const phases = ['initial', 'idle', 'changed', 'full', 'renew'];
@@ -77,12 +78,13 @@ export function workload(count) {
     }
   }
 
-  return (phase, { method, arguments: args = {} }, warmup = false) => {
-    const key = JSON.stringify([phase, method, args]);
+  return (phase, message, warmup = false) => {
+    const { method, arguments: args = {} } = readRequest(message);
+    const key = JSON.stringify([phase, message]);
     if (!cache.has(key)) {
       assert.ok(warmup, 'Unwarmed request ' + key);
       const data = read(phase, method, args);
-      const encode = payload => Buffer.from(JSON.stringify({ result: 'success', arguments: payload }));
+      const encode = payload => Buffer.from(JSON.stringify(replyFor(message, { result: 'success', arguments: payload })));
       const body = encode(data);
       let trackerBytes = 0;
       if (method === 'torrent-get' && args.fields.includes('trackerStats')) {

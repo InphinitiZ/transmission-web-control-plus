@@ -6,7 +6,7 @@
 
 | 命令 | 验证内容 |
 | --- | --- |
-| `npm test` | 加载未压缩源码，检查 RPC 会话协商、过期重试、首次加载、增量刷新、任务移除、目录分组、服务端标签、带宽分组、顺序下载、分片来源、Tracker 分组与替换、端口测试和传输偏好。 |
+| `npm test` | 加载未压缩源码，检查新旧 RPC 协商、JSON-RPC 请求编号与错误响应、会话续期、首次加载、增量刷新、任务移除、目录分组、服务端标签、带宽分组、顺序下载、分片来源、Tracker 分组与替换、端口测试和传输偏好。 |
 | `npm run build` | 在临时目录构建，成功后替换 `dist/`。入口脚本与样式使用文件内容的 SHA-256 前 12 位更新缓存参数。 |
 | `npm run test:dist` | 独立构建第二份静态包，比较文件清单与哈希，检查语言包、表格定义和入口资源，并在 jsdom 内渲染两端的任务列表。 |
 | `npm run check` | 按上述顺序运行全部步骤。 |
@@ -14,8 +14,8 @@
 
 ## 修改和调试
 
-1. 将回归用例放在 `test/source.test.mjs`、`test/tracker.test.mjs`、`test/bandwidth.test.mjs`、`test/pieces.test.mjs`、`test/tiers.test.mjs`、`test/network.test.mjs` 或 `test/dist.test.mjs`，先让它在旧行为下失败。模拟 RPC 定义在 `test/rpc.mjs`，仅使用虚构的地址和数据。未注册的 RPC 方法会让测试失败。
-2. 修改 `src/tr-web-control/script/` 中的源码。构建会重新生成 `public`、`transmission`、`transmission.torrents`、`bandwidth`、`sequential`、`inspector`、`pieces`、`tracker-tiers`、`tracker-editor`、`network`、`refresh`、`system`、`system.mobile` 的压缩文件。请勿手工编辑 `dist/` 或 `src/.../script/min/`。
+1. 将回归用例放在 `test/source.test.mjs`、`test/tracker.test.mjs`、`test/bandwidth.test.mjs`、`test/pieces.test.mjs`、`test/tiers.test.mjs`、`test/network.test.mjs`、`test/protocol.test.mjs` 或 `test/dist.test.mjs`，先让它在旧行为下失败。`test/protocol.test.mjs` 直接检查客户端的请求正文和回调。其余模拟 RPC 与浏览器拦截规则可通过 `test/wire.mjs` 复用旧字段名，模拟数据在 `test/rpc.mjs`，仅使用虚构的地址和数据。未注册的 RPC 方法会让测试失败。
+2. 修改 `src/tr-web-control/script/` 中的源码。构建会重新生成 `public`、`rpc-wire`、`transmission`、`transmission.torrents`、`bandwidth`、`sequential`、`inspector`、`pieces`、`tracker-tiers`、`tracker-editor`、`network`、`refresh`、`system`、`system.mobile` 的压缩文件。请勿手工编辑 `dist/` 或 `src/.../script/min/`。
 3. 运行 `npm run check`。两端共用全局变量，部分模板依赖动态表达式，esbuild 只压缩空白并保留标识符。FileSaver、EasyUI、jQuery 等第三方文件保持原样。
 4. 需要联机测试时，将独立测试实例的 `TRANSMISSION_WEB_HOME` 指向 `dist/` 的绝对路径，访问该实例的 `/transmission/web/`。直接双击 HTML 无法提供所需的同源 RPC。联机验证使用虚构的 Tracker 地址、隔离的下载目录和测试账号。
 
@@ -129,8 +129,8 @@ npm run test:lab
 - 安装本机 Google Chrome 后，运行 `npm run test:browser`。Playwright 在两个实例中分别创建两个带随机测试地址的暂停任务，操作桌面弹窗并独立回读分组。覆盖零匹配、双击预览、全部成功、拦截一个写入模拟拒绝、并发编辑、跨组冲突和组内重排，同时检查移动入口的任务列表。另用六个暂停任务检查同名目录、子目录开关、数量和容量、偏好恢复，以及其他客户端移动或移除任务后的刷新。测试结束时移除自身创建的临时任务。
 - `npm run test:groups` 用本机 Chrome 检查带宽分组。先构建 `dist/` 并备好测试镜像。该命令使用支持 `!override` 的 Docker Compose，单独创建临时项目，随机分配回环端口，测试后销毁。这样不会向演示实例写入无法删除的组。它检查配置、成员、冲突与保留的单任务设置，测试任务全程暂停，不测实际下载速度。
 - `npm run test:sequential` 与分组测试使用相同的隔离方式。检查 4.0.5 隐藏入口、4.1.5 新任务继承与覆盖、旧任务批量更新、其他客户端改动以及文件选择和优先级。`npm run test:rc` 同时覆盖拖放、文件上传、批量磁力链接、重复任务和移动端交互。
-- `npm run test:diagnostics` 使用独立的临时实例验证两端分片来源、分组草稿、私有种子保护、并发编辑和网络设置。检查隔离网络下检测服务无响应的实际结果，模拟开放、关闭、连接中断和无效响应。端口、传输偏好及分组写入都在临时实例中执行并回读。
-- `npm run test:refresh` 在独立的 4.0.5 与 4.1.5 实例中验证桌面及移动端的表格响应、定时刷新、外部 Tracker 编辑和按任务补查。另在桌面端检查手动刷新。快速模拟相同任务的字节数与耗时请用 `npm run bench`，详见[性能报告](PERFORMANCE.md)。
+- `npm run test:diagnostics` 使用独立的临时实例验证两端分片来源、分组草稿、私有种子保护、并发编辑和网络设置。检查隔离网络下检测服务无响应的实际结果，模拟开放、关闭、连接中断和无效响应。端口、加密模式、传输偏好及分组写入都在临时实例中执行并回读。
+- `npm run test:refresh` 在独立的 4.0.5 与 4.1.5 实例中验证桌面及移动端的实际请求协议、表格响应、定时刷新、外部 Tracker 编辑和按任务补查。在 4.1.5 上用两种协议读取同一批暂停任务并对比文件、Tracker 和会话设置。另在桌面端检查手动刷新。快速模拟相同任务的字节数与耗时请用 `npm run bench`，详见[性能报告](PERFORMANCE.md)。
 - `npm run test:beta` 使用独立的临时实例和 12 个暂停任务，测试跨页选择、右键操作、末页回退、搜索刷新和三项功能组合使用。另用两个任务，在第一个写入请求发出后点击停止，回读确认第二个任务未变。可用 `TWC_ENGINE=webkit` 或 `TWC_ENGINE=firefox` 切换浏览器。
 - `npm run lab:up` **每次都会重建测试容器并重置测试数据**。两个实例分别使用内存目录，下载空间各 64 MiB。网页只读挂载自 `artifacts/lab-web/`，普通构建不会改变运行中实例。修改前端后重新运行该命令加载新版本。
 - `npm run lab:seed` 补充缺失的演示任务，`npm run lab:down` 停止并移除本项目的测试容器及网络。
