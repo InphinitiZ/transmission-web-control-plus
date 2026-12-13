@@ -385,6 +385,8 @@ html, body {
 	grid-template-columns: minmax(100px, 22%) 1fr;
 	align-items: center;
 }
+.tracker-replace .tracker-consent { grid-template-columns: auto 1fr; gap: 6px; }
+.tracker-replace .tracker-consent[hidden] { display: none; }
 .tracker-replace input {
 	min-width: 0;
 	padding: 5px;
@@ -413,7 +415,7 @@ html, body {
 	margin-left: 6px;
 	cursor: pointer;
 }
-.tracker-actions button:disabled { cursor: wait; }
+.tracker-actions button:disabled { cursor: not-allowed; }
 #replaceTracker-button-ok:enabled {
 	background: #2063a6;
 	border: 1px solid #17518b;

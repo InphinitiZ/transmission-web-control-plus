@@ -989,6 +989,13 @@ var system = {
 	 */
 	getContentMenuWithKey: function(key, parent) {
 		switch (key) {
+			case "trackerTiers":
+				return {
+					id: key, text: system.lang.trackerTiers.title, iconCls: "icon-tracker-edit",
+					onclick: () => {
+						if (system.checkedRows.length === 1) transmission.trackerTiers.open(system.checkedRows[0].hashString);
+					}
+				};
 			case "pieceAvailability":
 				return {
 					id: key, text: system.lang.pieces.title, iconCls: "icon-search",
@@ -1142,6 +1149,7 @@ var system = {
 		if (caps.bandwidthGroups) actions.push("bandwidth");
 		if (caps.sequentialDownload) actions.push("sequential");
 		if (this.checkedRows.length === 1 && caps.pieceAvailability) actions.push("pieceAvailability");
+		if (this.checkedRows.length === 1 && caps.trackerTiers) actions.push("trackerTiers");
 		return actions;
 	},
 	checkTorrentRow: function() {
@@ -1629,6 +1637,7 @@ var system = {
 	connect: transmission.connectUI,
 	renderSession: function (result, isinit) {
 		system.serverConfig = result;
+		$("#torrent-servers-table").data("refreshButtons")?.();
 		if (system.checkedRows.length && system.selectionKeys !== system.selectionActions().join()) {
 			system.showCheckedInStatus();
 		}
@@ -2303,7 +2312,8 @@ var system = {
 			if (torrents[index].error != 0) {
 				status = "<span class='text-status-error'>" + status + "</span>";
 			} else if (torrents[index].warning) {
-				status = "<span class='text-status-warning' title='" + torrents[index].warning + "'>" + status + "</span>";
+				status = $("<span>", { class: "text-status-warning", title: transmission.trackerTiers.redact(torrents[index].warning) })
+					.text(status)[0].outerHTML;
 			}
 			var data = {};
 			data = $.extend(data, torrents[index]);
@@ -2457,12 +2467,12 @@ var system = {
 
 		if (torrent.warning) {
 			className = "iconlabel icon-warning-type1";
-			tip += "\n\n" + this.lang["public"]["text-info"] + ": " + torrent.warning;
+			tip += "\n\n" + this.lang["public"]["text-info"] + ": " + transmission.trackerTiers.redact(torrent.warning);
 		}
 
 		if (torrent.error != 0) {
 			className = "iconlabel icon-exclamation";
-			tip += "\n\n" + this.lang["public"]["text-info"] + ": " + torrent.errorString;
+			tip += "\n\n" + this.lang["public"]["text-info"] + ": " + transmission.trackerTiers.redact(torrent.errorString);
 		}
 
 
@@ -2663,10 +2673,7 @@ var system = {
 				if (!result?.length || transmission.torrents.all[id] !== torrent) return;
 				// Merge the currently returned value to the current torrent
 				jQuery.extend(torrent, result[0]);
-				if (system.currentTorrentId == 0 || system.currentTorrentId != id) {
-					system.clearTorrentAttribute();
-					return;
-				}
+				if (system.currentTorrentId != id) return;
 
 				torrent.completeSize = (torrent.totalSize - torrent.leftUntilDone);
 				if (("files" in torrent) && torrent.files.length > 0) {
@@ -2799,6 +2806,14 @@ var system = {
 					break;
 
 					// description
+				case "errorString":
+					value = transmission.trackerTiers.redact(value);
+					// fall through
+				case "name":
+				case "downloadDir":
+				case "creator":
+					system.panel.attribute.find("#torrent-attribute-value-" + key).text(value);
+					return;
 				case "comment":
 					value = system.replaceURI(value);
 					break;

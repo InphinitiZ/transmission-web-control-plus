@@ -15,6 +15,7 @@ export async function connect({ port, version, rpc, directory }) {
   });
   for (const file of ['index.html', 'index.mobile.html', 'tr-web-control/script/min/system.min.js',
     'tr-web-control/script/min/inspector.min.js', 'tr-web-control/script/min/pieces.min.js', 'tr-web-control/style/inspector.css',
+    'tr-web-control/script/min/tracker-tiers.min.js', 'tr-web-control/script/min/tracker-editor.min.js',
     'tr-web-control/script/min/sequential.min.js', 'tr-web-control/style/sequential.css',
     'tr-web-control/script/min/bandwidth.min.js', 'tr-web-control/template/dialog-bandwidth.html',
     'tr-web-control/script/min/refresh.min.js', 'tr-web-control/script/min/transmission.min.js',
@@ -66,14 +67,14 @@ function encode(value) {
   return Buffer.concat([Buffer.from(list ? 'l' : 'd'), ...items.map(encode), Buffer.from('e')]);
 }
 
-export function metainfo(name, reverse = false, announce = 'https://old.example.invalid/announce') {
+export function metainfo(name, reverse = false, announce = 'https://old.example.invalid/announce', isPrivate = true) {
   const tiers = [[announce], ['https://backup.example.invalid/announce']];
   if (reverse) tiers.reverse();
   return encode({
     announce: tiers[0][0],
     'announce-list': tiers,
     info: {
-      name, private: 1,
+      name, ...(isPrivate ? { private: 1 } : {}),
       files: ['one.txt', 'two.txt'].map(file => ({ length: 512, path: [file] })),
       'piece length': 16384,
       pieces: createHash('sha1').update(Buffer.alloc(1024)).digest(),

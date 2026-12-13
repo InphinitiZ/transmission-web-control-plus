@@ -588,7 +588,7 @@ transmission.torrents = {
 	// Preview from the daemon, not the filtered table. Only the closure keeps the URLs.
 	previewTrackerReplacement: async function(oldUrl, newUrl, rpcVersion) {
 		function validUrl(value) {
-			if (typeof value !== 'string' || /[\s\x00-\x1f\x7f]/.test(value) || !/^(https?|udp):\/\/[^/]/i.test(value)) {
+			if (typeof value !== 'string' || /[\s\x00-\x1f\x7f\\]/.test(value) || !/^(https?|udp):\/\/[^/]/i.test(value)) {
 				return false;
 			}
 			try {
@@ -639,25 +639,27 @@ transmission.torrents = {
 			return groups.length === received.length && groups.every((group, i) =>
 				group.length === received[i].length && others(group) === others(received[i]));
 		}
-		async function readOne(hash) {
-			const data = await request('torrent-get', { ids: [hash], fields: ['hashString', field] });
+		async function readOne(hash, isPrivate) {
+			const data = await request('torrent-get', { ids: [hash], fields: ['hashString', 'isPrivate', field] });
 			const row = data.torrents.find(item => item.hashString === hash);
-			return row ? list(row) : null;
+			return row && row.isPrivate === isPrivate ? list(row) : null;
 		}
 
-		const data = await request('torrent-get', { fields: ['id', 'name', 'hashString', field] });
+		const data = await request('torrent-get', { fields: ['id', 'name', 'hashString', 'isPrivate', field] });
 		const jobs = [];
 		for (const row of data.torrents) {
 			const before = list(row);
 			if (!before.some(item => address(item) === oldUrl)) continue;
 			if (!/^[0-9a-f]{40}$/i.test(row.hashString)) throw new Error('read');
-			jobs.push({ id: row.id, name: row.name, hash: row.hashString, before });
+			if (typeof row.isPrivate !== 'boolean') throw new Error('read');
+			jobs.push({ id: row.id, name: row.name, hash: row.hashString, isPrivate: row.isPrivate, before });
 		}
 
-		async function replace({ hash, before }) {
+		async function replace({ hash, before, isPrivate }, isPublicDefault) {
+			if (isPrivate && isPublicDefault) return 'protected';
 			if (before.some(item => address(item) === newUrl)) return 'duplicate';
 			if (modern && wouldMerge(before)) return 'conflict';
-			const current = await readOne(hash);
+			const current = await readOne(hash, isPrivate);
 			if (!current || JSON.stringify(current) !== JSON.stringify(before)) return 'changed';
 
 			const args = { ids: [hash] };
@@ -682,7 +684,7 @@ transmission.torrents = {
 			}
 			let after;
 			try {
-				after = await readOne(hash);
+				after = await readOne(hash, isPrivate);
 			} catch (_) {
 				return 'unverified';
 			}
@@ -697,10 +699,13 @@ transmission.torrents = {
 
 		let used = false;
 		return {
-			matches: jobs.map(({ id, name }) => ({ id, name })),
-			async apply(progress) {
+			matches: jobs.map(({ id, name, isPrivate }) => ({ id, name, isPrivate })),
+			async apply(progress, privateAcknowledged = false) {
 				if (used) throw new Error('expired');
+				const privateMatch = jobs.some(job => job.isPrivate);
+				if (privateMatch && privateAcknowledged !== true) throw new Error('consent');
 				used = true;
+				const isPublicDefault = modern && privateMatch && await transmission.trackerTiers.hasPublicDefault([newUrl]);
 				const results = [];
 				let next = 0;
 				async function worker() {
@@ -708,14 +713,14 @@ transmission.torrents = {
 						const job = jobs[next++];
 						let reason;
 						try {
-							reason = await replace(job);
+							reason = await replace(job, isPublicDefault);
 						} catch (_) {
 							reason = 'read';
 						}
-						const skipped = ['changed', 'duplicate', 'conflict'].includes(reason);
+						const skipped = ['changed', 'duplicate', 'conflict', 'protected'].includes(reason);
 						const succeeded = reason === 'success' || reason === 'reordered';
 						const status = skipped ? 'skipped' : succeeded ? 'success' : 'failed';
-						results.push({ id: job.id, name: job.name, status, reason });
+						results.push({ id: job.id, name: job.name, isPrivate: job.isPrivate, status, reason });
 						if (progress) progress(results.length);
 					}
 				}

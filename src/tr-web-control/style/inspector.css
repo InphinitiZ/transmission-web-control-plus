@@ -80,3 +80,36 @@
 	.tw-inspector select { font-size: 16px; }
 	.tw-inspector .inspect-body { padding: 12px; }
 }
+
+.tw-inspector button.inspect-primary:enabled { background: #12619f; color: white; border-color: #12619f; }
+.tw-inspector button.inspect-primary:enabled:hover { background: #0b4777; }
+.tier-kind { background: #e7f2fa; color: #27547a; border-radius: 4px; padding: 2px 8px; }
+.tier-group, .tier-columns > div {
+	border: 1px solid #c8dbed;
+	border-radius: 5px;
+	padding: 10px;
+	overflow-wrap: anywhere;
+}
+.tier-group + .tier-group { margin-top: 10px; }
+.tier-row { padding: 8px 0; border-top: 1px solid #dce7f1; }
+.tier-group > .inspect-line:first-child { padding-bottom: 8px; }
+.tier-row .inspect-name { min-width: min(210px, 100%); font-weight: 400; }
+.tier-columns { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tier-number { margin: 8px 0 2px; color: #476079; }
+.tier-form input {
+	width: 100%;
+	padding: 10px;
+	margin: 8px 0;
+	border: 1px solid #94b7db;
+	border-radius: 4px;
+	font-size: 16px;
+}
+.tier-form { overflow-wrap: anywhere; }
+.tier-consent { display: flex; gap: 6px; align-items: baseline; margin-top: 12px; cursor: pointer; }
+.tier-status { color: #096c55; }
+.tier-error { color: #a33319; }
+@media (max-width: 520px) {
+	.tier-columns { grid-template-columns: minmax(0, 1fr); }
+	.tier-row .inspect-line, .tier-group > .inspect-line > .inspect-line { gap: 5px; }
+	.tier-group button, .tier-group select { padding-inline: 7px; }
+}

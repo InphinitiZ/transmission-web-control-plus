@@ -62,9 +62,9 @@ export async function setup(t, fixture, mobile = false) {
   const open = () => page.goto(origin + '/transmission/web/index' + (mobile ? '.mobile' : '') + '.html?lang=zh-CN');
   const read = async () => (await rpc('torrent-get', { ids: hashes,
     fields: ['id', 'name', 'status', 'hashString', 'uploadLimited', 'uploadLimit', 'peer-limit', 'metadataPercentComplete'] })).torrents;
-  async function add() {
+  async function add({ announce, isPrivate } = {}) {
     const name = 'RC-' + randomUUID();
-    const row = (await rpc('torrent-add', { metainfo: metainfo(name), paused: true }))['torrent-added'];
+    const row = (await rpc('torrent-add', { metainfo: metainfo(name, false, announce, isPrivate), paused: true }))['torrent-added'];
     hashes.push(row.hashString);
     ids.push(row.id);
     return name;

@@ -26,6 +26,8 @@
 	<script type="text/javascript" src="tr-web-control/script/sequential.js"></script>
 	<script type="text/javascript" src="tr-web-control/script/inspector.js"></script>
 	<script type="text/javascript" src="tr-web-control/script/pieces.js"></script>
+	<script type="text/javascript" src="tr-web-control/script/tracker-tiers.js"></script>
+	<script type="text/javascript" src="tr-web-control/script/tracker-editor.js"></script>
 	<script type="text/javascript" src="tr-web-control/script/refresh.js"></script>
 	<script type="text/javascript" src="tr-web-control/script/system.mobile.js"></script>
 	<link rel="stylesheet" type="text/css" href="tr-web-control/style/rpc.css" />
@@ -150,6 +152,9 @@
 					</a>
 					<a data-role="button" data-inline="true" id="toolbar_recheck" href="#" onclick="system.changeSelectedTorrentStatus('verify',this);">
 						<span system-lang="toolbar.recheck"></span>
+					</a>
+					<a data-role="button" data-inline="true" id="toolbar_tiers" href="#" onclick="system.openTiers();return false;" style="display:none;">
+						<span system-lang="trackerTiers.title"></span>
 					</a>
 					<a data-role="button" data-inline="true" id="toolbar_pieces" href="#" onclick="system.openPieces();return false;" style="display:none;">
 						<span system-lang="pieces.title"></span>

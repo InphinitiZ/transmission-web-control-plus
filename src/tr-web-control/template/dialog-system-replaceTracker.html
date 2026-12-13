@@ -1,8 +1,9 @@
 <div class="tracker-replace">
 	<div class="tracker-tip"></div>
-	<label><span></span><input id="old-tracker-url" type="text" autocomplete="off" spellcheck="false"></label>
-	<label><span></span><input id="new-tracker-url" type="text" autocomplete="off" spellcheck="false"></label>
+	<label><span></span><input id="old-tracker-url" type="password" autocomplete="new-password" spellcheck="false"></label>
+	<label><span></span><input id="new-tracker-url" type="password" autocomplete="new-password" spellcheck="false"></label>
 	<div class="tracker-message" role="status" aria-live="polite"></div>
+	<label class="tracker-consent" hidden><input type="checkbox"><span></span></label>
 	<ul class="tracker-tasks"></ul>
 	<div class="tracker-actions">
 		<button type="button" id="replaceTracker-button-cancel"></button>
@@ -14,7 +15,13 @@
 	const strings = system.lang.dialog['system-replaceTracker'];
 	const ok = dialog.find('#replaceTracker-button-ok');
 	const cancel = dialog.find('#replaceTracker-button-cancel');
-	const inputs = dialog.find('input');
+	const inputs = dialog.find('input[type=password]');
+	const tiers = system.lang.trackerTiers;
+	const consent = dialog.find('.tracker-consent');
+	const check = consent.find('input');
+	consent.find('span').text(tiers.privateBatch);
+	const update = () => ok.prop('disabled', !consent.prop('hidden') && !check.prop('checked'));
+	check.on('change', update);
 	const message = dialog.find('.tracker-message');
 	const tasks = dialog.find('.tracker-tasks');
 	let batch = null;
@@ -26,7 +33,9 @@
 
 	function reset() {
 		batch = null;
-		ok.text(strings.preview);
+		consent.prop('hidden', true);
+		check.prop('checked', false);
+		ok.prop('disabled', false).text(strings.preview);
 		message.empty();
 		tasks.empty();
 	}
@@ -38,10 +47,10 @@
 		const fragment = document.createDocumentFragment();
 		for (const row of rows) {
 			const li = document.createElement('li');
-			li.textContent = '#' + row.id + '  ' + row.name;
+			li.textContent = (row.isPrivate ? '[' + tiers.private + '] ' : '') + '#' + row.id + '  ' + row.name;
 			if (row.reason) {
 				const detail = document.createElement('strong');
-				detail.textContent = strings[row.reason];
+				detail.textContent = strings[row.reason] || tiers[row.reason];
 				li.prepend(detail);
 			}
 			fragment.appendChild(li);
@@ -53,7 +62,7 @@
 		// A double click on Preview must never confirm the batch.
 		if (event.detail > 1 || dialog.data('replacing')) return;
 		dialog.data('replacing', true);
-		inputs.add(ok).add(cancel).prop('disabled', true);
+		inputs.add(check).add(ok).add(cancel).prop('disabled', true);
 		try {
 			const from = inputs.eq(0).val().trim();
 			const to = inputs.eq(1).val().trim();
@@ -71,6 +80,7 @@
 				batch = { from, to, ...preview };
 				message.text(strings.matches.replace('%n', count));
 				showTasks(batch.matches);
+				consent.prop('hidden', !batch.matches.some(row => row.isPrivate));
 				ok.text(strings.confirm.replace('%n', count));
 				return;
 			}
@@ -78,7 +88,7 @@
 			const total = batch.matches.length;
 			const progress = n => message.text(strings.progress + ' ' + n + ' / ' + total);
 			progress(0);
-			const results = await batch.apply(progress);
+			const results = await batch.apply(progress, check.prop('checked'));
 			reset();
 			inputs.val('');
 			const successful = results.filter(row => row.status === 'success');
@@ -92,7 +102,8 @@
 			message.text(error.message === 'invalid' ? strings.invalid : strings.read);
 		} finally {
 			dialog.data('replacing', false);
-			inputs.add(ok).add(cancel).prop('disabled', false);
+			inputs.add(check).add(ok).add(cancel).prop('disabled', false);
+			update();
 		}
 	});
 })($('#dialog-system-replaceTracker'));

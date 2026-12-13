@@ -39,7 +39,7 @@ test('all advertised languages and the torrent table definition are packaged', (
     assert.equal(strings.torrent.fields.sequential_download, strings.sequential.title);
     assert.equal(strings.torrent.fields.group, strings.bandwidth.title);
     assert.equal(strings.torrent.fields.serverLabels, strings.serverLabels.title);
-    for (const dialog of [s => s.dialog['system-replaceTracker'], s => s.serverLabels, s => s.bandwidth, s => s.sequential, s => s.selection, s => s.pieces]) {
+    for (const dialog of [s => s.dialog['system-replaceTracker'], s => s.serverLabels, s => s.bandwidth, s => s.sequential, s => s.selection, s => s.pieces, s => s.trackerTiers]) {
       for (const [key, value] of Object.entries(dialog(en))) {
         const localized = dialog(strings)[key];
         assert.ok(localized, language + ' ' + key);
@@ -62,7 +62,7 @@ for (const entry of ['index.html', 'index.mobile.html']) {
     t.after(() => window.close());
     const { document } = window;
     const desktop = entry === 'index.html';
-    for (const module of ['public', 'transmission', 'transmission.torrents', 'sequential', 'inspector', 'pieces', 'refresh', desktop ? 'system' : 'system.mobile']) {
+    for (const module of ['public', 'transmission', 'transmission.torrents', 'sequential', 'inspector', 'pieces', 'tracker-tiers', 'tracker-editor', 'refresh', desktop ? 'system' : 'system.mobile']) {
       assert.ok(document.querySelector(`script[src^="tr-web-control/script/min/${module}.min.js?v="]`), module);
     }
     if (!desktop) window.scrollTo = () => {}; // jsdom has no viewport.

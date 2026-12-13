@@ -74,6 +74,14 @@ for (const fixture of fixtures) {
       else await ok.click();
       await status(count ? '匹配 ' + count + ' 个任务' : '未找到符合条件');
       assert.equal(await tasks.count(), count);
+      const consent = page.locator('.tracker-consent input');
+      assert.equal(await consent.isVisible(), count > 0);
+      if (count) {
+        assert.ok(await ok.isDisabled());
+        assert.match(await tasks.first().innerText(), /私有种子/);
+        await consent.check();
+        assert.ok(await ok.isEnabled());
+      }
     }
     await page.goto(origin + '/transmission/web/index.html?lang=zh-CN');
     await page.locator('.tree-title').filter({ hasText: /全部 \(\d+\)/ }).first().click();

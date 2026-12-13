@@ -13,7 +13,7 @@ async function fixture(t, version = 17) {
     url: 'https://twc.invalid/transmission/web/', runScripts: 'outside-only',
   });
   t.after(() => window.close());
-  for (const file of ['jquery/jquery-1.12.4.min', 'transmission', 'transmission.torrents']) {
+  for (const file of ['jquery/jquery-1.12.4.min', 'transmission', 'transmission.torrents', 'tracker-tiers']) {
     window.eval(readFileSync('src/tr-web-control/script/' + file + '.js', 'utf8'));
   }
   const mock = mockTransport(window, 'src');
@@ -162,4 +162,29 @@ test('a moved tier, changed backup or missing readback cannot count as success',
     }
   };
   assert.equal((await (await preview()).apply())[0].reason, 'unverified');
+});
+
+test('private batches require consent, skip public defaults and recheck privacy before writing', async t => {
+  const { mock, preview, writes } = await fixture(t);
+  mock.rows[0].isPrivate = true;
+  const plan = await preview();
+  assert.equal(plan.matches[0].isPrivate, true);
+  await assert.rejects(plan.apply(), /consent/);
+  assert.equal(writes().length, 0);
+  mock.defaults = newURL;
+  mock.rows[1].isPrivate = true;
+  const result = await plan.apply(null, true);
+  assert.deepEqual(Array.from(result, row => row.reason).sort(), ['changed', 'protected']);
+  assert.equal(writes().length, 0);
+  mock.defaults = '';
+  const next = await preview();
+  assert.ok((await next.apply(null, true)).every(row => row.reason === 'success'));
+  assert.equal(writes().length, 2);
+});
+
+test('ambiguous privacy information never permits a batch replacement', async t => {
+  const { mock, preview, writes } = await fixture(t);
+  delete mock.rows[0].isPrivate;
+  await assert.rejects(preview(), /read/);
+  assert.equal(writes().length, 0);
 });

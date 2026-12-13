@@ -421,6 +421,10 @@
 					title = fields[key].field;
 				fields[key].title = title;
 				system.setFieldFormat(fields[key]);
+				if (["announce", "lastAnnounceResult"].includes(fields[key].field)) {
+					const format = fields[key].field === "announce" ? transmission.trackerTiers.mask : transmission.trackerTiers.redact;
+					fields[key].formatter = value => $("<span>").text(format(value)).html();
+				}
 			}
 			config.pageSize = system.config.pageSize;
 			config.columns = [fields];
@@ -476,11 +480,22 @@
 					}
 				}];
 
-			serverlist.data("buttons",buttons);
-			//system.debug("pager",pager);
-			pager.pagination({  
-				buttons:buttons
-			});
+			const groups = [{
+				id: "tracker-tiers-open", iconCls: "icon-tracker-edit",
+				text: system.lang.trackerTiers.title,
+				handler: () => {
+					const current = transmission.torrents.all[system.currentTorrentId];
+					if (current) transmission.trackerTiers.open(current.hashString);
+				}
+			}];
+			function refreshButtons() {
+				const actions = transmission.capabilities.trackerTiers ? groups : buttons;
+				if (serverlist.data("buttons") === actions) return;
+				serverlist.data("buttons", actions);
+				pager.pagination({ buttons: actions });
+			}
+			serverlist.data("refreshButtons", refreshButtons);
+			refreshButtons();
 		},"json");
 		
 		// 替换已选中的服务器地址
@@ -490,8 +505,8 @@
 
 			if (tracker)
 			{
-				var URL = prompt("Tracker:",tracker.announce);
-				if (URL!=""&&URL!=tracker.announce)
+				var URL = prompt(transmission.trackerTiers.mask(tracker.announce), "");
+				if (URL && URL != tracker.announce)
 				{
 					var icon = button.linkbutton("options").iconCls;
 					button.linkbutton({disabled:true,iconCls:"icon-loading"});

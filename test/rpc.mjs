@@ -13,7 +13,7 @@ function torrent(id, trackerId) {
     downloadedEver: 2048, uploadedEver: 0, error: 0, errorString: '',
     addedDate: 1700000000, doneDate: 0, activityDate: 1700000001, queuePosition: id,
     peersGettingFromUs: 0, peersSendingToUs: 1, recheckProgress: 0,
-    trackerList: 'https://tracker.example.invalid/announce\n',
+    isPrivate: false, trackerList: 'https://tracker.example.invalid/announce\n',
     trackers: [{ id: trackerId, tier: 0, announce: 'https://tracker.example.invalid/announce' }],
     trackerStats: [{
       id: trackerId, host: 'https://tracker.example.invalid',
@@ -32,7 +32,7 @@ export function mockTransport(window, directory) {
   function rpc({ method, arguments: args }) {
     switch (method) {
       case 'session-get':
-        return { 'download-dir': '/demo', 'rpc-version': mock.rpcVersion, version: '4.0.5', 'alt-speed-enabled': false };
+        return { 'default-trackers': mock.defaults || '', 'download-dir': '/demo', 'rpc-version': mock.rpcVersion, version: '4.0.5', 'alt-speed-enabled': false };
       case 'session-stats':
         return { activeTorrentCount: mock.rows.length, pausedTorrentCount: 0,
           torrentCount: mock.rows.length, downloadSpeed: 256, uploadSpeed: 0,

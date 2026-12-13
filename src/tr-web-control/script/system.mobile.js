@@ -122,6 +122,7 @@ var system = {
 	renderSession: function (result, isinit) {
 		system.serverConfig = result;
 		$("#toolbar_pieces").toggle(!!transmission.capabilities.pieceAvailability && this.control.torrentlist.find("input:checked").length === 1);
+		$("#toolbar_tiers").toggle(!!transmission.capabilities.trackerTiers && this.control.torrentlist.find("input:checked").length === 1);
 		$("#toolbar_sequential").toggle(!!transmission.capabilities.sequentialDownload);
 		if (result["alt-speed-enabled"] == true) {
 			$("#status_alt_speed").show();
@@ -352,7 +353,8 @@ var system = {
 			if (torrents[index].error != 0) {
 				status = "<span class='text-status-error'>" + status + "</span>";
 			} else if (torrents[index].warning) {
-				status = "<span class='text-status-warning' title='" + torrents[index].warning + "'>" + status + "</span>";
+				status = $("<span>", { class: "text-status-warning", title: transmission.trackerTiers.redact(torrents[index].warning) })
+					.text(status)[0].outerHTML;
 			}
 			var data = {
 				id: torrents[index].id,
@@ -477,12 +479,12 @@ var system = {
 
 		if (torrent.warning) {
 			className = "iconlabel icon-warning-type1";
-			tip += "\n\n" + this.lang["public"]["text-info"] + ": " + torrent.warning;
+			tip += "\n\n" + this.lang["public"]["text-info"] + ": " + transmission.trackerTiers.redact(torrent.warning);
 		}
 
 		if (torrent.error != 0) {
 			className = "iconlabel icon-exclamation";
-			tip += "\n\n" + this.lang["public"]["text-info"] + ": " + torrent.errorString;
+			tip += "\n\n" + this.lang["public"]["text-info"] + ": " + transmission.trackerTiers.redact(torrent.errorString);
 		}
 
 
@@ -525,6 +527,7 @@ var system = {
 		var checked = this.control.torrentlist.find("input:checked");
 		$("#torrent-checked-count").html(checked.length);
 		$("#toolbar_pieces").toggle(!!transmission.capabilities.pieceAvailability && checked.length === 1);
+		$("#toolbar_tiers").toggle(!!transmission.capabilities.trackerTiers && checked.length === 1);
 		if (checked.length > 0) {
 			this.torrentListChecked = true;
 			$("#torrent-toolbar").show();
@@ -627,6 +630,10 @@ var system = {
 				this.onGotoPage(this.currentDatas);
 			}
 		}
+	},
+	openTiers: function() {
+		const checked = this.control.torrentlist.find("input:checked");
+		if (checked.length === 1) transmission.trackerTiers.open(checked.data("hash"));
 	},
 	openPieces: function() {
 		const checked = this.control.torrentlist.find("input:checked");
