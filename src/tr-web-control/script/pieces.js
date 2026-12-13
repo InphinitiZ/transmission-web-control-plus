@@ -11,7 +11,8 @@
 			if (file?.length === 0) continue;
 			const start = file?.begin_piece;
 			const next = file?.end_piece;
-			if (typeof file?.name !== "string" || !Number.isSafeInteger(start) || !Number.isSafeInteger(next) ||
+			if (typeof file?.name !== "string" || !Number.isSafeInteger(file.length) || file.length < 0 ||
+				!Number.isSafeInteger(start) || !Number.isSafeInteger(next) ||
 				start < 0 || start >= next || start > end || start < end - 1 || next > count) return null;
 			ranges.push({ start, end: next, name: file.name, skipped: wanted?.[i] === false || wanted?.[i] === 0 });
 			end = next;
@@ -107,10 +108,21 @@
 					.text(value < 0 ? lang.owned : value ? lang.peers.replace("%n", value) : lang.absent).appendTo(tr);
 				if (data.filesAt) {
 					const cell = $("<td>").appendTo(tr);
-					for (const file of data.filesAt(i)) {
-						const item = $("<div dir='auto'>").text(file.name).appendTo(cell);
-						if (file.skipped) $("<small>").text(" " + lang.skipped).appendTo(item);
+					const files = data.filesAt(i);
+					let offset = 0;
+					function showFiles() {
+						cell.find("button").remove();
+						for (const file of files.slice(offset, offset + 10)) {
+							const item = $("<div dir='auto'>").text(file.name).appendTo(cell);
+							if (file.skipped) $("<small>").text(" " + lang.skipped).appendTo(item);
+						}
+						offset += 10;
+						if (offset < files.length) {
+							$("<button type='button'>").text(lang.moreFiles.replace("%n", files.length - offset))
+								.on("click", showFiles).appendTo(cell);
+						}
 					}
+					showFiles();
 				}
 			}
 		}

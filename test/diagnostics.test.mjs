@@ -70,6 +70,16 @@ for (const fixture of fixtures) {
       await refresh.click();
       await panel.getByText('没有符合条件的分片').waitFor();
       assert.equal(await panel.locator('.piece-map .absent').count(), 0);
+      if (fixture.rpc >= 18) {
+        mock = { ...mock, pieceCount: 1, availability: [0], files: Array.from({ length: 77 }, (_, i) =>
+          ({ name: 'part-' + i, length: 1, begin_piece: 0, end_piece: 1 })) };
+        await refresh.click();
+        const more = rows.locator('button');
+        await more.waitFor();
+        assert.equal(await rows.locator('div').count(), 10);
+        await more.click();
+        assert.equal(await rows.locator('div').count(), 20);
+      }
       mock = { ...mock, metadataPercentComplete: 0, pieceCount: 0, availability: [] };
       await refresh.click();
       await panel.getByText(/等待种子元数据/).waitFor();
@@ -311,3 +321,29 @@ for (const fixture of fixtures) {
     assert.equal(writes.length, 1);
   });
 }
+
+test('large tracker lists only expand the active destination menu in ' + engine, async t => {
+  const { page, open, ids, add, hashes, state } = await setup(t, isolated(fixtures[1]));
+  const name = await add();
+  const trackerList = Array.from({ length: 180 }, (_, i) => 'https://tracker' + i + '.invalid/announce').join('\n\n');
+  state.intercept = (method, args) => {
+    if (method === 'torrent-get' && args.fields.includes('trackerList')) {
+      return success({ torrents: [{ hashString: hashes[0], name, trackerList, isPrivate: false, metadataPercentComplete: 1 }] });
+    }
+  };
+  await selectTorrent(page, open, false, ids[0], name);
+  await page.locator('#selection-summary [data-action=trackerTiers]').click();
+  const panel = page.locator('#inspector-trackerTiers');
+  const pickers = panel.locator('.tier-row select');
+  await pickers.nth(179).waitFor({ state: 'attached' });
+  assert.equal(await panel.locator('option').count(), 180);
+  await pickers.nth(7).focus();
+  assert.equal(await pickers.nth(7).locator('option').count(), 180);
+  await pickers.nth(160).focus();
+  assert.equal(await panel.locator('option').count(), 359);
+  await pickers.nth(160).selectOption('0');
+  assert.equal(await panel.locator('.tier-group').count(), 179);
+  assert.match(await panel.locator('.tier-group').first().innerText(), /tracker160\.invalid/);
+  await panel.locator('.inspect-close').click();
+  assert.ok(!state.calls.includes('torrent-set'));
+});

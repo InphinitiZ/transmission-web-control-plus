@@ -25,6 +25,7 @@
 		"note": "Only connected peers are counted. Sources may change.",
 		"paused": "Paused. A lack of connected peers does not mean the pieces are permanently unavailable.",
 		"combined": "Each cell shows the least available piece in its range.",
+		"moreFiles": "Show more (%n left)",
 		"noFiles": "File ranges require Transmission 4.1 or later and valid file metadata."
 	},
 	"trackerTiers": {

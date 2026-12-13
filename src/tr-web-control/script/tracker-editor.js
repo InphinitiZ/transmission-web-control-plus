@@ -125,7 +125,10 @@
 		function draw() {
 			clear();
 			labels.clear();
-			for (const url of original.tiers.flat()) label(url);
+			for (const url of original.tiers.flat()) {
+				if (!labels.has(url)) labels.set(url, labels.size + 1);
+			}
+			let activePicker;
 			if (!draft.length) $("<div>").text(lang.empty).appendTo(editor);
 			draft.forEach((urls, i) => {
 				const section = $("<section class='tier-group'>").appendTo(editor);
@@ -140,12 +143,29 @@
 				button(tools, "removeGroup", () => change(groups => groups.splice(i, 1)));
 				urls.forEach((url, j) => {
 					const row = $("<div class='inspect-line tier-row'>").appendTo(section);
-					$("<span class='inspect-name'>").text(label(url)).appendTo(row);
+					const address = label(url);
+					$("<span class='inspect-name'>").text(address).appendTo(row);
 					const controls = $("<div class='inspect-line'>").appendTo(row);
-					const picker = $("<select>").attr("aria-label", lang.move + " " + label(url)).appendTo(controls);
-					draft.forEach((_, n) => $("<option>").val(n).text(tierName(n)).appendTo(picker));
-					if (urls.length > 1) $("<option>").val(draft.length).text(lang.newGroup).appendTo(picker);
-					picker.val(i).prop("disabled", picker.children().length < 2).on("change", () => {
+					const picker = $("<select>").attr("aria-label", lang.move + " " + address).appendTo(controls);
+					function populate() {
+						if (activePicker?.element === picker) return;
+						if (activePicker) activePicker.collapse();
+						const choices = draft.map((_, n) => new Option(tierName(n), n));
+						if (urls.length > 1) choices.push(new Option(lang.newGroup, draft.length));
+						picker[0].replaceChildren(...choices);
+						picker.val(i);
+					}
+					// Avoid constructing one complete set of options per URL for
+					// torrents with long announce lists. Include keyboard focus.
+					if (draft.length > 16) {
+						const collapse = () => picker[0].replaceChildren(new Option(tierName(i), i));
+						collapse();
+						picker.on("pointerdown focus", () => {
+							populate();
+							activePicker = { element: picker, collapse };
+						});
+					} else populate();
+					picker.prop("disabled", draft.length === 1 && urls.length === 1).on("change", () => {
 						const target = Number(picker.val());
 						picker.val(i);
 						change(groups => {
