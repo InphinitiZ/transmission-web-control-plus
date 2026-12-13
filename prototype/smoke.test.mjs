@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict'
+import test, { before, after } from 'node:test'
+import { chromium } from 'playwright-core'
+
+const url = new URL('../artifacts/prototype/index.html', import.meta.url).href
+let browser
+before(async () => {
+  browser = await chromium.launch({ channel: 'chrome' })
+})
+after(async () => browser?.close())
+
+async function demo(t, width = 1366, height = 820) {
+  const page = await browser.newPage({ viewport: { width, height }, locale: 'zh-CN' })
+  page.setDefaultTimeout(4000)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('request', (req) => {
+    if (req.url() !== url) errors.push(req.url())
+  })
+  await page.route(/^https?:/, (route) => route.abort())
+  t.after(async () => {
+    await page.close()
+    assert.deepEqual(errors, [])
+  })
+  await page.goto(url)
+  await page.locator('.task').first().waitFor()
+  const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  return { page, click, rows: page.locator('.task'), count: page.locator('.count') }
+}
+
+test('offline file, server filters, search, ordering and page selection', async (t) => {
+  const { page, click, rows, count } = await demo(t)
+  assert.equal(await count.textContent(), '24')
+  assert.equal(await rows.count(), 20)
+  await click('下一页')
+  assert.equal(await rows.count(), 4)
+  await page.getByLabel('全选当前页').check()
+  await click('上一页')
+  await rows.first().getByRole('checkbox').check()
+  assert.match(await page.locator('.selection').textContent(), /5/)
+  await page.locator('.sidebar nav>button').nth(1).click()
+  assert.equal(await rows.count(), 5)
+  assert.equal(await page.locator('.selection').count(), 0)
+  await click('大小')
+  assert.match(await rows.first().textContent(), /FLAC/)
+  await click('大小')
+  assert.match(await rows.first().textContent(), /Planet Earth/)
+  await page.keyboard.press('/')
+  await page.getByLabel('搜索任务').fill('ubuntu')
+  assert.equal(await rows.count(), 1)
+  await page.getByLabel('搜索任务').fill('no such title')
+  await click('清除筛选')
+  await page.locator('.site').first().click()
+  assert.equal(await count.textContent(), '8')
+  await click('筛选')
+  await click('已完成')
+  assert.equal(
+    await rows.locator('.done-cell').evaluateAll((els) => els.every((el) => el.textContent === '100%')),
+    true,
+  )
+})
+
+test('batch changes, dialog cancellation, task details and selection reconciliation', async (t) => {
+  const { page, click, rows, count } = await demo(t)
+  const first = rows.first()
+  await first.getByRole('checkbox').check()
+  await rows.nth(1).getByRole('checkbox').check()
+  await click('暂停')
+  assert.equal(await page.locator('.checked.paused').count(), 2)
+  await click('开始')
+  assert.equal(await page.locator('.checked.downloading').count(), 2)
+  await click('移除')
+  await click('取消')
+  assert.equal(await count.textContent(), '24')
+  await click('清空选择')
+  await first.locator('.name-cell button').click()
+  assert.match(await page.locator('dialog').innerText(), /Ubuntu/)
+  await page.locator('dialog').getByText('暂停', { exact: true }).click()
+  await first.locator('.last-cell button').click()
+  await page.locator('.row-menu .danger').click()
+  await click('确认移除')
+  assert.equal(await count.textContent(), '23')
+  assert.doesNotMatch(await first.textContent(), /Ubuntu/)
+  await click('偏好设置')
+  await click('恢复初始模拟数据')
+  assert.equal(await count.textContent(), '24')
+})
+
+test('local-only additions, labels, display preferences and reload', async (t) => {
+  const { page, click, rows, count } = await demo(t)
+  await click('新建标签')
+  await page.getByPlaceholder('例如：纪录片').fill('未归档')
+  await click('创建')
+  await click('添加任务')
+  await page.getByPlaceholder(/输入示例名称/).fill('magnet:?xt=urn:btih:012345&dn=New%20Example')
+  await page.locator('dialog select').selectOption({ label: '未归档' })
+  await page.locator('dialog input[type=checkbox]').uncheck()
+  await page.locator('dialog button[type=submit]').click()
+  await page.locator('nav button').filter({ hasText: '未归档' }).click()
+  assert.equal(await count.textContent(), '1')
+  assert.match(await rows.first().textContent(), /New Example.*已暂停/)
+  await rows.first().getByRole('checkbox').check()
+  await click('设置标签')
+  await page.locator('dialog select').selectOption({ label: '剧集' })
+  await click('保存')
+  assert.equal(await count.textContent(), '0')
+  assert.equal(await page.locator('.selection').count(), 0)
+  await click('清除筛选')
+  await click('列设置')
+  await page.locator('.popup label').filter({ hasText: '大小' }).click()
+  assert.equal(await page.locator('.size-cell').count(), 0)
+  await page.keyboard.press('Escape')
+  await click('切换深色模式')
+  await page.reload()
+  await page.locator('.dark .task').first().waitFor()
+  assert.equal(await count.textContent(), '24')
+  await click('切换浅色模式')
+})
+
+test('mobile navigation, search and layout without horizontal scrolling', async (t) => {
+  const { page, click, rows } = await demo(t, 390, 844)
+  await click('切换侧栏')
+  await page.locator('nav button').filter({ hasText: '已暂停' }).click()
+  assert.equal(await rows.count(), 4)
+  await click('展开搜索')
+  await page.getByLabel('搜索任务').fill('Fedora')
+  assert.equal(await rows.count(), 1)
+  await click('清除搜索')
+  await page.getByLabel('全选当前页').check()
+  for (const width of [320, 375, 390, 760, 768, 962, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    const overflow = await page
+      .locator('main,.top,.toolbar,.list,.list-footer')
+      .evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.className))
+    assert.deepEqual(overflow, [], String(width))
+  }
+})
+
+test('time advances only running jobs and finished downloads begin seeding', async (t) => {
+  const { page, rows, click } = await demo(t)
+  await page.clock.install()
+  await page.reload()
+  const first = rows.first()
+  const pct = () => first.locator('.done-cell span').textContent()
+  const original = await pct()
+  await page.clock.runFor(6000)
+  assert.notEqual(await pct(), original)
+  await first.getByRole('checkbox').check()
+  await click('暂停')
+  const paused = await pct()
+  await page.clock.runFor(30000)
+  assert.equal(await pct(), paused)
+  await click('开始')
+  await page.clock.runFor(300000)
+  assert.equal(await pct(), '100%')
+  assert.equal(await first.locator('.status-pill').textContent(), '做种中')
+  assert.equal(await first.locator('.down-cell').textContent(), '—')
+})
