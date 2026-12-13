@@ -10,6 +10,7 @@
 | `npm run build` | 在临时目录构建，成功后替换 `dist/`。入口脚本与样式使用文件内容的 SHA-256 前 12 位更新缓存参数。 |
 | `npm run test:dist` | 独立构建第二份静态包，比较文件清单与哈希，检查语言包、表格定义和入口资源，并在 jsdom 内渲染两端的任务列表。 |
 | `npm run check` | 按上述顺序运行全部步骤。 |
+| `npm run bench` | 单独构建并在本机 Chrome 运行[大任务列表性能基准](PERFORMANCE.md)。使用模拟 RPC，不需要 Transmission 或 Docker。 |
 
 ## 修改和调试
 
