@@ -1,6 +1,17 @@
 # 更新日志
 ## [English](CHANGELOG-EN.md)
 
+## 2026-12-13 · Plus v1.9.0
+
+[下载正式版](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.9.0) · [安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.9.0/release/INSTALL.md)
+
+- 桌面和移动端单选任务后可查看「分片来源」。Transmission 4.0 起可筛选当前缺少来源的分片，4.1 起还能查看对应文件，包括跨文件的分片和未选下载的文件。
+- Transmission 4.0 起可在桌面和移动端编辑单个任务的 Tracker 分组，调整组序、移动地址、撤销编辑和预览差异。保存前复核任务，保存后回读。分组列表和预览隐藏路径及密钥。
+- 私有种子新增或批量替换 Tracker 地址时需要额外确认。4.x 上会检查服务端默认列表，防止把其中的公共地址写入私有种子。清空分组也需确认。
+- 修复桌面端测试端口时自动保存输入值的问题。4.1 起可以分别或同时测试 IPv4 和 IPv6，设置 TCP、µTP 的优先顺序或只使用一种协议。4.0 保留单次端口测试和 µTP 开关。
+
+测试使用服务端当前监听端口，会联系外部检测服务。连接中断或服务无响应时显示结果未知。升级后请强制刷新，回退网页会保留已提交到服务端的修改。
+
 ## 2026-12-13 · Plus v1.8.0
 
 [下载正式版](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.8.0) · [安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.8.0/release/INSTALL.md)

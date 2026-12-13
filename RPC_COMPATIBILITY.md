@@ -1,6 +1,6 @@
 # Transmission RPC 功能对照
 
-对照版本为 Transmission **4.1.5**、[上游 v1.6.1-update1](https://github.com/ronggang/transmission-web-control/releases/tag/v1.6.1-update1) 和 [Plus v1.8.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.8.0)。2026-12-13 更新。下表区分上游与 Plus 正式版，未发布的工作见[后续开发与验收](#后续开发与验收)。
+对照版本为 Transmission **4.1.5**、[上游 v1.6.1-update1](https://github.com/ronggang/transmission-web-control/releases/tag/v1.6.1-update1) 和 [Plus v1.9.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.9.0)。2026-12-13 更新。下表区分上游与 Plus 正式版，未发布的工作见[后续开发与验收](#后续开发与验收)。
 
 - [官方 RPC 规范](https://github.com/transmission/transmission/blob/4.1.5/docs/rpc-spec.md)第 3、4 节定义 24 个方法，第 5 节记录历次变更。下表采用新版命名。旧请求使用 `torrent-get`、`hashString` 等名称，不能简单地替换连接符。
 - [原作者说明](https://github.com/ronggang/transmission-web-control/wiki/Home-CN)给出的最低版本为 2.40。1.6.1 系列发布于 2020 年 9 月，当时 3.00 已经发布。最低要求不代表支持此后增加的全部功能。
@@ -21,24 +21,24 @@
 
 ## 24 个方法
 
-| 方法 | 1.6.1 | Plus 1.8.0 | 功能与边界 |
+| 方法 | 1.6.1 | Plus 1.9.0 | 功能与边界 |
 | --- | --- | --- | --- |
 | `torrent_start` | 已接入 | 已接入 | 启动已选任务，遵守下载和做种队列。 |
 | `torrent_start_now` | 未接入 | 未接入 | 忽略队列立即启动，应与普通启动分开。 |
 | `torrent_stop` | 已接入 | 已接入 | 暂停任务。 |
 | `torrent_verify` | 已接入 | 已接入 | 重新校验本地数据。 |
 | `torrent_reannounce` | 已接入 | 已接入 | 请求重新向 Tracker 汇报。 |
-| `torrent_get` | 部分 | 部分 | 列表、详情、文件、Peer、Tracker，Plus 增加断线后的全量同步，按服务端能力读取标签、带宽分组与顺序下载。未使用表格响应。 |
-| `torrent_set` | 部分 | 部分 | 文件选择、优先级、任务限速、做种条件和 Tracker。Plus 还可批量修改标签、带宽分组与顺序下载，写入后回读。 |
+| `torrent_get` | 部分 | 部分 | 列表、详情、文件、Peer、Tracker，Plus 增加断线后的全量同步，按服务端能力读取标签、带宽分组与顺序下载。单选任务可查询分片来源和 Tracker 分组。未使用表格响应。 |
+| `torrent_set` | 部分 | 部分 | 文件选择、优先级、任务限速、做种条件和 Tracker。Plus 支持单任务 Tracker 分组和批量修改标签、带宽组及顺序下载，写入后回读。 |
 | `torrent_add` | 部分 | 部分 | URL、磁力链接、种子文件、保存目录、暂停和重复任务。Plus 可在添加时指定原生标签或顺序下载选项。 |
 | `torrent_remove` | 已接入 | 已接入 | 区分移除任务与同时删除数据。 |
 | `torrent_set_location` | 已接入 | 已接入 | 指定目录，可选择移动文件。 |
 | `torrent_rename_path` | 已接入 | 已接入 | 任务内路径改名。 |
 | `session_get` | 部分 | 部分 | 获取配置，未使用 `fields` 精简响应。 |
-| `session_set` | 部分 | 部分 | 目录、队列、限速、网络等。Plus 可设置新任务的顺序下载默认值。 |
+| `session_set` | 部分 | 部分 | 目录、队列、限速、网络等。Plus 可设置新任务的顺序下载默认值及 TCP、µTP 偏好。 |
 | `session_stats` | 已接入 | 已接入 | 会话和累计统计，列表速度与数量。 |
 | `blocklist_update` | 已接入 | 已接入 | 更新屏蔽列表。 |
-| `port_test` | 部分 | 部分 | 现有单次测试，未区分 IPv4 与 IPv6。 |
+| `port_test` | 部分 | 已接入 | Plus 在 4.1 起支持分别或同时测试 IPv4、IPv6。旧版保留单次测试。只测试当前端口，不写入配置。 |
 | `session_close` | 仅封装 | 仅封装 | 有 `closeSession` 方法，未找到用户入口。这会关闭守护进程。 |
 | `queue_move_top` | 已接入 | 已接入 | 队首。 |
 | `queue_move_up` | 已接入 | 已接入 | 上移。 |
@@ -56,25 +56,33 @@
 | --- | --- | --- |
 | 选择与刷新 | `ids`、`fields`、`recently-active`、`removed`，Plus 恢复后全量同步 | `format=table` 可减少重复键。需先实测耗时和体积。重启后数字 ID 可能变化，跨请求修改用任务哈希。 |
 | 进度和详情 | 名称、状态、目录、大小、已传输量、速度、分享率、`percent_done`、检查进度、错误与日期 | 区分所选文件与整种完成率 `percent_complete`。补充 `edit_date`、`eta_idle`、`is_stalled`、`file_count`、`primary_mime_type` 等。 |
-| 分片和文件 | `pieces`、`piece_count`、`piece_size`、`files`、`file_stats`、勾选和优先级 | `availability` 表示各片来源数，-1 表示本机已有。4.1 增加 `files.begin_piece/end_piece`。兼容 `wanted` 的 0/1 和布尔数组。 |
+| 分片和文件 | 两版都有本地进度、文件勾选和优先级。Plus 单选任务时可查 `availability` 和 `wanted`，4.1 起可定位到文件 | -1 表示本地已有，0 表示当前没有来源，正数是拥有该分片的已连接节点数。`files.begin_piece` 包含起点，`end_piece` 不含终点。 |
 | 用户标签 | 浏览器按哈希保存 `labelMaps`，值是本地标签索引。Plus 另支持原生标签和迁移预览 | 原生 `labels` 是字符串数组。3.00 支持读写已有任务，4.0 支持加种时写入。不能把本地编号发送给服务端。 |
 | 带宽和做种 | 全局、备用时段、单任务上下行开关与限额、连接数、分享率、空闲时长。Plus 另支持带宽分组 | `group` 是任务所属的共享带宽组。组内任务合用上限。组名、`honors_session_limits`、`speed_limit_up/down` 和各自开关需独立回读。 |
 | 顺序下载 | Plus 支持会话默认值、加种选项与单任务开关 | 4.1 的 `sequential_download` 可以设会话默认值、加种参数和单任务值。Plus 暂不支持 `sequential_download_from_piece`。 |
-| Tracker 修改 | 单项增删改仍用旧字段。Plus 在 4.x 批量替换时使用 `trackerList`，旧版按真实 ID 修改 | 完整分组编辑应使用 `tracker_list`，空行分隔层级。旧 `tracker_add/remove/replace` 已弃用。`default_trackers` 面向公开种子，勿批量套用到私有任务。 |
+| Tracker 修改 | Plus 连接 4.x 时使用 `trackerList` 编辑当前种子的分组，批量替换时保留层级。旧版本用 `trackerAdd`、`trackerRemove` 和按实际 ID 写入的 `trackerReplace` | 编辑时区分 `isPrivate`，私有种子新增地址与服务端 `default-trackers` 核对。不能靠默认列表识别所有公共站点。 |
 | Tracker 和 Peer 信息 | 汇报状态、做种/下载人数、Peer 地址、客户端、速度等 | 站点名 `sitename`、`downloader_count`、Peer 累计流量与状态可进一步展示。区别 `download_count` 和 `downloader_count`。`manual_announce_time` 已弃用。 |
 | 目录和加种 | `filename` 或 `metainfo`、`paused`、下载目录、文件重命名、重复提示、`free_space.size_bytes` | 补 `total_size`。不要再依赖已移除的 `/upload`。加种时的文件和优先级参数要与添加后的 `torrent_set` 区分。 |
 | 自动化 | 下载完成事件 `script_torrent_done_*` | 4.0 增加任务添加 `script_torrent_added_*`、做种结束 `script_torrent_done_seeding_*`。仅在目标实例允许时提供配置。 |
-| 网络设置 | DHT、PEX、LPD、端口映射、屏蔽列表、加密、µTP 开关 | 4.1 推荐 `preferred_transports`，替代旧 TCP/µTP 开关。`port_test.ip_protocol` 可分别指定两种 IP 协议。 |
+| 网络设置 | DHT、PEX、LPD、端口映射、屏蔽列表、加密和 µTP 开关。Plus 在 Transmission 4.1 及以上版本支持 `preferred_transports`、`port_test.ip_protocol` | 端口测试由守护进程发起，外部检测服务不可达、协议不符或结果无效时显示未知。 |
 | 服务配置与统计 | 默认目录、未完成目录、队列、缓存、限速和统计 | 新协议 `cache_size_mib` 和加密值 `allowed` 要显式映射。保留会话与累计统计的单位差异。 |
 | 协议和错误 | 旧 `method/arguments/result` 请求，Plus 处理 409、认证失败、断线和业务错误 | JSON-RPC 2.0 需处理 `id/params/result/error` 和字段改名。先对照只读结果。写请求超时后先回读，禁止跨协议自动重放。 |
 
 BitTorrent v2、混合种子、IPv6 Tracker 支持及下载引擎优化属于守护进程。单独记录 UI 能展示或配置的部分，不把内核支持计为网页操作已完成。
 
+## Plus 1.9.0 正式版
+
+[分片来源](DEVELOPMENT.md#分片来源)通过 `torrent-get` 只读取选中的任务。RPC 17 起使用 `availability`，RPC 18 起读取 `files` 确定每个分片覆盖的文件，兼容 `wanted` 的数字和布尔数组。普通列表轮询不请求完整来源数组。映射信息缺失时仍能显示有效的分片统计。
+
+[Tracker 分组](DEVELOPMENT.md#tracker-分组)从 RPC 17 起读取和写入当前任务的 `trackerList`。空行分组，换行分隔组内地址。公开任务的 `trackerStats` 可能包含服务端默认地址，不能据此生成写入列表。私有种子新增地址需确认，清空全部分组也需确认。按哈希查找并复核原列表，写入后核对组序与组内地址，单独报告服务端的组内重排。
+
+[网络诊断](DEVELOPMENT.md#网络诊断)在测试前后读取 `peer-port`。RPC 17 使用 `port-test` 空参数。RPC 18 起按 `ip_protocol` 分别请求 `ipv4` 和 `ipv6`，同时核对返回协议与布尔结果。旧协议的 `preferred_transports` 也使用下划线。只有用户明确修改设置并保存时才写入有序协议数组，避免同时提交旧开关。
+
 ## Plus 1.8.0 正式版
 
 **服务端标签**。桌面端可管理已有任务的服务端标签，支持查看、筛选、统计、配色、批量增减和预览后合并本地标签。从 RPC 17 起，桌面端与移动端添加任务时都能指定标签。单独使用 `serverLabels` 存放字符串，保留浏览器原有的 `labels` 列。按 RPC 整数与可用的语义版本取共同支持的能力。JSON-RPC 2.0 目前只识别版本，客户端继续使用旧协议。详见[试用步骤](DEVELOPMENT.md#服务端标签)。
 
-**[带宽分组](DEVELOPMENT.md#带宽分组)**。RPC 17 起，列表的 `torrent-get` 一并读取 `group`，打开管理窗口才调用 `group-get` 取得包含空组的完整列表。旧协议用 `group-set` 写入 `name` 和变动的 `speed-limit-up`、`speed-limit-down`、对应的 `-enabled` 开关及 `honorsSessionLimits`。任务分配只发送 `torrent-set` 的哈希列表和 `group`，空字符串表示移出。保存分组与分配任务分开执行，均复核并回读。上方的方法表仍以已发布的 1.7.0 为基准。
+**[带宽分组](DEVELOPMENT.md#带宽分组)**。RPC 17 起，列表的 `torrent-get` 一并读取 `group`，打开管理窗口才调用 `group-get` 取得包含空组的完整列表。旧协议用 `group-set` 写入 `name` 和变动的 `speed-limit-up`、`speed-limit-down`、对应的 `-enabled` 开关及 `honorsSessionLimits`。任务分配只发送 `torrent-set` 的哈希列表和 `group`，空字符串表示移出。保存分组与分配任务分开执行，均复核并回读。
 
 **[顺序下载](DEVELOPMENT.md#顺序下载)**。符合 [4.1 的 RPC 版本要求](https://github.com/transmission/transmission/blob/4.1.5/docs/rpc-spec.md)时，桌面和移动端列表请求 `sequential_download`。4.1.5 在旧协议下也使用这个下划线字段名。桌面端的 `session-set` 修改新任务的默认值。`torrent-add` 只在明确选择开启或关闭时发送布尔值，跟随默认时省略字段。已有任务的 `torrent-set` 只发送需要变更的哈希和开关。暂不写 `sequential_download_from_piece`。
 
@@ -84,7 +92,6 @@ BitTorrent v2、混合种子、IPv6 Tracker 支持及下载引擎优化属于守
 
 | 优先级 | 工作 | 通过标准 |
 | --- | --- | --- |
-| 1.9 | Tracker、分片与高级配置 | 区分公开与私有任务，验证层级、可用性图例和端口测试结果。 |
 | 1.10 | JSON-RPC 2.0、性能 | 比较两种协议的列表和详情结果，在混合版本下验证会话续期、错误与无重复写入。记录大批量任务下的请求体积、刷新时间和内存。 |
 
 ## 复核方法
@@ -97,6 +104,8 @@ BitTorrent v2、混合种子、IPv6 Tracker 支持及下载引擎优化属于守
 2026-12-12 在隔离环境完成只读核对。4.0.5 和 4.1.5 的旧协议均返回原生标签、带宽组、Tracker 分组文本和分片可用性，均可调用带宽组查询。4.1.5 还以 JSON-RPC 2.0 成功读取顺序下载、传输偏好与分片区间。这个结果只说明守护进程提供相应字段。2.x 与 3.00 尚无真机结果。
 
 2026-12-13 在 Transmission 4.0.5 和 4.1.5 的隔离实例中完成 [Plus 1.8.0 回归测试](DEVELOPMENT_PLAN.md#180-正式版验证--2026-12-13)。两套实例均验证标签和带宽分组。4.1.5 验证顺序下载读写，4.0.5 验证隐藏入口且不发送不支持的字段。2.x 和 3.00 仅有模拟测试。
+
+2026-12-13 在相同版本的隔离实例上验证 [Plus 1.9.0](DEVELOPMENT_PLAN.md#190-正式版验证--2026-12-13) 的分片映射、分组保存、私有种子保护和网络设置。隔离网络验证了检测服务无响应时的处理，开放和关闭结果通过模拟返回值测试。
 
 ## 附录 · 字段索引与版本检查
 

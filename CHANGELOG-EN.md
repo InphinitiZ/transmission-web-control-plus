@@ -1,5 +1,16 @@
 # ChangeLog
 
+## 2026-12-13 · Plus v1.9.0
+
+[Download v1.9.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.9.0) · [Installation and rollback (Chinese)](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.9.0/release/INSTALL.md)
+
+- Select one torrent on desktop or mobile to inspect piece availability. Transmission 4.0 and later can show which missing pieces have no connected source. Transmission 4.1 also maps them to files, including shared pieces and skipped files.
+- Edit tracker tiers on desktop and mobile with Transmission 4.0 and later. Move addresses between tiers, reorder groups, undo edits and preview changes. The editor masks paths and keys, checks for concurrent changes and verifies the saved list.
+- Confirm new tracker addresses and batch replacements for private torrents. On Transmission 4.x, Plus checks new addresses against the server's public defaults. Clearing every tier requires confirmation.
+- Fix an implicit settings write during desktop port tests. Transmission 4.1 supports IPv4 and IPv6 tests together or separately, plus TCP and µTP preferences. Transmission 4.0 retains a single test and the µTP switch.
+
+Tests contact an external service using the current listening port. Failed checks leave the port status unknown. Force a browser refresh after upgrading. Rolling back the Web UI preserves changes already saved on the server.
+
 ## 2026-12-13 · Plus v1.8.0
 
 [Download v1.8.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.8.0) · [Installation and rollback (Chinese)](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.8.0/release/INSTALL.md)

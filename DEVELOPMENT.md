@@ -6,15 +6,15 @@
 
 | 命令 | 验证内容 |
 | --- | --- |
-| `npm test` | 加载未压缩源码，检查 RPC 会话协商、过期重试、首次加载、增量刷新、任务移除、目录分组、服务端标签、带宽分组、顺序下载与 Tracker 替换。 |
+| `npm test` | 加载未压缩源码，检查 RPC 会话协商、过期重试、首次加载、增量刷新、任务移除、目录分组、服务端标签、带宽分组、顺序下载、分片来源、Tracker 分组与替换、端口测试和传输偏好。 |
 | `npm run build` | 在临时目录构建，成功后替换 `dist/`。入口脚本与样式使用文件内容的 SHA-256 前 12 位更新缓存参数。 |
 | `npm run test:dist` | 独立构建第二份静态包，比较文件清单与哈希，检查语言包、表格定义和入口资源，并在 jsdom 内渲染两端的任务列表。 |
 | `npm run check` | 按上述顺序运行全部步骤。 |
 
 ## 修改和调试
 
-1. 将回归用例放在 `test/source.test.mjs`、`test/tracker.test.mjs`、`test/bandwidth.test.mjs` 或 `test/dist.test.mjs`，先让它在旧行为下失败。模拟 RPC 定义在 `test/rpc.mjs`，仅使用虚构的地址和数据。未注册的 RPC 方法会让测试失败。
-2. 修改 `src/tr-web-control/script/` 中的源码。构建会重新生成 `public`、`transmission`、`transmission.torrents`、`bandwidth`、`sequential`、`refresh`、`system`、`system.mobile` 的压缩文件。请勿手工编辑 `dist/` 或 `src/.../script/min/`。
+1. 将回归用例放在 `test/source.test.mjs`、`test/tracker.test.mjs`、`test/bandwidth.test.mjs`、`test/pieces.test.mjs`、`test/tiers.test.mjs`、`test/network.test.mjs` 或 `test/dist.test.mjs`，先让它在旧行为下失败。模拟 RPC 定义在 `test/rpc.mjs`，仅使用虚构的地址和数据。未注册的 RPC 方法会让测试失败。
+2. 修改 `src/tr-web-control/script/` 中的源码。构建会重新生成 `public`、`transmission`、`transmission.torrents`、`bandwidth`、`sequential`、`inspector`、`pieces`、`tracker-tiers`、`tracker-editor`、`network`、`refresh`、`system`、`system.mobile` 的压缩文件。请勿手工编辑 `dist/` 或 `src/.../script/min/`。
 3. 运行 `npm run check`。两端共用全局变量，部分模板依赖动态表达式，esbuild 只压缩空白并保留标识符。FileSaver、EasyUI、jQuery 等第三方文件保持原样。
 4. 需要联机测试时，将独立测试实例的 `TRANSMISSION_WEB_HOME` 指向 `dist/` 的绝对路径，访问该实例的 `/transmission/web/`。直接双击 HTML 无法提供所需的同源 RPC。联机验证使用虚构的 Tracker 地址、隔离的下载目录和测试账号。
 
@@ -26,16 +26,40 @@
 
 ## 本地试用
 
-建议先用下方隔离实例和演示任务验证。下载 [v1.8.0 发布包](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.8.0)，按[正式版安装说明](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.8.0/release/INSTALL.md)校验后使用。本地构建请使用[当前分支的安装说明](release/INSTALL.md)。只下载其中一个包时，按文件名筛选对应的校验行。若在本地用 `npm run package:web` 同时生成了两个包，可以在仓库根目录验证全部文件。
+建议先用下方隔离实例和演示任务验证。下载 [v1.9.0 发布包](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.9.0)，按[正式版安装说明](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.9.0/release/INSTALL.md)校验后使用。本地构建请使用[当前分支的安装说明](release/INSTALL.md)。只下载其中一个包时，按文件名筛选对应的校验行。若在本地用 `npm run package:web` 同时生成了两个包，可以在仓库根目录验证全部文件。
 
 ```sh
 version=$(node -p "require('./package.json').version")
 (cd artifacts && shasum -a 256 -c "twc-plus-$version-SHA256SUMS")
 ```
 
+### 分片来源
+
+在桌面端勾选一个任务，点左下角「分片来源」，也可从右键菜单或任务详情的「常规」页打开。移动端单选任务后，点底部同名按钮。每次打开或手动刷新时只查询当前任务，平常的列表刷新不会带上分片来源数组。
+
+- 蓝色方块表示本地已有，绿色圆点表示缺失但当前有节点提供，橙色斜纹表示当前没有来源。暂停或刚启动的任务可能还没有连接到其他节点。来源数随时间变化，不能据此断定种子已失效。
+- 一格可能合并多个分片，优先标出暂无来源的部分。悬停可查看这格的编号范围和计数。列表按 1 起始编号，可筛选全部、缺失或暂无来源的分片，每页 25 个。
+- Transmission 4.1 起会列出分片覆盖的文件。跨文件的分片显示所有相关文件，超过 10 个时分批展开。未选下载的文件会单独标记。获取磁力链接元数据前请稍后再查。
+
+### Tracker 分组
+
+连接 Transmission 4.0 及以上版本，单选任务后打开「Tracker 分组」。桌面端也可使用任务详情「服务器」底部的按钮。修改的是该任务的 Tracker 列表，服务端公共默认地址另行管理。
+
+1. 用「上移」「下移」调整组序，选择地址旁边的组号可移动到其他组。组内有多个地址时，可将其中一个移入新组。移走最后一个地址会一并删除空组。
+2. 添加时可粘贴多行，每行一个完整的 HTTP、HTTPS 或 UDP 地址，同一次添加的地址放在同一组。替换时只输入一个地址。不同组中主机和路径相同的地址可能被服务端合并，页面会提示先处理冲突。
+3. 草稿可以撤销最近 20 步。预览时按编号比对前后分组，地址只显示协议、主机和端口。关闭窗口即放弃未保存的草稿。清空分组必须单独确认。
+4. 私有种子只使用站点提供的地址。新增或替换地址时必须确认归属，保存前还会核对服务端默认列表。默认列表无法识别所有公共 Tracker，仍需自行核实。写入前后均按任务哈希读取列表。若出现外部修改或无法核对结果，请重新读取后再操作。
+
+### 网络诊断
+
+在桌面端打开「参数」→「网络传输」。测试只读取当前监听端口，不提交表单。可以先填入新端口再测试，界面会显示实际测试的端口。若想测试新端口，请明确保存、重新打开设置再测试。
+
+- 端口测试会让 Transmission 联系外部检测服务。4.0 使用单次测试，4.1 起可以同时或分别测试 IPv4 和 IPv6。只有明确的布尔结果才显示开放或关闭。连接中断、未响应、协议不符或测试过程中端口变化时请重新核对。
+- Transmission 4.1 返回有效传输偏好列表时，可选择 TCP 优先、µTP 优先、仅 TCP 或仅 µTP。4.0 保留 µTP 开关。保存前复核改动项，保存后回读。修改传输偏好和修改监听端口均会影响服务端，网页回退不会撤销这些修改。
+
 ### 跨页批量操作
 
-使用 `1.8.0` 打开桌面端，选择「全部」，勾选两个演示任务。左下角会显示已选数量、任务名称和当前服务端支持的操作。4.0.5 可用「服务端标签」和「带宽分组」，4.1.5 还可以切换「顺序下载」。已有页面请强制刷新。
+使用 `1.9.0` 打开桌面端，选择「全部」，勾选两个演示任务。左下角会显示已选数量、任务名称和当前服务端支持的操作。4.0.5 可用「服务端标签」和「带宽分组」，4.1.5 还可以切换「顺序下载」。已有页面请强制刷新。
 
 - **跨页核对**。同一分类里翻页会保留勾选。「清空选择」会清除所有页的勾选。换分类或更换搜索词会清空选择。右键点击已勾选的任务可操作整批，右键点击未勾选的任务只操作这一项。启用「在种子列表上单击鼠标右键时，仅选中一个种子」后，右键始终只操作当前项。
 - **列表刷新**。如果选中的任务被移除或离开当前筛选范围，刷新时会清空本次选择。末页变空时会回到最近的有效页。已搜索过的任务改名或移除后，结果和数量随刷新更新。
@@ -79,7 +103,7 @@ version=$(node -p "require('./package.json').version")
 
 ### 批量替换 Tracker
 
-- 在「扩展功能/插件」→「替换 Tracker」精确匹配全部任务中的完整 URL。支持 HTTP、HTTPS、UDP。修改地址后需要重新预览。结果页只显示任务信息和原因，避免复制服务端可能带有密钥的错误原文。
+- 在「扩展功能/插件」→「替换 Tracker」精确匹配全部任务中的完整 URL。支持 HTTP、HTTPS、UDP。修改地址后需要重新预览。匹配私有种子时需要额外确认，4.x 会跳过目标地址属于服务端公共默认列表的私有任务。结果页只显示任务信息和原因，避免复制服务端可能带有密钥的错误原文。
 - 4.x 按任务哈希读取 `trackerList`，写前复核，写后回读。任务已移除、列表已变化、新地址已存在或可能跨组合并时跳过。新地址在原组内被服务端重排时单独说明。若写入后无法核实，请先刷新并核对详情。
 - 每个任务单独写入。复核与写入之间仍有时间差，操作期间请避免其他客户端同时编辑。部分失败不会回滚已成功的任务。
 - 旧版 RPC 14–16 路径使用 `trackers` 中的实际 ID，仅做过模拟测试。新增文案提供简中、繁中和英文，其他语言缺少的条目使用英文。本机安装和回退已演练，NAS 与路由器的套件部署仍待实测。
@@ -104,6 +128,7 @@ npm run test:lab
 - 安装本机 Google Chrome 后，运行 `npm run test:browser`。Playwright 在两个实例中分别创建两个带随机测试地址的暂停任务，操作桌面弹窗并独立回读分组。覆盖零匹配、双击预览、全部成功、拦截一个写入模拟拒绝、并发编辑、跨组冲突和组内重排，同时检查移动入口的任务列表。另用六个暂停任务检查同名目录、子目录开关、数量和容量、偏好恢复，以及其他客户端移动或移除任务后的刷新。测试结束时移除自身创建的临时任务。
 - `npm run test:groups` 用本机 Chrome 检查带宽分组。先构建 `dist/` 并备好测试镜像。该命令使用支持 `!override` 的 Docker Compose，单独创建临时项目，随机分配回环端口，测试后销毁。这样不会向演示实例写入无法删除的组。它检查配置、成员、冲突与保留的单任务设置，测试任务全程暂停，不测实际下载速度。
 - `npm run test:sequential` 与分组测试使用相同的隔离方式。检查 4.0.5 隐藏入口、4.1.5 新任务继承与覆盖、旧任务批量更新、其他客户端改动以及文件选择和优先级。`npm run test:rc` 同时覆盖拖放、文件上传、批量磁力链接、重复任务和移动端交互。
+- `npm run test:diagnostics` 使用独立的临时实例验证两端分片来源、分组草稿、私有种子保护、并发编辑和网络设置。检查隔离网络下检测服务无响应的实际结果，模拟开放、关闭、连接中断和无效响应。端口、传输偏好及分组写入都在临时实例中执行并回读。
 - `npm run test:beta` 使用独立的临时实例和 12 个暂停任务，测试跨页选择、右键操作、末页回退、搜索刷新和三项功能组合使用。另用两个任务，在第一个写入请求发出后点击停止，回读确认第二个任务未变。可用 `TWC_ENGINE=webkit` 或 `TWC_ENGINE=firefox` 切换浏览器。
 - `npm run lab:up` **每次都会重建测试容器并重置测试数据**。两个实例分别使用内存目录，下载空间各 64 MiB。网页只读挂载自 `artifacts/lab-web/`，普通构建不会改变运行中实例。修改前端后重新运行该命令加载新版本。
 - `npm run lab:seed` 补充缺失的演示任务，`npm run lab:down` 停止并移除本项目的测试容器及网络。
@@ -118,6 +143,7 @@ npm run test:lab
 
 ```sh
 npm run package:web
+npm run test:diagnostics
 npm run test:groups
 npm run test:sequential
 npm run test:beta
@@ -125,22 +151,22 @@ npm run test:lab
 npm run test:browser
 npm run test:rc
 node_modules/.bin/playwright-core install firefox webkit
-TWC_ENGINE=firefox npm run test:browser
-TWC_ENGINE=firefox npm run test:rc
-TWC_ENGINE=webkit npm run test:rc
+for engine in firefox webkit; do
+  for suite in browser rc diagnostics groups sequential beta; do
+    TWC_ENGINE=$engine npm run test:$suite
+  done
+done
 npm run test:upgrade
 ```
 
-`test:rc` 会在浏览器中拦截指定的 RPC 请求，模拟 401、重复 409、断线、空列表、业务拒绝和服务器保存失败。服务端标签、多选、限速保存、详情、添加文件以及 WebKit 的磁力任务启停均使用真实守护进程。测试地址和种子均为虚构数据。默认不访问外部 Tracker。
+`test:rc` 会在浏览器中拦截指定的 RPC 请求，模拟 401、重复 409、断线、空列表、业务拒绝和服务器保存失败。服务端标签、多选、限速保存、详情、添加文件以及移动端磁力任务启停均使用真实守护进程。测试地址和种子均为虚构数据。默认不访问外部 Tracker。
 
-在 macOS 上若 Playwright Firefox 无法启动，可在 Linux Docker 容器中执行以下命令。只挂载测试、构建结果和 Playwright 库，使用本项目的 Caddy 容器网络。将末尾的 `test/browser.test.mjs` 替换为 `test/rc.test.mjs` 可执行第二组。
+如果本机 Playwright Firefox 无法启动，可以用 Linux 容器运行同一套测试。先准备上面的守护进程镜像并构建 `dist/`，测试期间不要重新构建。每组测试使用独立的临时实例，浏览器共享该组 Caddy 的网络。容器只读挂载测试代码、构建结果和 Playwright 库。
 
 ```sh
-docker run --rm --network "container:$(docker compose -f compose.test.yaml ps -q web)" \
-  -u pwuser -v "$PWD/test:/twc/test:ro" -v "$PWD/dist:/twc/dist:ro" \
-  -v "$PWD/node_modules/playwright-core:/twc/node_modules/playwright-core:ro" \
-  -w /twc -e TWC_ENGINE=firefox mcr.microsoft.com/playwright:v1.62.1-noble \
-  node --test test/browser.test.mjs
+npm run test:firefox
+# 也可只运行新功能回归
+npm run test:firefox -- diagnostics
 ```
 
 `test:upgrade` 默认复制当前构建作为初始界面。跨版本验收时指定 `TWC_BASELINE_WEB=/path/to/old/web npm run test:upgrade`。测试只在临时目录中安装两次并回退，Chrome 从临时目录加载静态文件，RPC 仍连接两套隔离实例。测试前后比对界面文件、任务、文件信息及 Tracker 列表，并在同一浏览器环境中检查本地标签、任务关联和标签颜色配置是否保留。

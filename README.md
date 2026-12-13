@@ -1,23 +1,33 @@
 # Transmission Web Control Plus
 
-[下载 v1.8.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.8.0) · [正式版安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.8.0/release/INSTALL.md) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/InphinitiZ/transmission-web-control-plus/issues/new/choose)
+[下载 v1.9.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.9.0) · [正式版安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.9.0/release/INSTALL.md) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/InphinitiZ/transmission-web-control-plus/issues/new/choose)
 
 Transmission 的社区维护版 Web 界面。保留桌面端的多列任务表格、站点分组和移动端入口，适合在浏览器里管理 NAS 或 Docker 上的下载任务。你需要已有的 Transmission 服务。安装 Plus 只更换 Web 资源，无需 Node.js 或额外后端。
 
-**1.8.0 新增服务端标签、带宽分组和顺序下载。** 桌面端勾选任务后，左下角会显示跨页选择清单和服务端支持的操作。详情见[版本与能力对照](RPC_COMPATIBILITY.md#版本与能力)。
+**1.9.0 可以查看下载卡在哪些分片、调整 Tracker 分组，并分别测试 IPv4 与 IPv6 端口。** 在桌面端或移动端勾选一个任务即可查看分片来源和编辑分组。详情见[版本与能力对照](RPC_COMPATIBILITY.md#版本与能力)。
 
 ## 选择下载包
 
 | 使用场景 | 下载 | 如何使用 |
 | --- | --- | --- |
-| 想用脚本安装、升级和回退 | [完整工具包 · kit.zip](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v1.8.0/twc-plus-1.8.0-kit.zip) | 包含网页、离线脚本和说明，脚本需要 Python 3.9+。 |
-| Docker、手动部署或设备没有 Python | [纯网页包 · web.tar.gz](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v1.8.0/twc-plus-1.8.0-web.tar.gz) | 解压到新目录，将 `TRANSMISSION_WEB_HOME` 指向解压出的 `web/`。 |
+| 想用脚本安装、升级和回退 | [完整工具包 · kit.zip](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v1.9.0/twc-plus-1.9.0-kit.zip) | 包含网页、离线脚本和说明，脚本需要 Python 3.9+。 |
+| Docker、手动部署或设备没有 Python | [纯网页包 · web.tar.gz](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v1.9.0/twc-plus-1.9.0-web.tar.gz) | 解压到新目录，将 `TRANSMISSION_WEB_HOME` 指向解压出的 `web/`。 |
 
-先下载同版 [SHA256SUMS](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v1.8.0/twc-plus-1.8.0-SHA256SUMS) 并[核对文件](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.8.0/release/INSTALL.md)。建议保留原界面，使用独立目录部署。环境变量生效后，访问原来的 `/transmission/web/`，确认页面版本为 **1.8.0**。Docker 用户可直接参考 [Compose 配置](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.8.0/release/INSTALL.md#docker-compose-示例)。
+先下载同版 [SHA256SUMS](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v1.9.0/twc-plus-1.9.0-SHA256SUMS) 并[核对文件](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.9.0/release/INSTALL.md)。建议保留原界面，使用独立目录部署。环境变量生效后，访问原来的 `/transmission/web/`，确认页面版本为 **1.9.0**。Docker 用户可直接参考 [Compose 配置](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.9.0/release/INSTALL.md#docker-compose-示例)。
 
-从 `1.7.0` 升级时，请使用新工具包中的脚本和同版校验文件。自动生成的 Source code 压缩包用于开发。旧版上游在线安装脚本会下载原项目的文件，请改用上面的 Plus 发布包。
+从 `1.7.0` 或 `1.8.0` 升级时，请使用新工具包中的脚本和同版校验文件。自动生成的 Source code 压缩包用于开发。旧版上游在线安装脚本会下载原项目的文件，请改用上面的 Plus 发布包。
 
-## 1.8.0 新功能
+## 1.9.0 新功能
+
+| 功能 | 使用方法 | 适用版本 |
+| --- | --- | --- |
+| [分片来源](DEVELOPMENT.md#分片来源) | 单选任务，查看本地已有、缺失但有来源、暂无来源的分片，筛选并定位文件。 | Transmission 4.0 起，文件定位需 4.1 |
+| [Tracker 分组](DEVELOPMENT.md#tracker-分组) | 新建、删除或调整组序，在组间移动地址，预览前后差异再保存。私有种子添加地址需额外确认。 | Transmission 4.0 起 |
+| [网络诊断](DEVELOPMENT.md#网络诊断) | 桌面端打开「参数」→「网络传输」。测试使用当前监听端口，保留未保存的输入。 | 4.0 保留单次测试，4.1 支持分协议测试和 TCP、µTP 偏好 |
+
+「暂无来源」只反映当前连接。任务暂停时也可能出现该状态。端口测试会让 Transmission 联系外部检测服务，服务无响应时显示结果未知。
+
+## 标签、限速和顺序下载
 
 | 操作 | 使用方法 | 适用版本 |
 | --- | --- | --- |
@@ -30,7 +40,7 @@ Transmission 的社区维护版 Web 界面。保留桌面端的多列任务表�
 ## 常用操作
 
 - **按目录筛选**。在左侧「数据目录」选中父目录，默认包含子目录。在「服务器参数设置」→「额外设置」中开启隐藏子目录，数量和总容量会同步更新。升级后可能需要重新选择一次目录。
-- **批量替换 Tracker**。在「扩展功能/插件」→「替换 Tracker」输入完整的新旧地址。预览会匹配**全部任务**，包括当前筛选结果以外的任务。确认前请核对范围。成功、跳过和失败会分别列出，部分失败时已成功的修改仍会保留。
+- **批量替换 Tracker**。在「扩展功能/插件」→「替换 Tracker」输入完整的新旧地址。预览会匹配**全部任务**，包括当前筛选结果以外的任务。匹配私有种子时需要单独确认。请核对替换范围及地址所属站点。成功、跳过和失败会分别列出，部分失败时已成功的修改仍会保留。
 - **多选任务改限速**。只保存改动的字段，保留各任务其余设置。
 - **断线恢复**。开启自动刷新时，网络恢复后会重新同步列表。遇到认证失败，请先检查权限，再点「重新读取」。
 
