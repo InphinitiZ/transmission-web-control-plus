@@ -1,26 +1,19 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { before, after } from 'node:test';
 import { fixtures } from './lab.mjs';
+import { compose, start } from './compose.mjs';
 
-// Tests that persist groups or change session defaults need disposable daemons.
-const project = 'twc-isolated-' + randomUUID();
-const compose = (...args) => execFileSync('docker',
-  ['compose', '-p', project, '-f', 'compose.test.yaml', '-f', '-', ...args], {
-    encoding: 'utf8', input: `services:
-  web:
-    ports: !override ["127.0.0.1::9405", "127.0.0.1::9415"]
-  tr405:
-    volumes: ["./dist:/twc:ro"]
-  tr415:
-    volumes: ["./dist:/twc:ro"]
-`,
-  }).trim();
-before(() => { compose('up', '-d', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '60'); });
-after(() => { compose('down'); });
+// The Linux Firefox runner already owns a fresh Compose project. Its
+// browser sees the web container's internal ports, not the host's ports.
+const inside = process.env.TWC_ISOLATED_CONTAINER === '1' && existsSync('/.dockerenv');
+if (!inside) {
+  before(() => { start(); });
+  after(() => { compose('down'); });
+}
 
 export function isolated(fixture) {
+  if (inside) return fixture;
   const address = compose('port', 'web', String(fixture.port));
   assert.match(address, /^127\.0\.0\.1:\d+$/);
   const port = Number(address.split(':')[1]);

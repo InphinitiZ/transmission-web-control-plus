@@ -5,11 +5,12 @@ import { connect, metainfo } from './lab.mjs';
 
 const engines = { chrome: chromium, firefox, webkit };
 export const engine = process.env.TWC_ENGINE || 'chrome';
+export const launch = () => engines[engine].launch({ channel: engine === 'chrome' ? 'chrome' : undefined, timeout: 30000 });
 
 export async function setup(t, fixture, mobile = false) {
   const rpc = await connect(fixture);
   const origin = 'http://127.0.0.1:' + fixture.port;
-  const browser = await engines[engine].launch({ channel: engine === 'chrome' ? 'chrome' : undefined, timeout: 30000 });
+  const browser = await launch();
   t.diagnostic(engine + ' ' + browser.version());
   const hashes = [];
   const ids = [];

@@ -23,6 +23,7 @@
     "test:beta": "node --test test/beta.test.mjs",
     "test:sequential": "node --test test/sequential.test.mjs",
     "test:groups": "node --test test/groups.test.mjs",
+    "test:firefox": "node test/firefox.mjs",
     "test:browser": "node --test test/browser.test.mjs"
   },
   "devDependencies": {

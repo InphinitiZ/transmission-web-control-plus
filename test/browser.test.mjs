@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { chromium, firefox } from 'playwright-core';
+import { engine as browserName, launch } from './ui.mjs';
 import { connect, fixtures, metainfo } from './lab.mjs';
-
-const browserName = process.env.TWC_ENGINE === 'firefox' ? 'Firefox' : 'Chrome';
-const launch = () => browserName === 'Firefox' ? firefox.launch() : chromium.launch({ channel: 'chrome' });
 
 for (const fixture of fixtures) {
   test('Transmission ' + fixture.version + ' • Tracker replacement in ' + browserName, async t => {
