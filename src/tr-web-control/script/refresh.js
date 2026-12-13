@@ -50,10 +50,14 @@
 			const full = !ui.lastSnapshot || Date.now() - ui.lastSnapshot > 60000 ||
 				client.SessionId !== ui.lastSessionId || stats.torrentCount !== list.count;
 			const rows = await list.getallids(null, ids, moreFields, full);
+			let idle = !full && ids == null && !rows.length && !list.removed.length;
 			if (full) ui.lastSnapshot = Date.now();
 			else if (!ids) {
 				const due = list.getErrorIds(rows.map(row => row.id), true);
-				if (due.length) await list.getallids(null, due);
+				if (due.length) {
+					await list.getallids(null, due);
+					idle = false;
+				}
 			}
 			// A challenge during torrent-get requires a fresh snapshot on the next poll.
 			if (!full && client.SessionId !== ui.lastSessionId) ui.refreshPending = true;
@@ -64,7 +68,7 @@
 			$("#status_downloadspeed").text(formatSize(stats.downloadSpeed, false, "speed"));
 			$("#status_uploadspeed").text(formatSize(stats.uploadSpeed, false, "speed"));
 			ui.renderSession(session, !ui.serverConfig);
-			ui.resetTorrentInfos(previous);
+			ui.resetTorrentInfos(previous, idle);
 			$("#rpc-connection-error").remove();
 		} catch (error) {
 			failed = error.message;

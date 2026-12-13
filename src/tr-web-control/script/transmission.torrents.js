@@ -53,7 +53,8 @@ transmission.torrents = {
 		}
 		this.recently = data.torrents;
 		this.removed = data.removed || [];
-		this.splitid();
+		// An empty snapshot clears the library. Only an empty delta is a no-op.
+		if (!incremental || this.recently.length || this.removed.length) this.splitid();
 		if (callback) callback(data.torrents);
 		return data.torrents;
 	},

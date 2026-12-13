@@ -35,12 +35,13 @@ export function mockTransport(window, directory) {
         return { 'default-trackers': mock.defaults || '', 'download-dir': '/demo', 'rpc-version': mock.rpcVersion, version: '4.0.5', 'alt-speed-enabled': false };
       case 'session-stats':
         return { activeTorrentCount: mock.rows.length, pausedTorrentCount: 0,
-          torrentCount: mock.rows.length, downloadSpeed: 256, uploadSpeed: 0,
+          torrentCount: mock.rows.length, downloadSpeed: mock.downloadSpeed ?? 256, uploadSpeed: 0,
           'current-stats': stats, 'cumulative-stats': stats };
       case 'free-space':
-        return { path: args.path, 'size-bytes': 1024 ** 3 };
+        return { path: args.path, 'size-bytes': mock.freeSpace ?? 1024 ** 3 };
       case 'torrent-get': {
-        const rows = mock.rows.filter(row => !Array.isArray(args.ids) || args.ids.includes(row.id) || args.ids.includes(row.hashString));
+        const ids = args.ids === 'recently-active' ? mock.recentIds : args.ids;
+        const rows = mock.rows.filter(row => !Array.isArray(ids) || ids.includes(row.id) || ids.includes(row.hashString));
         const torrents = rows.map(row => Object.fromEntries(args.fields.map(key => [key, row[key]])));
         return args.ids === 'recently-active' ? { torrents, removed: mock.removed } : { torrents };
       }

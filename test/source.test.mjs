@@ -59,6 +59,34 @@ test('initial list, recently-active changes and removal preserve cached fields',
   assert.equal(list.count, 1);
 });
 
+test('only empty increments preserve indexes, including through an empty library', async t => {
+  const { client, mock, call } = load(t);
+  await call(done => client.init({}, done));
+  const list = client.torrents;
+  await list.getallids();
+  mock.recentIds = [];
+  const before = [list.folders, list.status, client.trackers, list.labelViews];
+  const rows = await call(done => list.getallids(done));
+  assert.equal(rows.length, 0);
+  assert.equal(list.recently.length, 0);
+  [list.folders, list.status, client.trackers, list.labelViews].forEach((value, i) => {
+    assert.equal(value, before[i], 'index rebuilt on empty response');
+  });
+  mock.removed = [11, 12];
+  mock.rows = [];
+  await list.getallids();
+  assert.equal(list.count, 0);
+  assert.equal(Object.keys(list.folders).length, 0);
+  assert.equal(Object.keys(client.trackers).length, 0);
+  mock.removed = [];
+  const empty = list.folders;
+  await list.getallids();
+  assert.equal(list.folders, empty);
+  await list.getallids(null, null, null, true);
+  assert.notEqual(list.folders, empty);
+  assert.equal(list.count, 0);
+});
+
 async function directoryFixture(t, paths) {
   const { client, mock, call } = load(t);
   await call(done => client.init({}, done));

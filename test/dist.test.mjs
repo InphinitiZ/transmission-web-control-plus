@@ -148,6 +148,15 @@ for (const entry of ['index.html', 'index.mobile.html']) {
       assert.equal(requested().ids, undefined);
       assert.ok(requested().fields.includes('group'));
       assert.ok(document.querySelector('.bandwidth-manage'));
+      window.system.config.autoReload = false;
+      await t.test('identical snapshots keep cells while real edits update only their rows',
+        () => checkGridRefresh(window, mock));
+      await t.test('idle polls keep the view, refresh statistics and recheck errors',
+        () => checkIdleRefresh(window, mock));
+      await t.test('local label changes and sorting survive idle and active polls',
+        () => checkViewChanges(window, mock));
+      assert.deepEqual(errors, []);
+      assert.deepEqual(mock.errors, []);
     } else {
       assert.equal(document.querySelector('#count-all').textContent, '2');
       const name = 'Example "demo" <HD> & archive';
@@ -159,4 +168,121 @@ for (const entry of ['index.html', 'index.mobile.html']) {
       assert.match(document.querySelector('#torrent-list').textContent, /Demo 12/);
     }
   });
+}
+
+async function checkGridRefresh({ system, document }, mock) {
+  const grid = system.control.torrentlist;
+  const cell = i => document.querySelector('#m_list .datagrid-view2 tr[datagrid-row-index="' + i + '"] td');
+  const full = async () => {
+    system.lastSnapshot = 0;
+    await system.reloadData();
+  };
+  await full();
+  grid.datagrid('checkRow', 0);
+  const first = cell(0), second = cell(1);
+  assert.ok(first && second);
+  await full();
+  assert.ok(first === cell(0) && second === cell(1), 'unchanged cells were replaced');
+  assert.equal(system.checkedRows.length, 1);
+
+  mock.rows[1].rateDownload = 256;
+  await system.reloadData();
+  assert.ok(first === cell(0) && second !== cell(1));
+  assert.equal(grid.datagrid('getRows')[1].rateDownload, 256);
+  const updated = cell(1);
+  mock.rows[0].labels = ['Work'];
+  await full();
+  assert.ok(first !== cell(0) && updated === cell(1));
+  assert.equal(grid.datagrid('getRows')[0].serverLabels[0], 'Work');
+  const tagged = cell(0);
+  mock.rows[0].trackerStats[0].id++;
+  await full();
+  assert.ok(tagged !== cell(0) && updated === cell(1));
+  assert.equal(grid.datagrid('getRows')[0].trackerStats[0].id, 38);
+  assert.equal(grid.datagrid('getChecked')[0].id, 11);
+  mock.rpcVersion = 15;
+  await system.reloadData();
+  assert.ok(!('serverLabels' in grid.datagrid('getRows')[0]));
+  assert.ok(!('serverLabels' in grid.datagrid('getChecked')[0]));
+  mock.rpcVersion = 17;
+  await system.reloadData();
+  grid.datagrid('clearChecked');
+}
+
+async function checkIdleRefresh({ system, transmission }, mock) {
+  const list = transmission.torrents;
+  const grid = system.control.torrentlist;
+  system.searchTorrents('Demo');
+  const before = grid.datagrid('getData').originalRows;
+  const results = list.searchResult;
+  const calls = mock.calls.length;
+  mock.recentIds = [];
+  mock.downloadSpeed = 2048;
+  mock.freeSpace = 2 * 1024 ** 3;
+  const oldSpeed = system.serverSessionStats.downloadSpeed;
+  system.currentTorrentId = 11;
+  const details = [], originalDetails = system.getTorrentInfos;
+  system.getTorrentInfos = id => details.push(id);
+  await system.reloadData();
+  system.getTorrentInfos = originalDetails;
+  system.currentTorrentId = 0;
+  assert.deepEqual(details, [11]);
+  assert.notEqual(system.serverSessionStats.downloadSpeed, oldSpeed);
+  assert.equal(system.serverSessionStats.downloadSpeed, mock.downloadSpeed);
+  assert.equal(system.serverConfig['download-dir-free-space'], mock.freeSpace);
+  assert.deepEqual(mock.calls.slice(calls).map(req => req.method),
+    ['session-get', 'session-stats', 'torrent-get', 'free-space']);
+  assert.ok(grid.datagrid('getData').originalRows === before, 'idle poll rebuilt the list');
+  assert.ok(list.searchResult === results, 'idle poll repeated the search');
+
+  // A due error can be the only change, or coexist with another changed row.
+  mock.rows[1].error = 3;
+  mock.recentIds = [12];
+  await system.reloadData();
+  mock.rows[1].rateDownload = 300;
+  mock.recentIds = [];
+  await system.reloadData();
+  assert.equal(grid.datagrid('getRows')[1].rateDownload, 300);
+  mock.rows[1].error = 0;
+  mock.rows[0].rateDownload = 400;
+  mock.recentIds = [11];
+  await system.reloadData();
+  assert.equal(grid.datagrid('getRows')[0].rateDownload, 400);
+  assert.equal(grid.datagrid('getRows')[1].error, 0);
+  assert.equal(list.error.length, 0);
+}
+
+async function checkViewChanges({ system, transmission }, mock) {
+  const grid = system.control.torrentlist;
+  const rows = () => grid.datagrid('getRows');
+  const hash = mock.rows[0].hashString;
+  mock.recentIds = [];
+  system.config.labels = [{ name: 'Offline', color: '#abc' }];
+  system.config.labelMaps[hash] = [0];
+  grid.refresh();
+  await system.reloadData();
+  assert.equal(rows().find(row => row.hashString === hash).labels[0], 0);
+  assert.equal(Object.values(transmission.trackers)[0].count, 2);
+  delete system.config.labelMaps[hash];
+  grid.refresh();
+  await system.reloadData();
+  assert.equal(rows().find(row => row.hashString === hash).labels, null);
+
+  grid.datagrid('sort', { sortName: 'rateDownload', sortOrder: 'asc' });
+  assert.ok(rows()[0].rateDownload <= rows()[1].rateDownload);
+  grid.datagrid('checkRow', 1);
+  const checked = rows()[1].hashString;
+  const id = rows()[1].id;
+  const body = grid.datagrid('getPanel').find('.datagrid-view2 .datagrid-body')[0];
+  body.scrollTop = 55;
+  system.lastSnapshot = 0;
+  await system.reloadData();
+  assert.equal(body.scrollTop, 55);
+  assert.equal(grid.datagrid('getChecked')[0].hashString, checked);
+  mock.rows.find(row => row.id === id).rateDownload = 1;
+  mock.recentIds = [id];
+  await system.reloadData();
+  assert.equal(rows()[0].id, id);
+  assert.equal(rows()[0].rateDownload, 1);
+  assert.equal(grid.datagrid('getChecked')[0].hashString, checked);
 }

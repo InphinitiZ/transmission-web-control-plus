@@ -1,4 +1,4 @@
-// Functions serialized by Playwright. Keep only scalar timings in the page.
+// Functions serialized by Playwright. Do not retain earlier grids between samples.
 export function instrument({ phases, count, speed, interval }) {
   localStorage['transmission-web-control.system'] = JSON.stringify({
     defaultSelectNode: 'torrent-all', autoReload: true, reloadStep: interval, pageSize: 200,
@@ -8,10 +8,10 @@ export function instrument({ phases, count, speed, interval }) {
   document.addEventListener('DOMContentLoaded', () => {
     let index = 0;
     let start = 0; // performance.timeOrigin = start of navigation
-    let metrics, folders, space;
+    let metrics, folders, space, folderWork, previousCells;
     function begin() {
       metrics = { indexMs: 0, listMs: 0, gridMs: 0, rowUpdates: 0 };
-      folders = space = false;
+      folders = space = folderWork = false;
     }
     begin();
     function after(object, key, callback) {
@@ -43,11 +43,21 @@ export function instrument({ phases, count, speed, interval }) {
           throw new Error('Incorrect grid at ' + phases[index] + ': ' +
             [grid.datagrid('getData').total, rows.length, visible.length, rows[0]?.id, rows[0]?.rateDownload]);
         }
+        // Measure actual cell replacement outside the timed path, even if a future
+        // implementation bypasses EasyUI's updateRow. Keep no detached DOM alive.
+        const cells = Array.from(visible, row => row.firstElementChild);
+        if (previousCells) metrics.replacedCells = cells.filter(cell => !previousCells.has(cell)).length;
+        previousCells = new WeakSet(cells);
         results[phases[index]] = metrics;
         if (index === phases.length - 1) window.bench.done = true;
       }));
     }
+    after(system, 'loadFolderList', () => { folderWork = true; });
     after(system, 'initUIStatus', () => { folders = true; finish(); });
+    // Empty deltas can finish synchronously without scheduling a folder callback.
+    after(system, 'resetTorrentInfos', () => {
+      if (!folderWork && !folders) { folders = true; finish(); }
+    });
     after(system, 'showFreeSpace', () => { space = true; finish(); });
     const reload = system.reloadData;
     system.reloadData = function (...args) {

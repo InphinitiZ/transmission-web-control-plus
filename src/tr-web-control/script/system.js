@@ -830,6 +830,8 @@ var system = {
 
 		// 刷新当前页数据
 		this.control.torrentlist.refresh = function() {
+			// A local label edit can change filter membership without an RPC delta.
+			system.localLabelsChanged = true;
 			system.control.torrentlist.datagrid("getPager").find(".pagination-load").click();
 		};
 
@@ -1692,7 +1694,14 @@ var system = {
 	},
 	// Retrieve the torrent information again
 	reloadTorrentBaseInfos: transmission.refresh,
-	resetTorrentInfos: function (oldInfos) {
+	resetTorrentInfos: function (oldInfos, idle) {
+		// Navigation, search and paging already render changes made locally.
+		if (idle && this.uiIsInitialized && !this.localLabelsChanged) {
+			this.resetNavStatistics();
+			if (this.currentTorrentId) this.getTorrentInfos(this.currentTorrentId);
+			return;
+		}
+		this.localLabelsChanged = false;
 		this.resetNavServerLabels();
 		this.resetNavBandwidth();
 		if (this.searchKey) this.refreshSearchResults();
@@ -1714,7 +1723,9 @@ var system = {
 	 * 重置导航栏种子状态信息
 	 */
 	resetNavTorrentStatus: function() {
-		var currentTorrentId = this.currentTorrentId;
+		const currentTorrentId = this.currentTorrentId;
+		const grid = this.control.torrentlist;
+		const previousPage = currentTorrentId && grid.datagrid("getRows");
 		// Paused
 		if (transmission.torrents.status[transmission._status.stopped]) {
 			system.updateTreeNodeText("paused", system.lang.tree.paused + this.showNodeMoreInfos(transmission.torrents.status[transmission._status.stopped].length));
@@ -1810,11 +1821,12 @@ var system = {
 			});
 		}
 
-		if (currentTorrentId != 0) {
-			system.control.torrentlist.datagrid("selectRecord", currentTorrentId);
+		if (currentTorrentId) {
+			// Reselecting an existing row scrolls it into view. Refresh its details
+			// directly unless pagination or sorting actually replaced the page.
+			if (grid.datagrid("getRows") === previousPage) this.getTorrentInfos(currentTorrentId);
+			else grid.datagrid("selectRecord", currentTorrentId);
 		}
-
-
 
 		// Total count
 		system.updateTreeNodeText("torrent-all", system.lang.tree.all + this.showNodeMoreInfos(transmission.torrents.count, transmission.torrents.totalSize));
@@ -1880,8 +1892,6 @@ var system = {
 					iconCls: (tracker.connected ? "iconfont tr-icon-server" : "iconfont tr-icon-server-error")
 				}]);
 			}
-
-			oldInfos.trackers[tracker.nodeid] = null;
 		}
 		// Collapse the node if it was before
 		if (serversNode_collapsed == "closed") {
@@ -1892,12 +1902,10 @@ var system = {
 			this.panel.left.tree("collapse", BTServersNode.target);
 		}
 
-		// Delete the server that no longer exists
-		for (var index in oldInfos.trackers) {
-			var tracker = oldInfos.trackers[index];
-			if (tracker) {
-				system.removeTreeNode(tracker.nodeid);
-			}
+		// A local edit can reuse the same index. Never mark entries on it.
+		for (const id in oldInfos.trackers) {
+			const current = transmission.trackers[id];
+			if (!current || (current.isBT && !this.config.showBTServers)) this.removeTreeNode(id);
 		}
 	},
 	/**
@@ -2322,10 +2330,7 @@ var system = {
 			data.completeSize = Math.max(0, torrents[index].totalSize - torrents[index].leftUntilDone);
 			data.leecherCount = torrents[index].leecher;
 			data.seederCount = torrents[index].seeder;
-			var labels = this.config.labelMaps[data.hashString];
-			if (labels) {
-				data.labels = labels;
-			}
+			data.labels = this.config.labelMaps[data.hashString] || null;
 			
 			//data.leecherCount = torrents[index].leecher;
 			/*
@@ -2430,10 +2435,38 @@ var system = {
 		}
 		// Leave the grid and scroll position in place on ordinary refreshes.
 		model.originalRows = data;
-		const recent = new Set(transmission.torrents.recently.map(row => row.id));
+		// A second read for due errors can replace "recently" in the same poll.
+		// Compare just the visible page against the final merged data instead.
 		visible.forEach((row, index) => {
-			if (recent.has(row.id)) grid.datagrid("updateRow", { index, row });
+			const current = rows[index];
+			// updateRow only merges keys. A fresh snapshot may drop optional
+			// fields (e.g. after a server change). Preserve the checked row object.
+			const removed = Object.keys(current).filter(key => !(key in row));
+			if (removed.length) {
+				for (const key of removed) delete current[key];
+				Object.assign(current, row);
+				grid.datagrid("refreshRow", index);
+			} else if (!this.sameTorrentRow(current, row)) {
+				grid.datagrid("updateRow", { index, row });
+			}
 		});
+	},
+	sameTorrentRow: function(current, row) {
+		for (const field in row) {
+			const a = current[field], b = row[field];
+			if (a === b) continue;
+			// EasyUI compares references. RPC returns new arrays on every read.
+			if (field !== "serverLabels" && field !== "trackerStats") return false;
+			if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+			for (let i = 0; i < a.length; i++) {
+				if (a[i] === b[i]) continue;
+				if (field === "serverLabels") return false;
+				const old = a[i], next = b[i];
+				if (Object.keys(old).length !== Object.keys(next).length) return false;
+				for (const key in next) if (old[key] !== next[key]) return false;
+			}
+		}
+		return true;
 	},
 	// Gets the contents of the torrent name display area
 	getTorrentNameBar: function (torrent) {
