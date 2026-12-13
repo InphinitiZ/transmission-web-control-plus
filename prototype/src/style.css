@@ -131,8 +131,10 @@ input[type=checkbox]:checked::after { content:''; position:absolute; width:4px; 
 input[type=checkbox]:indeterminate::after { content:''; position:absolute; height:2px; width:9px; border-radius:1px; background:white; top:5.5px; left:2px }
 .grid-row .name-cell { flex:1; min-width:0; justify-content:flex-start }
 .name-cell button { width:100%; gap:10px; justify-content:flex-start; color:var(--title); font-size:13.5px; font-weight:500; text-align:left }
-.task-name,.warning-reason { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.warning-reason { display:block; font-size:11.5px; line-height:15px; font-weight:500; color:var(--warning-ink) }
+.task-name,.task-name small,.extra-cell span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.task-name small { display:block; font-size:11.5px; line-height:15px; font-weight:500 }
+.sort-value { color:var(--muted) }
+.warning-reason { color:var(--warning-ink) }
 .error .warning-reason,.error-icon { color:var(--error-ink) }
 .warning-icon { fill:#ffca3a; stroke:#764403; stroke-width:2.1 }
 .dark .warning-icon { stroke:#ffcd62; fill:#634319 }
@@ -150,6 +152,11 @@ input[type=checkbox]:indeterminate::after { content:''; position:absolute; heigh
 .down-cell,.up-cell { width:105px; font-size:13px }
 .sent-cell { width:75px }
 .eta-cell { width:95px }
+.extra-cell { width:120px }
+.extra-cell:is(.added-cell,.completed-cell,.activity-cell) { width:159px }
+.grid-row .directory-cell { justify-content:flex-start; width:210px }
+.extra-cell button { min-width:0; max-width:100% }
+:lang(en) .extra-cell:is(.downloaded-cell,.uploaded-cell,.peers-cell,.queue-cell,.left-cell) { width:156px }
 .grid-row .last-cell { width:49px; justify-content:center; padding:0 }
 .last-cell .icon { color:var(--muted); width:29px; height:29px }
 .grid-row.table-head { height:42px; min-height:42px; background:var(--head); color:var(--muted); position:sticky; top:0; z-index:2; border-color:var(--border); cursor:default }
@@ -190,6 +197,20 @@ input[type=checkbox]:indeterminate::after { content:''; position:absolute; heigh
 .popup>label:hover { background:var(--hover) }
 .popup .current { color:var(--accent); justify-content:space-between }
 .popup .line { border-top:1px solid var(--border); margin-top:3px; border-radius:0 }
+.popup.column-menu,.popup.sort-menu { max-height:52dvh; overflow-y:auto; scrollbar-width:thin; overscroll-behavior:contain }
+.popup.column-menu { width:205px }
+.column-menu .line { position:sticky; bottom:-6px; background:var(--base) }
+.sort-tool span { max-width:120px; overflow:hidden; text-overflow:ellipsis }
+.popup.sort-menu { width:min(312px,calc(100vw - 24px)); padding:13px; font-size:13px }
+.sort-rule { display:flex; align-items:flex-end; gap:8px; padding-bottom:10px }
+.sort-rule label { flex:1; min-width:0; color:var(--muted); font-size:12px }
+.sort-rule select,.sort-rule button { border:1px solid var(--edge); border-radius:7px; height:35px; padding:0 8px }
+.sort-rule select { margin-top:5px; display:block; width:100%; font-size:13px; background:var(--base); color:var(--title) }
+.sort-rule button { min-width:75px; gap:4px }
+.sort-rule select:disabled { color:var(--subtle) }
+.sort-menu>label { padding-inline:4px }
+.sort-menu .line { display:flex; align-items:center; justify-content:space-between; padding-top:11px }
+.sort-menu .line button { height:33px; padding:0 9px }
 .danger { color:var(--accent) }
 
 /* Dialogs and detail drawer */
@@ -240,7 +261,7 @@ dd button.edit-link { max-width:100%; white-space:normal; overflow-wrap:anywhere
 }
 @media (min-width:761px) {
   .list.dense .task { min-height:39px }
-  .dense .file-icon { width:18px; height:20px }
+  .dense :is(.file-icon,.warning-icon,.error-icon) { width:18px; height:20px }
 }
 @media (min-width:1600px) {
   .app { --side:245px; --inset:34px }
@@ -355,6 +376,7 @@ dd button.edit-link { max-width:100%; white-space:normal; overflow-wrap:anywhere
   .file-icon .lucide { width:10px; height:10px }
   .task .last-cell { position:absolute; right:calc(var(--inset) - 6px); top:9px; width:28px }
   .task .done-cell { width:100%; flex:none; order:2; padding:0; margin:6px 0 }
+  .task:has(.task-name small) .done-cell { margin-block:4px }
   .progress { height:5px }
   .done-cell span { font-size:11.5px; width:43px }
   .task .size-cell { order:3; color:var(--muted); margin-right:auto }
@@ -407,6 +429,7 @@ dd button.edit-link { max-width:100%; white-space:normal; overflow-wrap:anywhere
 @media (min-width:761px) {
   .grid-row { min-width:fit-content }
   .grid-row .name-cell { width:145px; flex:1 0 145px; min-width:145px }
+  .extended .grid-row .name-cell { flex-basis:clamp(204px,20vw,320px) }
   .grid-row>.last-cell { order:99 }
   .grid-row>.checkcell { order:-1 }
   .table-head>[role=columnheader] { position:relative; align-self:stretch }
@@ -434,14 +457,14 @@ dd button.edit-link { max-width:100%; white-space:normal; overflow-wrap:anywhere
 @keyframes rotate { to { transform:rotate(360deg) } }
 
 /* Use the actual space between sidebar and inspector, including on tablets. */
-@container (max-width:1030px) {
+@container (max-width:1110px) {
   .toolbar { gap:3px }
   .toolbar .tool { padding-inline:6px; gap:4px }
   .toolbar .anchor .tool span,.toolbar .divider { display:none }
   .top { gap:5px }
   .search:not(.expanded) { width:min(28cqw,210px) }
 }
-@container (max-width:710px) {
+@container (max-width:805px) {
   .toolbar .tool { padding-inline:4px }
   .toolbar .tool:not(.filter) > span,.toolbar .anchor .tool svg:last-child { display:none }
   .toolbar .tool:not(.filter) { width:35px; height:36px }

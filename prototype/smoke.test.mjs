@@ -107,7 +107,7 @@ test('local-only additions, labels, display preferences and reload', async (t) =
   assert.equal(await page.locator('.selection').count(), 0)
   await click('清除筛选')
   await click('列设置')
-  await page.locator('.popup label').filter({ hasText: '大小' }).click()
+  await page.locator('.popup').getByRole('checkbox', { name: '大小', exact: true }).uncheck()
   assert.equal(await page.locator('.size-cell').count(), 0)
   await page.keyboard.press('Escape')
   await click('切换深色模式')

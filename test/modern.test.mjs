@@ -278,6 +278,121 @@ test('10k tasks keep selection and scroll on deltas, drop reused IDs, filter by 
   }
 });
 
+test('two-key sorting works across pages, follows updates and preserves selection and issue priority', async (t) => {
+  const { page, rows, load, state } = await demo(t, 100);
+  state.torrents = ({ ids }, table) => {
+    const [keys, ...data] = table;
+    if (!ids) {
+      data[5][keys.indexOf('error')] = 1;
+      data[7][keys.indexOf('error')] = 3;
+    } else data[0][keys.indexOf('peers_connected')] = 99;
+    return table;
+  };
+  await load();
+  const click = (name) => page.getByRole('button', { name, exact: true }).click();
+  const menu = page.locator('.sort-menu');
+  const sort = (label, value) => menu.getByRole('combobox', { name: label }).selectOption(value);
+  const first = async (id) =>
+    assert.match(await rows.first().innerText(), new RegExp(String(id).padStart(5, '0')));
+  await page.getByLabel('每页任务数').selectOption('10');
+  await click('下一页');
+  await first(11);
+  await rows.first().getByRole('checkbox').check();
+  await click('排序');
+  await sort('优先按', 'peers');
+  await sort('再按', 'queue');
+  await click('再按 · 升序');
+  await first(81);
+  assert.match(await rows.first().locator('.sort-value').innerText(), /已连接节点.*2/);
+  assert.equal(await page.locator('.page[aria-current]').innerText(), '1');
+  assert.match(await page.locator('.selection').innerText(), /1/);
+  await menu.getByLabel('警告和错误置顶').check();
+  await first(8);
+  assert.equal(await rows.nth(1).locator('.warning-reason').innerText(), 'Tracker 警告');
+  await click('完成');
+  await load();
+  await first(8);
+  await click('排序');
+  await menu.getByLabel('警告和错误置顶').uncheck();
+  await click('完成');
+  await first(81);
+  state.phase = 'changed';
+  await page.evaluate(() => window.poll());
+  await rows
+    .first()
+    .getByText(/已连接节点.*99/)
+    .waitFor();
+  await first(1);
+  await click('排序');
+  await click('恢复默认排序');
+  await click('完成');
+  assert.equal(await page.locator('.sort-value').count(), 0);
+  await click('下一页');
+  await first(11);
+});
+
+test('extra columns reuse the saved layout, sync with the sort menu and collapse on phones', async (t) => {
+  const { page, rows, load } = await demo(t, 100);
+  await page.evaluate(() => {
+    const key = 'twc.modern./transmission/web/.';
+    localStorage.setItem(
+      key + 'order',
+      JSON.stringify(['size', 'name', 'done', 'status', 'down', 'up', 'sent', 'eta']),
+    );
+    localStorage.setItem(
+      key + 'sort',
+      JSON.stringify({ primary: { key: 'unknown', descending: true }, pinIssues: false }),
+    );
+  });
+  await load();
+  const click = (name) => page.getByRole('button', { name, exact: true }).click();
+  const head = page.locator('.table-head');
+  assert.equal(await head.locator('.size-cell').evaluate((el) => el.style.order), '0');
+  await click('列设置');
+  for (const key of [
+    'added',
+    'completed',
+    'activity',
+    'seeders',
+    'leechers',
+    'queue',
+    'uploaded',
+    'downloaded',
+    'directory',
+  ]) {
+    await page.locator('.column-menu .' + key + '-toggle input').check();
+  }
+  await page.keyboard.press('Escape');
+  const row = rows.first();
+  assert.equal(await row.locator('.completed-cell').innerText(), '—');
+  assert.equal(await row.locator('.seeders-cell').innerText(), '64');
+  assert.equal(await row.locator('.leechers-cell').innerText(), '2');
+  assert.equal(await row.locator('.queue-cell').innerText(), '1');
+  assert.equal(await row.locator('.directory-cell').innerText(), '/bench/volume-1/set-1');
+  await head.locator('.added-cell button').click();
+  assert.equal(await head.locator('.added-cell').getAttribute('aria-sort'), 'ascending');
+  assert.match(await row.innerText(), /00100/);
+  await load();
+  assert.equal(await head.locator('.extra-cell').count(), 9);
+  await page.setViewportSize({ width: 320, height: 690 });
+  await row.locator('.sort-value').waitFor();
+  assert.equal(await head.locator('.extra-cell').count(), 0);
+  assert.match(await row.locator('.sort-value').innerText(), /添加时间.*2023-/);
+  await click('排序');
+  assert.equal(await page.getByRole('combobox', { name: '优先按' }).inputValue(), 'added');
+  await click('优先按 · 升序');
+  await click('完成');
+  assert.match(await row.innerText(), /00001/);
+  assert.ok(await page.locator('.list').evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await head.locator('.added-cell').waitFor();
+  assert.equal(await head.locator('.added-cell').getAttribute('aria-sort'), 'descending');
+  await click('列设置');
+  await click('恢复默认列');
+  assert.equal(await head.locator('.extra-cell').count(), 0);
+  assert.equal(await head.locator('.size-cell').evaluate((el) => el.style.order), '1');
+});
+
 test('column size, order, visibility and density survive reload and can be restored', async (t) => {
   const { page, load } = await demo(t, 100);
   const size = page.locator('.table-head .size-cell');

@@ -9,7 +9,7 @@
   "scripts": {
     "build": "npm run build --workspace=prototype && node scripts/build.mjs",
     "bench": "npm run build && node scripts/benchmark.mjs",
-    "test": "node --test test/source.test.mjs test/tracker.test.mjs test/bandwidth.test.mjs test/pieces.test.mjs test/tiers.test.mjs test/network.test.mjs test/protocol.test.mjs test/benchmark.test.mjs test/metadata.test.mjs test/translations.test.mjs",
+    "test": "node --test test/source.test.mjs test/tracker.test.mjs test/bandwidth.test.mjs test/pieces.test.mjs test/tiers.test.mjs test/network.test.mjs test/protocol.test.mjs test/benchmark.test.mjs test/metadata.test.mjs test/translations.test.mjs test/sorting.test.mjs",
     "test:dist": "node --test test/dist.test.mjs",
     "check": "npm test && npm run build && npm run test:dist",
     "test:install": "python3 -B test/install.py -v",

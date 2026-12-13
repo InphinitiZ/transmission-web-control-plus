@@ -52,7 +52,17 @@ function task(item: Row): Task {
   )
     throw Error('invalid')
   const size = item.sizeWhenDone ?? item.totalSize
-  const hosts = [...new Set(item.trackerStats.map((s) => s.host.split(/[/?#]/, 1)[0]).filter(Boolean))]
+  const sites = new Set<string>()
+  let seeders: number | undefined, leechers: number | undefined
+  for (const stat of item.trackerStats) {
+    const host = stat.host.split(/[/?#]/, 1)[0]
+    if (host) sites.add(host)
+    // Negative counts mean the tracker hasn't supplied a scrape result.
+    if (Number.isInteger(stat.seederCount) && stat.seederCount >= 0) seeders = (seeders ?? 0) + stat.seederCount
+    if (Number.isInteger(stat.leecherCount) && stat.leecherCount >= 0)
+      leechers = (leechers ?? 0) + stat.leecherCount
+  }
+  const hosts = [...sites]
   const labels = item.serverLabels || []
   const ext = item.name.split('.').pop()!.toLowerCase()
   const { downloadLimit, downloadLimited, uploadLimit, uploadLimited } = item
@@ -66,6 +76,13 @@ function task(item: Row): Task {
     down: item.rateDownload / mib,
     up: item.rateUpload / mib,
     sent: item.uploadedEver / mib,
+    downloaded: item.downloadedEver / mib,
+    added: item.addedDate,
+    completed: item.doneDate,
+    activity: item.activityDate,
+    queue: item.queuePosition,
+    seeders,
+    leechers,
     status: item.error >= 2 ? 'error' : statuses[item.status],
     warning: warningFor(item),
     running: item.status !== 0,

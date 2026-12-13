@@ -37,6 +37,8 @@ import { t as tr } from './i18n'
 import Sidebar from './Sidebar.vue'
 import SpeedChart from './SpeedChart.vue'
 import TaskList from './TaskList.vue'
+import SortMenu from './SortMenu.vue'
+import { extraColumns, validSorting, type Sorting, type Extra } from './sorting'
 import TaskDialog from './TaskDialog.vue'
 import {
   type Task,
@@ -62,7 +64,7 @@ import {
 import { useRemote, online, classic, type Addition, type LimitsChange } from './remote'
 import { preference } from './preferences'
 type DialogType = 'verify' | 'limits' | 'info' | 'settings' | 'add' | 'create' | 'label' | 'delete'
-type Popup = 'columns' | 'filter' | 'row'
+type Popup = 'columns' | 'filter' | 'sort' | 'row'
 const remote = useRemote()
 const {
   error,
@@ -163,6 +165,15 @@ const menuPosition = ref({ top: '0', left: '0' })
 const search = ref<HTMLInputElement>()
 const list = ref<InstanceType<typeof TaskList>>()
 const optional = { size: '大小', down: '下载速度', up: '上传速度', sent: '分享率', eta: '剩余时间' }
+const sorting = preference<Sorting>('sort', { pinIssues: false }, validSorting)
+const extras = preference<Extra[]>(
+  'extraColumns',
+  [],
+  (v) =>
+    Array.isArray(v) &&
+    v.length === new Set(v).size &&
+    v.every((k) => typeof k === 'string' && Object.hasOwn(extraColumns, k)),
+)
 const hidden = preference<string[]>(
   'hidden',
   [],
@@ -353,6 +364,9 @@ function add(data: Addition) {
   const { source: name, label, start } = data
   const t: Task = {
     id: ++nextId,
+    added: Math.floor(Date.now() / 1000),
+    downloaded: 0,
+    queue: tasks.value.length,
     name,
     label,
     status: 'paused',
@@ -370,7 +384,7 @@ function add(data: Addition) {
   tasks.value.unshift(t)
   choose(allStatus)
   selected.value = []
-  list.value?.firstPage(true)
+  list.value?.firstPage()
   dialog.value = undefined
   notify(tr('已添加模拟任务'))
 }
@@ -397,6 +411,7 @@ function setFilter(index: number) {
 function restoreColumns() {
   list.value?.restore()
   hidden.value = []
+  extras.value = []
   popup.value = undefined
 }
 function focusSearch() {
@@ -638,6 +653,7 @@ onUnmounted(() => {
             <button class="line" @click="choose(allStatus)"><RotateCcw />{{ tr('重置全部条件') }}</button>
           </div>
         </div>
+        <SortMenu v-model="sorting" :open="popup === 'sort'" @toggle="togglePopup('sort')" />
         <div class="anchor desktop-only">
           <button
             class="tool"
@@ -648,13 +664,16 @@ onUnmounted(() => {
             <Columns3 /><span>{{ tr('列设置') }}</span
             ><ChevronDown :size="14" />
           </button>
-          <div v-if="popup === 'columns'" class="popup">
+          <div v-if="popup === 'columns'" class="popup column-menu">
             <label v-for="(name, key) in optional" :key="key" :class="key + '-toggle'">
               <input
                 type="checkbox"
                 :checked="!hidden.includes(key)"
                 @change="hidden = hidden.includes(key) ? hidden.filter((v) => v !== key) : [...hidden, key]"
               />{{ tr(name) }}
+            </label>
+            <label v-for="(name, key) in extraColumns" :key="key" :class="key + '-toggle'">
+              <input type="checkbox" v-model="extras" :value="key" />{{ tr(name) }}
             </label>
             <button class="line" @click="restoreColumns"><RotateCcw />{{ tr('恢复默认列') }}</button>
           </div>
@@ -665,7 +684,9 @@ onUnmounted(() => {
         :tasks="filtered"
         :filtered="!!(conditionCount || extra || query)"
         :hidden="hidden"
+        :extras="extras"
         :dense="dense"
+        v-model:sorting="sorting"
         v-model:selected="selected"
         @reset="choose(allStatus)"
         :inspected="inspected"

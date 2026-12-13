@@ -30,6 +30,13 @@ export type Task = {
   down: number
   up: number
   sent: number
+  downloaded?: number
+  added?: number
+  completed?: number
+  activity?: number
+  queue?: number
+  seeders?: number
+  leechers?: number
   peers: number
   label: string
   tracker: string
@@ -100,6 +107,7 @@ const samples: Sample[] = [
 ]
 
 export function makeTasks(): Task[] {
+  const now = Math.floor(Date.now() / 1000)
   return samples.map(([name, kind, gb, status, pct, down, up, ratio, index], i) => {
     const size = gb * 1024,
       done = pct === 100 ? size : (size * pct) / 100,
@@ -115,6 +123,13 @@ export function makeTasks(): Task[] {
       up,
       down,
       sent: ratio * done,
+      downloaded: done,
+      added: now - (i + 1) * 86400,
+      completed: pct === 100 ? now - (i + 1) * 43200 : undefined,
+      activity: now - (down || up ? 0 : (i + 1) * 3600),
+      queue: i,
+      seeders: 20 + ((i * 821) % 500),
+      leechers: (i * 183) % 75,
       label,
       peers: 6 + ((i * 13) % 48),
       tracker: trackers[i % trackers.length],
@@ -163,11 +178,15 @@ export function changeState(t: Task, start: boolean) {
 
 // Transfer rates fluctuate slightly in the demo. Never advance a paused task.
 export function advance(tasks: Task[], tick: number) {
+  const now = Math.floor(Date.now() / 1000)
   for (const t of tasks) {
     if (!active(t)) continue
+    if (transferring(t)) t.activity = now
     t.done = Math.min(t.size, t.done + t.down * 2)
+    t.downloaded = t.done
     t.sent += t.up * 2
     if (t.done >= t.size) {
+      t.completed ??= now
       t.down = 0
       t.status = 'seeding'
     }

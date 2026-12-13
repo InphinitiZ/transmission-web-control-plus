@@ -28,19 +28,31 @@ import {
   ratioText,
   duration,
   sizeText,
-  ratio,
   remaining,
 } from './tasks'
 import FileIcon from './FileIcon.vue'
+import {
+  columns,
+  keys,
+  isExtra,
+  sortTasks,
+  changeRule,
+  columnText,
+  type Key,
+  type Sorting,
+  type Extra,
+} from './sorting'
 
 const props = defineProps<{
   tasks: Task[]
   hidden: string[]
+  extras: Extra[]
   dense: boolean
   filtered: boolean
   inspected?: string
 }>()
 const selected = defineModel<string[]>('selected', { required: true })
+const sorting = defineModel<Sorting>('sorting', { required: true })
 const emit = defineEmits<{ reset: []; info: [task: Task]; menu: [task: Task, event: MouseEvent] }>()
 const icons = {
   downloading: ArrowDown,
@@ -53,24 +65,19 @@ const icons = {
 function warningText(warning: NonNullable<Task['warning']>) {
   return tr(warning.label) + (warning.reason ? ' · ' + tr(warning.reason) : '')
 }
-const columns = [
-  ['name', '任务名称'],
-  ['size', '大小'],
-  ['done', '进度'],
-  ['status', '状态'],
-  ['down', '下载速度'],
-  ['up', '上传速度'],
-  ['sent', '分享率'],
-  ['eta', '剩余时间'],
-] as const
-type Key = (typeof columns)[number][0]
 const pageSize = preference<number>('pageSize', online ? 0 : 20, (n) => [0, 10, 20, 50, 100].includes(n))
-const defaults = columns.map(([key]) => key)
 const order = preference<Key[]>(
   'order',
-  defaults.slice(),
-  (v) => Array.isArray(v) && v.length === defaults.length && defaults.every((k) => v.includes(k)),
+  keys.slice(),
+  (v) =>
+    Array.isArray(v) &&
+    new Set(v).size === v.length &&
+    v.every((k) => keys.includes(k)) &&
+    keys.every((k) => isExtra(k) || v.includes(k)),
 )
+// Append new columns to any valid, previously saved eight-column layout.
+if (order.value.length !== keys.length)
+  order.value = order.value.concat(keys.filter((k) => !order.value.includes(k)))
 const widths = preference<Partial<Record<Key, number>>>(
   'widths',
   {},
@@ -93,23 +100,32 @@ function move(key: Key) {
   }
   drag.value = undefined
 }
-const minimum = { name: 145, size: 84, done: 128, status: 92, down: 100, up: 100, sent: 74, eta: 95 }
+const minimum: Partial<Record<Key, number>> = {
+  name: 145,
+  size: 84,
+  done: 128,
+  status: 92,
+  down: 100,
+  up: 100,
+  sent: 74,
+  eta: 95,
+}
 function resize(key: Key, event: PointerEvent) {
   const grip = event.currentTarget as HTMLElement
   const cell = grip.parentElement!
   const start = cell.offsetWidth - event.clientX
   grip.setPointerCapture(event.pointerId)
   grip.onpointermove = (e) => {
-    widths.value[key] = Math.min(880, Math.max(minimum[key], Math.round(start + e.clientX)))
+    widths.value[key] = Math.min(880, Math.max(minimum[key] ?? 108, Math.round(start + e.clientX)))
   }
   grip.onlostpointercapture = () => {
     grip.onpointermove = null
   }
 }
 function restore() {
-  order.value = defaults.slice()
+  order.value = keys.slice()
   widths.value = {}
-  firstPage(true)
+  firstPage()
 }
 function colStyle(key: Key) {
   if (mobile.value) return
@@ -117,19 +133,16 @@ function colStyle(key: Key) {
   return { order: order.value.indexOf(key), flex: width ? '0 0 ' + width + 'px' : undefined }
 }
 const page = ref(1)
-const sort = ref<Key>()
-const ascending = ref(true)
+const primary = computed(() => sorting.value.primary)
 const pages = computed(() => (pageSize.value ? Math.max(1, Math.ceil(props.tasks.length / pageSize.value)) : 1))
-const visibleColumns = computed(() => columns.filter(([key]) => !props.hidden.includes(key)))
-const collator = new Intl.Collator('zh-CN', { numeric: true })
-function compare(a: Task, b: Task, key: Key) {
-  if (key === 'name') return collator.compare(a.name, b.name)
-  if (key === 'status') return Object.keys(statuses).indexOf(a.status) - Object.keys(statuses).indexOf(b.status)
-  if (key === 'done') return percent(a) - percent(b)
-  if (key === 'sent') return ratio(a) - ratio(b)
-  if (key === 'eta') return remaining(a) - remaining(b)
-  return a[key] - b[key]
-}
+const visibleExtras = computed(() => (mobile.value ? [] : props.extras))
+const visibleColumns = computed(() =>
+  keys.filter((key) => (isExtra(key) ? visibleExtras.value.includes(key) : !props.hidden.includes(key))),
+)
+const inlineKey = computed(() => {
+  const key = primary.value?.key
+  return key && isExtra(key) && !visibleExtras.value.includes(key) ? key : undefined
+})
 const totalSize = computed(() => {
   const subset = new Set(selected.value)
   return props.tasks.reduce((sum, t) => sum + (!subset.size || subset.has(identity(t)) ? t.size : 0), 0)
@@ -138,10 +151,7 @@ const pageNumbers = computed(() => {
   const first = Math.max(1, Math.min(page.value - 2, pages.value - 4))
   return Array.from({ length: Math.min(pages.value, 5) }, (_, i) => first + i)
 })
-const sorted = computed(() => {
-  const key = sort.value
-  return key ? [...props.tasks].sort((a, b) => compare(a, b, key) * (ascending.value ? 1 : -1)) : props.tasks
-})
+const sorted = computed(() => sortTasks(props.tasks, sorting.value))
 const rows = computed(() => {
   const ordered = sorted.value
   return pageSize.value ? ordered.slice((page.value - 1) * pageSize.value, page.value * pageSize.value) : ordered
@@ -197,15 +207,12 @@ watch(
 )
 
 function orderBy(key: Key) {
-  if (key === sort.value && !ascending.value) sort.value = undefined
-  else {
-    ascending.value = key !== sort.value
-    sort.value = key
-  }
-  firstPage()
+  const current = primary.value
+  const next = current?.key === key && current.descending ? undefined : { key, descending: current?.key === key }
+  sorting.value = changeRule(sorting.value, 'primary', next)
 }
 function firstPage(clearSort = false) {
-  if (clearSort) sort.value = undefined
+  if (clearSort) sorting.value = { pinIssues: false }
   page.value = 1
   top.value = 0
   if (list.value) list.value.scrollTop = 0
@@ -215,13 +222,7 @@ watch(pageSize, () => firstPage())
 watch(page, () => {
   if (list.value) list.value.scrollTop = 0
 })
-watch(
-  () => props.hidden,
-  (hidden) => {
-    if (sort.value && hidden.includes(sort.value)) sort.value = undefined
-  },
-  { deep: true },
-)
+watch(sorting, () => firstPage())
 const position = computed(() =>
   props.inspected ? sorted.value.findIndex((t) => identity(t) === props.inspected) : -1,
 )
@@ -250,7 +251,7 @@ defineExpose({ firstPage, restore, neighbor })
     class="list"
     :aria-rowcount="rows.length + 1"
     @scroll="onScroll"
-    :class="{ dense, virtual: !pageSize }"
+    :class="{ dense, virtual: !pageSize, extended: visibleExtras.length }"
     :style="{ '--row-height': rowHeight + 'px' }"
     role="table"
     :aria-label="tr('任务列表')"
@@ -267,31 +268,34 @@ defineExpose({ firstPage, restore, neighbor })
         />
       </div>
       <div
-        v-for="[key, name] in visibleColumns"
+        v-for="key in visibleColumns"
         :key="key"
-        :class="[key + '-cell', { dragging: drag === key }]"
+        :class="[key + '-cell', { dragging: drag === key, 'extra-cell': isExtra(key) }]"
         :style="colStyle(key)"
         @dragover.prevent
         @drop.prevent="move(key)"
         role="columnheader"
-        :aria-sort="key === sort ? (ascending ? 'ascending' : 'descending') : 'none'"
+        :aria-sort="key === primary?.key ? (primary.descending ? 'descending' : 'ascending') : 'none'"
       >
         <button
           :draggable="!mobile"
           @dragstart="beginDrag(key, $event)"
           @dragend="drag = undefined"
           @click="orderBy(key)"
-          :class="{ sorted: key === sort }"
-          :title="tr('按{0}排序', tr(name))"
-          :aria-label="tr(name)"
+          :class="{ sorted: key === primary?.key }"
+          :title="tr('按{0}排序', tr(columns[key]))"
+          :aria-label="tr(columns[key])"
         >
-          {{ locale === 'en' && key === 'down' ? 'Down' : locale === 'en' && key === 'up' ? 'Up' : tr(name) }}
-          <component v-if="key === sort" :is="ascending ? ArrowUp : ArrowDown" :size="13" />
+          <span v-if="isExtra(key)">{{ tr(columns[key]) }}</span>
+          <template v-else>{{
+            locale === 'en' && key === 'down' ? 'Down' : locale === 'en' && key === 'up' ? 'Up' : tr(columns[key])
+          }}</template>
+          <component v-if="key === primary?.key" :is="primary.descending ? ArrowDown : ArrowUp" :size="13" />
           <ArrowUpDown v-else-if="key === 'name'" :size="13" />
         </button>
         <span
           class="grip"
-          :title="tr('拖动调整{0}列宽，双击恢复', tr(name))"
+          :title="tr('拖动调整{0}列宽，双击恢复', tr(columns[key]))"
           @pointerdown.prevent="resize(key, $event)"
           @dblclick="delete widths[key]"
         ></span>
@@ -334,12 +338,13 @@ defineExpose({ firstPage, restore, neighbor })
             <TriangleAlert v-if="hasWarning(t)" class="warning-icon" :size="22" aria-hidden="true" />
             <CircleAlert v-else-if="t.status === 'error'" class="error-icon" :size="22" aria-hidden="true" />
             <FileIcon v-else :kind="t.kind" />
-            <span class="task-name"
-              >{{ t.name
-              }}<small v-if="t.warning" class="warning-reason">{{
-                tr(t.warning.reason || t.warning.label)
-              }}</small></span
-            >
+            <span class="task-name">
+              {{ t.name }}
+              <small v-if="t.warning" class="warning-reason">{{ tr(t.warning.reason || t.warning.label) }}</small>
+              <small v-else-if="inlineKey" class="sort-value"
+                >{{ tr(columns[inlineKey]) }} · {{ columnText(t, inlineKey) }}</small
+              >
+            </span>
           </button>
         </div>
         <div v-if="!hidden.includes('size')" class="size-cell" :style="colStyle('size')" role="cell">
@@ -377,6 +382,16 @@ defineExpose({ firstPage, restore, neighbor })
         </div>
         <div v-if="!hidden.includes('eta')" class="eta-cell" :style="colStyle('eta')" role="cell">
           {{ duration(remaining(t)) }}
+        </div>
+        <div
+          v-for="key in visibleExtras"
+          :key="key"
+          class="extra-cell"
+          :class="key + '-cell'"
+          :style="colStyle(key)"
+          role="cell"
+        >
+          <span :title="key === 'directory' ? t.directory : undefined">{{ columnText(t, key) }}</span>
         </div>
         <div class="last-cell" role="cell">
           <button

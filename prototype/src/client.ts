@@ -18,6 +18,11 @@ export type Row = Limits & {
   rateDownload: number
   rateUpload: number
   uploadedEver: number
+  downloadedEver: number
+  addedDate: number
+  doneDate: number
+  activityDate: number
+  queuePosition: number
   uploadRatio: number
   peersConnected: number
   error: number
@@ -30,6 +35,8 @@ export type Row = Limits & {
     lastAnnounceSucceeded: boolean
     lastAnnounceTimedOut?: boolean
     lastAnnounceResult?: string
+    seederCount: number
+    leecherCount: number
   }[]
   sequential_download?: boolean
   group?: string
