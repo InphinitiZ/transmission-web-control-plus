@@ -1615,6 +1615,7 @@ var system = {
 			.linkbutton()
 			.attr("title", this.lang.toolbar.tip["system-reload"])
 			.click(function () {
+				system.lastSnapshot = 0;
 				system.reloadData();
 			});
 
@@ -2640,7 +2641,7 @@ var system = {
 				}
 				if (data.result !== "success") return;
 				system.control.torrentlist.datagrid("clearChecked");
-				system.reloadTorrentBaseInfos();
+				system.reloadTorrentBaseInfos(status === "reannounce" ? ids : undefined);
 			});
 		}
 	},

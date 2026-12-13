@@ -24,9 +24,62 @@ transmission.torrents = {
 	recently: null,
 	// The recently removed seed
 	removed: null,
+	// A table starts with column names; the daemon chooses their order.
+	// Accept object replies from older servers and proxies that ignore format.
+	unpackRows: function(rows, fields) {
+		if (!Array.isArray(rows)) throw new Error("invalid");
+		if (!Array.isArray(rows[0])) return rows;
+		const columns = rows[0];
+		if (columns.length !== fields.length || new Set(columns).size !== columns.length ||
+			columns.some(key => !fields.includes(key)) ||
+			!["id", "name", "status", "totalSize", "hashString"].every(key => columns.includes(key))) {
+			throw new Error("invalid");
+		}
+		const result = [];
+		for (let i = 1; i < rows.length; i++) {
+			const values = rows[i];
+			if (!Array.isArray(values) || values.length !== columns.length) throw new Error("invalid");
+			const row = {};
+			for (let j = 0; j < columns.length; j++) row[columns[j]] = values[j];
+			result.push(row);
+		}
+		return result;
+	},
+	// Reuse only the current in-memory snapshot. Resolve misses in batches
+	// before publishing any changes, and never match by numeric ID alone.
+	fillTrackerStats: async function(rows) {
+		const pending = [];
+		for (const row of rows) {
+			const old = this.all[row.id];
+			if (old && old.hashString === row.hashString && Number.isInteger(row.editDate) &&
+				old.editDate === row.editDate && old.status === row.status && old.totalSize === row.totalSize &&
+				!row.error && !old.error && !("warning" in old) && old.errorString === row.errorString &&
+				Array.isArray(old.trackerStats)) {
+				row.trackerStats = old.trackerStats;
+			} else {
+				pending.push(row);
+			}
+		}
+		for (let i = 0; i < pending.length; i += 256) {
+			const batch = new Map(pending.slice(i, i + 256).map(row => [row.id, row]));
+			const data = await transmission.rpc("torrent-get", {
+				ids: [...batch.keys()], fields: ["id", "hashString", "trackerStats"]
+			});
+			if (!Array.isArray(data?.torrents)) throw new Error("invalid");
+			for (const item of data.torrents) {
+				const row = batch.get(item?.id);
+				if (!row || item.hashString !== row.hashString || !Array.isArray(item.trackerStats)) {
+					throw new Error("invalid");
+				}
+				row.trackerStats = item.trackerStats;
+				batch.delete(item.id);
+			}
+			if (batch.size) throw new Error("invalid");
+		}
+	},
 	// Apply a snapshot only after a successful read. A reconnect needs a full
 	// snapshot because recently-active may no longer include older removals.
-	getallids: async function(callback, ids, moreFields, forceFull = false) {
+	getallids: async function(callback, ids, moreFields, forceFull = false, reuse = false) {
 		const full = forceFull || !this.all;
 		const incremental = !full && ids == null;
 		const fields = (full ? this.fields.base : this.fields.status).split(",");
@@ -35,15 +88,35 @@ transmission.torrents = {
 		if (serverLabels) fields.push("labels");
 		if (transmission.capabilities.sequentialDownload) fields.push("sequential_download");
 		if (transmission.bandwidth && transmission.capabilities.bandwidthGroups) fields.push("group");
+		const sessionId = transmission.SessionId;
 		const args = { fields: [...new Set(fields.concat(moreFields || []))] };
+		if (transmission.capabilities.torrentTable) {
+			args.format = "table";
+			if (!args.fields.includes("editDate")) args.fields.push("editDate");
+			if (reuse && this.all && !moreFields?.includes("trackerStats")) {
+				args.fields = args.fields.filter(key => key !== "trackerStats");
+			}
+		}
 		if (!full) args.ids = incremental ? "recently-active" : ids;
 		const data = await transmission.rpc("torrent-get", args);
-		if (!data || !Array.isArray(data.torrents) || data.torrents.some(row =>
+		const rows = this.unpackRows(data?.torrents, args.fields);
+		if (rows.some(row =>
 			!row || !Number.isInteger(row.id) || typeof row.name !== "string" ||
+			typeof row.hashString !== "string" || !row.hashString ||
 			!Number.isFinite(row.totalSize) || !Number.isInteger(row.status)) ||
 			(data.removed != null && !Array.isArray(data.removed))) throw new Error("invalid");
+		if (!args.fields.includes("trackerStats")) {
+			if (sessionId === transmission.SessionId) await this.fillTrackerStats(rows);
+			if (sessionId !== transmission.SessionId) return this.getallids(callback, ids, moreFields, true);
+		}
+		// Reject malformed tracker objects before splitid mutates live indexes.
+		if (rows.some(row => row.trackerStats != null && (!Array.isArray(row.trackerStats) ||
+			row.trackerStats.some(item => typeof item?.host !== "string" ||
+				(item.lastAnnounceResult != null && typeof item.lastAnnounceResult !== "string"))))) {
+			throw new Error("invalid");
+		}
 		// The existing "labels" column holds browser-local numeric indices.
-		for (const row of data.torrents) {
+		for (const row of rows) {
 			if (serverLabels) row.serverLabels = this.validLabels(row.labels) ? row.labels : null;
 			delete row.labels;
 		}
@@ -51,12 +124,12 @@ transmission.torrents = {
 			this.all = {};
 			this.datas = {};
 		}
-		this.recently = data.torrents;
+		this.recently = rows;
 		this.removed = data.removed || [];
 		// An empty snapshot clears the library. Only an empty delta is a no-op.
 		if (!incremental || this.recently.length || this.removed.length) this.splitid();
-		if (callback) callback(data.torrents);
-		return data.torrents;
+		if (callback) callback(rows);
+		return rows;
 	},
 	// These scalar settings share the same selection and readback rules. Never
 	// accept arbitrary RPC keys or an empty ids array (which can mean all tasks).
@@ -289,7 +362,8 @@ transmission.torrents = {
 
 				continue;
 			}
-			item = $.extend(this.all[item.id], item);
+			const old = this.all[item.id];
+			if (old && old.hashString === item.hashString) item = $.extend(old, item);
 			// 没有活动数据时，将分享率标记为 -1
 			if (item.uploadedEver == 0 && item.downloadedEver == 0) {
 				item.uploadRatio = -1;
@@ -401,6 +475,14 @@ transmission.torrents = {
 		var trackerStats = Array.isArray(item.trackerStats) ? item.trackerStats : [];
 		var trackers = [];
 
+		// Derived values must disappear when a tracker recovers or is removed.
+		delete item.warning;
+		delete item.nextAnnounceTime;
+		if (!trackerStats.length) {
+			delete item.leecher;
+			delete item.seeder;
+			delete item.trackers;
+		}
 		item.leecherCount = 0;
 		item.seederCount = 0;
 

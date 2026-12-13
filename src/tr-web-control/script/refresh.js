@@ -47,12 +47,21 @@
 				capabilities.sequentialDownload !== client.capabilities.sequentialDownload) ui.lastSnapshot = 0;
 			client.capabilities = capabilities;
 			const previous = { trackers: client.trackers, folders: list.folders };
-			const full = !ui.lastSnapshot || Date.now() - ui.lastSnapshot > 60000 ||
-				client.SessionId !== ui.lastSessionId || stats.torrentCount !== list.count;
-			const rows = await list.getallids(null, ids, moreFields, full);
+			const now = Date.now();
+			const reset = !ui.lastSnapshot || client.SessionId !== ui.lastSessionId ||
+				stats.torrentCount !== list.count ||
+				session["default-trackers"] !== ui.serverConfig?.["default-trackers"];
+			// Reconcile membership every minute and renew all tracker statistics
+			// every two minutes. Explicit reads and recovery always include them.
+			const expired = !ui.lastTrackerSnapshot || now - ui.lastTrackerSnapshot >= 120000;
+			const full = reset || expired || now - ui.lastSnapshot >= 60000;
+			const reuse = capabilities.torrentTable && !reset && !expired && ids == null;
+			const rows = await list.getallids(null, ids, moreFields, full, reuse);
 			let idle = !full && ids == null && !rows.length && !list.removed.length;
-			if (full) ui.lastSnapshot = Date.now();
-			else if (!ids) {
+			if (full) {
+				ui.lastSnapshot = now;
+				if (!reuse) ui.lastTrackerSnapshot = now;
+			} else if (!ids) {
 				const due = list.getErrorIds(rows.map(row => row.id), true);
 				if (due.length) {
 					await list.getallids(null, due);

@@ -11,7 +11,7 @@ function torrent(id, trackerId) {
     status: 4, totalSize: 4096, leftUntilDone: 2048, percentDone: 0.5,
     downloadDir: '/demo', rateDownload: 128, rateUpload: 0, uploadRatio: 0,
     downloadedEver: 2048, uploadedEver: 0, error: 0, errorString: '',
-    addedDate: 1700000000, doneDate: 0, activityDate: 1700000001, queuePosition: id,
+    editDate: 0, addedDate: 1700000000, doneDate: 0, activityDate: 1700000001, queuePosition: id,
     peersGettingFromUs: 0, peersSendingToUs: 1, recheckProgress: 0,
     isPrivate: false, trackerList: 'https://tracker.example.invalid/announce\n',
     trackers: [{ id: trackerId, tier: 0, announce: 'https://tracker.example.invalid/announce' }],
@@ -43,7 +43,13 @@ export function mockTransport(window, directory) {
         const ids = args.ids === 'recently-active' ? mock.recentIds : args.ids;
         const rows = mock.rows.filter(row => !Array.isArray(ids) || ids.includes(row.id) || ids.includes(row.hashString));
         const torrents = rows.map(row => Object.fromEntries(args.fields.map(key => [key, row[key]])));
-        return args.ids === 'recently-active' ? { torrents, removed: mock.removed } : { torrents };
+        const result = args.ids === 'recently-active' ? { torrents, removed: mock.removed } : { torrents };
+        if (args.format === 'table') {
+          // The order of the returned columns is authoritative.
+          const header = [...args.fields].reverse();
+          result.torrents = [header, ...torrents.map(row => header.map(key => row[key]))];
+        }
+        return result;
       }
       case 'torrent-set': {
         assert.equal(args.ids.length, 1);

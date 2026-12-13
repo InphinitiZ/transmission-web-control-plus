@@ -130,6 +130,7 @@ npm run test:lab
 - `npm run test:groups` 用本机 Chrome 检查带宽分组。先构建 `dist/` 并备好测试镜像。该命令使用支持 `!override` 的 Docker Compose，单独创建临时项目，随机分配回环端口，测试后销毁。这样不会向演示实例写入无法删除的组。它检查配置、成员、冲突与保留的单任务设置，测试任务全程暂停，不测实际下载速度。
 - `npm run test:sequential` 与分组测试使用相同的隔离方式。检查 4.0.5 隐藏入口、4.1.5 新任务继承与覆盖、旧任务批量更新、其他客户端改动以及文件选择和优先级。`npm run test:rc` 同时覆盖拖放、文件上传、批量磁力链接、重复任务和移动端交互。
 - `npm run test:diagnostics` 使用独立的临时实例验证两端分片来源、分组草稿、私有种子保护、并发编辑和网络设置。检查隔离网络下检测服务无响应的实际结果，模拟开放、关闭、连接中断和无效响应。端口、传输偏好及分组写入都在临时实例中执行并回读。
+- `npm run test:refresh` 在独立的 4.0.5 与 4.1.5 实例中验证桌面及移动端的表格响应、定时刷新、外部 Tracker 编辑和按任务补查。另在桌面端检查手动刷新。快速模拟相同任务的字节数与耗时请用 `npm run bench`，详见[性能报告](PERFORMANCE.md)。
 - `npm run test:beta` 使用独立的临时实例和 12 个暂停任务，测试跨页选择、右键操作、末页回退、搜索刷新和三项功能组合使用。另用两个任务，在第一个写入请求发出后点击停止，回读确认第二个任务未变。可用 `TWC_ENGINE=webkit` 或 `TWC_ENGINE=firefox` 切换浏览器。
 - `npm run lab:up` **每次都会重建测试容器并重置测试数据**。两个实例分别使用内存目录，下载空间各 64 MiB。网页只读挂载自 `artifacts/lab-web/`，普通构建不会改变运行中实例。修改前端后重新运行该命令加载新版本。
 - `npm run lab:seed` 补充缺失的演示任务，`npm run lab:down` 停止并移除本项目的测试容器及网络。
@@ -147,13 +148,14 @@ npm run package:web
 npm run test:diagnostics
 npm run test:groups
 npm run test:sequential
+npm run test:refresh
 npm run test:beta
 npm run test:lab
 npm run test:browser
 npm run test:rc
 node_modules/.bin/playwright-core install firefox webkit
 for engine in firefox webkit; do
-  for suite in browser rc diagnostics groups sequential beta; do
+  for suite in browser rc diagnostics groups sequential refresh beta; do
     TWC_ENGINE=$engine npm run test:$suite
   done
 done

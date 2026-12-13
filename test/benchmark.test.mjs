@@ -52,3 +52,16 @@ test('benchmark rejects unexpected requests, writes and cache misses in timed ru
   assert.throws(() => rpc('initial', { method: 'torrent-set' }, true), /Unexpected RPC/);
   assert.throws(() => rpc('initial', request(['id'])), /Unwarmed request/);
 });
+
+test('table byte counts include the header but never count it as a torrent', () => {
+  const rpc = workload(100);
+  const table = fields => ({ method: 'torrent-get', arguments: { fields, format: 'table' } });
+  const fields = ['id', 'editDate', 'name', 'rateDownload'];
+  const lean = rpc('full', table(fields), true);
+  const renewed = rpc('renew', table([...fields, 'trackerStats']), true);
+  assert.equal(lean.rows, 100);
+  assert.equal(renewed.rows, 100);
+  assert.equal(renewed.body.length - lean.body.length, renewed.trackerBytes);
+  assert.deepEqual(torrents(lean)[0], fields);
+  assert.deepEqual(torrents(renewed).map(row => row.slice(0, -1)), torrents(lean));
+});

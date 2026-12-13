@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { compose, start } from './compose.mjs';
 
 const version = JSON.parse(readFileSync('node_modules/playwright-core/package.json')).version;
-const suites = ['diagnostics', 'groups', 'sequential', 'beta', 'browser', 'rc'];
+const suites = ['diagnostics', 'groups', 'sequential', 'refresh', 'beta', 'browser', 'rc'];
 const selected = process.argv.slice(2);
 assert.ok(selected.every(name => suites.includes(name)), 'Unknown test suite');
 

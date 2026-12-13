@@ -77,7 +77,7 @@ async function sample(browser, count, rpc, warmup) {
     assert.deepEqual(errors, []);
     for (const phase of phases) {
       assert.deepEqual(traffic[phase].methods, ['session-get', 'session-stats', 'torrent-get', 'free-space']);
-      assert.equal(traffic[phase].rows, { initial: count, idle: 0, changed: count / 20, full: count }[phase]);
+      assert.equal(traffic[phase].rows, { initial: count, idle: 0, changed: count / 20, full: count, renew: count }[phase]);
       assert.ok(timings[phase].elapsedMs > 0);
     }
     return { timings, actions, heapBytes, traffic };

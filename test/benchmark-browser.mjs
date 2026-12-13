@@ -67,7 +67,12 @@ export function instrument({ phases, count, speed, interval }) {
       index++;
       begin();
       if (phases[index] === 'full') {
-        system.lastSnapshot = 0;
+        // Simulate the regular one-minute membership snapshot. A manual
+        // invalidation (lastSnapshot = 0) deliberately bypasses the cache.
+        system.lastSnapshot = system.lastTrackerSnapshot = Date.now() - 61000;
+      } else if (phases[index] === 'renew') {
+        system.lastSnapshot = Date.now() - 61000;
+        system.lastTrackerSnapshot = Date.now() - 122000;
         system.config.autoReload = false;
       }
       return reload.apply(this, args);

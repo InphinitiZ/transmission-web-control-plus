@@ -55,6 +55,7 @@ var transmission = {
 			return !parts || +parts[1] > major || (+parts[1] === major && +parts[2] >= minor);
 		};
 		return {
+			torrentTable: supports(16, 5, 2),
 			labels: supports(16, 5, 2),
 			addLabels: supports(17, 5, 3),
 			bandwidthGroups: supports(17, 5, 3),

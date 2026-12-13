@@ -567,3 +567,175 @@ test('invalid selections and sequential readback types cannot trigger writes', a
     await assert.rejects(list.updateSelection([row], field, true), /invalid/);
   }
 });
+
+async function pollingFixture(t, version = 19) {
+  const { client, mock, window } = load(t);
+  mock.rpcVersion = version;
+  const ui = window.system = {
+    config: { autoReload: false }, lang: { rpc: { invalid: 'Invalid', retry: 'Retry' } },
+    renderSession(session) { this.serverConfig = session; },
+    resetTorrentInfos() {},
+    reloadData: () => client.refresh(),
+  };
+  window.eval(readFileSync('src/tr-web-control/script/refresh.js', 'utf8'));
+  await client.connectUI();
+  const reads = () => mock.calls.filter(req => req.method === 'torrent-get').map(req => req.arguments);
+  return { mock, client, ui, list: client.torrents, reads };
+}
+
+test('compact polling reuses healthy trackers across deltas and minute snapshots only', async t => {
+  const { ui, mock, list, reads } = await pollingFixture(t);
+  const initial = reads()[0];
+  assert.equal(initial.format, 'table');
+  assert.ok(initial.fields.includes('trackerStats') && initial.fields.includes('editDate'));
+  const stats = list.all[11].trackerStats;
+  mock.rows[0].rateDownload = 777;
+  mock.rows[0].peersSendingToUs = 4;
+  await ui.reloadData();
+  assert.equal(reads()[1].ids, 'recently-active');
+  assert.ok(!reads()[1].fields.includes('trackerStats'));
+  assert.equal(list.all[11].rateDownload, 777);
+  assert.equal(list.all[11].seeder, '1 (4)');
+  assert.equal(list.all[11].trackerStats, stats);
+  mock.rows[0].trackerStats[0].seederCount = 10;
+  ui.lastSnapshot = Date.now() - 61000;
+  await ui.reloadData();
+  assert.equal(reads().at(-1).ids, undefined);
+  assert.ok(!reads().at(-1).fields.includes('trackerStats'));
+  assert.equal(list.all[11].trackerStats, stats);
+  assert.equal(list.all[11].seeder, '1 (4)');
+  ui.lastTrackerSnapshot = Date.now() - 121000;
+  await ui.reloadData();
+  assert.ok(reads().at(-1).fields.includes('trackerStats'));
+  assert.equal(reads().at(-1).ids, undefined);
+  assert.equal(list.all[11].seeder, '10 (4)');
+  for (const change of [() => mock.token = 'renewed', () => mock.defaults = 'https://new.invalid',
+    () => ui.lastSnapshot = 0]) {
+    change();
+    await ui.reloadData();
+    assert.equal(reads().at(-1).ids, undefined);
+    assert.ok(reads().at(-1).fields.includes('trackerStats'));
+  }
+});
+
+test('edited, replaced and unhealthy tasks get matched tracker reads before publishing', async t => {
+  const { ui, mock, list, reads, client } = await pollingFixture(t);
+  const [one, two] = mock.rows;
+  one.editDate++;
+  one.trackerStats[0].host = 'other.invalid';
+  two.hashString = 'a'.repeat(40);
+  two.trackerStats = [];
+  await ui.reloadData();
+  assert.deepEqual(reads().at(-1).ids, [11, 12]);
+  assert.deepEqual(reads().at(-1).fields, ['id', 'hashString', 'trackerStats']);
+  assert.equal(list.all[12].trackerStats.length, 0);
+  assert.equal(list.all[12].seeder, undefined);
+  assert.deepEqual(Object.keys(client.trackers), ['tracker-other-invalid']);
+  one.error = 2;
+  one.trackerStats[0].lastAnnounceSucceeded = false;
+  one.trackerStats[0].lastAnnounceResult = 'failed';
+  await ui.reloadData();
+  assert.equal(list.warning.length, 1);
+  assert.equal(list.all[11].warning, 'failed');
+  one.error = 0;
+  one.trackerStats[0].lastAnnounceSucceeded = true;
+  await ui.reloadData();
+  assert.deepEqual(reads().at(-1).ids, [11]);
+  assert.equal(list.warning.length, 0);
+  assert.ok(!list.all[11].warning);
+  one.status = 0;
+  one.trackerStats = [];
+  await ui.reloadData();
+  assert.equal(list.all[11].seeder, undefined);
+  assert.equal(Object.keys(client.trackers).length, 0);
+});
+
+test('legacy polling keeps object replies and fresh stats without requesting editDate', async t => {
+  const { ui, mock, reads, list } = await pollingFixture(t, 15);
+  mock.rows[1].trackerStats[0].seederCount = 8;
+  await ui.reloadData();
+  assert.equal(list.all[12].seeder, '8 (1)');
+  for (const args of reads()) {
+    assert.equal(args.format, undefined);
+    assert.ok(!args.fields.includes('editDate'));
+    assert.ok(args.fields.includes('trackerStats'));
+  }
+});
+
+test('invalid table and mismatched tracker replies never poison the last good snapshot', async t => {
+  const { ui, mock, list, reads } = await pollingFixture(t);
+  const good = list.all;
+  mock.rows[0].editDate++;
+  mock.rows[0].rateDownload = 999;
+  const badReply = torrents => (req, complete) => {
+    if (req.method !== 'torrent-get') return;
+    complete(200, 'OK', { text: JSON.stringify({ result: 'success', arguments: { torrents } }) });
+    return true;
+  };
+  for (const table of [[['id', 'id'], [11, 11]], [['id', 'name'], [11]], [['__proto__']]]) {
+    mock.intercept = badReply(table);
+    await assert.rejects(list.getallids(null, null, null, true), /invalid/);
+    assert.equal(list.all, good);
+  }
+  mock.intercept = null;
+  await ui.reloadData();
+  const saved = list.all[11];
+  mock.rows[0].editDate++;
+  mock.rows[0].rateDownload = 123;
+  mock.intercept = (req, complete) => {
+    if (Array.isArray(req.arguments.ids)) return badReply([{ id: 11, hashString: 'b'.repeat(40), trackerStats: [] }])(req, complete);
+  };
+  await ui.reloadData();
+  assert.equal(ui.lastSnapshot, 0);
+  assert.equal(list.all[11], saved);
+  assert.equal(list.all[11].rateDownload, 999);
+  mock.intercept = null;
+  await ui.reloadData();
+  assert.ok(reads().at(-1).fields.includes('trackerStats'));
+  assert.equal(list.all[11].rateDownload, 123);
+});
+
+test('a challenge inside a compact read discards the old tracker cache', async t => {
+  const { mock, list, reads } = await pollingFixture(t);
+  mock.rows[0].trackerStats[0].seederCount = 17;
+  mock.intercept = (req, complete) => {
+    if (req.method !== 'torrent-get') return;
+    mock.intercept = null;
+    mock.token = 'replacement';
+    complete(409, 'Conflict', {}, 'X-Transmission-Session-Id: replacement');
+    return true;
+  };
+  await list.getallids(null, null, null, false, true);
+  assert.equal(reads().at(-1).ids, undefined);
+  assert.ok(reads().at(-1).fields.includes('trackerStats'));
+  assert.equal(list.all[11].seeder, '17 (1)');
+});
+
+test('batch tracker misses by ID and hash, regardless of reply order', async t => {
+  const { list, client } = await pollingFixture(t);
+  const rows = Array.from({ length: 257 }, (_, i) => ({
+    id: 100 + i, hashString: (100 + i).toString(16).padStart(40, '0'),
+  }));
+  const batches = [];
+  client.rpc = async (method, args) => {
+    assert.equal(method, 'torrent-get');
+    batches.push(args.ids.length);
+    return { torrents: args.ids.reverse().map(id => ({ id, hashString: rows[id - 100].hashString,
+      trackerStats: [{ host: 'site-' + id + '.invalid' }] })) };
+  };
+  await list.fillTrackerStats(rows);
+  assert.deepEqual(batches, [256, 1]);
+  for (const row of rows) assert.equal(row.trackerStats[0].host, 'site-' + row.id + '.invalid');
+});
+
+test('a server ignoring the table preference can return ordinary objects', async t => {
+  const { ui, mock, list, reads } = await pollingFixture(t);
+  mock.intercept = req => {
+    if (req.method === 'torrent-get') delete req.arguments.format;
+  };
+  mock.rows[0].rateDownload = 9;
+  await ui.reloadData();
+  assert.equal(reads().length, 2);
+  assert.equal(list.all[11].rateDownload, 9);
+  assert.equal(list.all[11].trackerStats[0].id, 37);
+});

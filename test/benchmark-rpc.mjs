@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
-export const phases = ['initial', 'idle', 'changed', 'full'];
+export const phases = ['initial', 'idle', 'changed', 'full', 'renew'];
 export const speed = 512 * 1024;
 const epoch = 1700000000;
 const directory = '/bench';
@@ -38,7 +38,7 @@ function torrent(id) {
     group: 'group-' + id % 4, labels: ['label-' + id % 10], sequential_download: false,
     trackerStats: [tracker(site, 0), tracker((site + 5) % 12, 1)],
     error: 0, errorString: '', recheckProgress: 0, queuePosition: id - 1,
-    addedDate: epoch - id * 60, doneDate: active ? 0 : epoch - id * 60 + 10, activityDate: epoch - id,
+    editDate: 0, addedDate: epoch - id * 60, doneDate: active ? 0 : epoch - id * 60 + 10, activityDate: epoch - id,
   };
 }
 
@@ -66,9 +66,11 @@ export function workload(count) {
       case 'torrent-get': {
         const incremental = phase === 'idle' || phase === 'changed';
         assert.equal(args.ids, incremental ? 'recently-active' : undefined);
-        const source = { initial: rows, idle: [], changed, full: latest }[phase];
+        const source = { initial: rows, idle: [], changed, full: latest, renew: latest }[phase];
         for (const key of args.fields) assert.ok(Object.hasOwn(rows[0], key), 'Unsupported field ' + key);
-        const torrents = source.map(row => Object.fromEntries(args.fields.map(key => [key, row[key]])));
+        const torrents = args.format === 'table'
+          ? [args.fields, ...source.map(row => args.fields.map(key => row[key]))]
+          : source.map(row => Object.fromEntries(args.fields.map(key => [key, row[key]])));
         return { torrents, ...(incremental ? { removed: [] } : {}) };
       }
       default: throw new Error('Unexpected RPC ' + method);
@@ -80,14 +82,15 @@ export function workload(count) {
     if (!cache.has(key)) {
       assert.ok(warmup, 'Unwarmed request ' + key);
       const data = read(phase, method, args);
-      const encode = () => Buffer.from(JSON.stringify({ result: 'success', arguments: data }));
-      const body = encode();
+      const encode = payload => Buffer.from(JSON.stringify({ result: 'success', arguments: payload }));
+      const body = encode(data);
       let trackerBytes = 0;
       if (method === 'torrent-get' && args.fields.includes('trackerStats')) {
-        for (const row of data.torrents) delete row.trackerStats;
-        trackerBytes = body.length - encode().length;
+        const fields = args.fields.filter(key => key !== 'trackerStats');
+        trackerBytes = body.length - encode(read(phase, method, { ...args, fields })).length;
       }
-      cache.set(key, { body, trackerBytes, rows: data.torrents?.length });
+      const rows = data.torrents && data.torrents.length - Number(args.format === 'table');
+      cache.set(key, { body, trackerBytes, rows });
     }
     return cache.get(key);
   };
