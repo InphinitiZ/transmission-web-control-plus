@@ -1,6 +1,32 @@
 {
 	"name": "en",
 	"author": "ronggang, ASAPHAANING, vodek3, DarkAlexWang, Mark eM",
+	"pieces": {
+		"title": "Piece availability",
+		"refresh": "Refresh",
+		"loading": "Reading connected peers…",
+		"metadata": "Waiting for torrent metadata. Refresh after it arrives.",
+		"unavailable": "Piece availability is missing or incomplete.",
+		"unsupported": "The server does not report piece availability.",
+		"owned": "On device",
+		"available": "With sources",
+		"absent": "No current source",
+		"missing": "Missing pieces",
+		"all": "All pieces",
+		"filter": "Show pieces",
+		"prev": "Previous",
+		"next": "Next",
+		"number": "Piece",
+		"sources": "Sources",
+		"file": "Files",
+		"peers": "%n peers",
+		"skipped": "(Skipped)",
+		"empty": "No matching pieces",
+		"note": "Only connected peers are counted. Sources may change.",
+		"paused": "Paused. A lack of connected peers does not mean the pieces are permanently unavailable.",
+		"combined": "Each cell shows the least available piece in its range.",
+		"noFiles": "File ranges require Transmission 4.1 or later and valid file metadata."
+	},
 	"selection": {
 		"count": "Selected torrents (%n)",
 		"clear": "Clear selection"

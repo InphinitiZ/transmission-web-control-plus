@@ -989,6 +989,13 @@ var system = {
 	 */
 	getContentMenuWithKey: function(key, parent) {
 		switch (key) {
+			case "pieceAvailability":
+				return {
+					id: key, text: system.lang.pieces.title, iconCls: "icon-search",
+					onclick: () => {
+						if (system.checkedRows.length === 1) transmission.pieces.open(system.checkedRows[0].hashString);
+					}
+				};
 			case "sequential":
 				return {
 					id: "sequential",
@@ -1134,6 +1141,7 @@ var system = {
 		if (caps.labels) actions.push("serverLabels");
 		if (caps.bandwidthGroups) actions.push("bandwidth");
 		if (caps.sequentialDownload) actions.push("sequential");
+		if (this.checkedRows.length === 1 && caps.pieceAvailability) actions.push("pieceAvailability");
 		return actions;
 	},
 	checkTorrentRow: function() {
@@ -2679,6 +2687,8 @@ var system = {
 		system.panel.attribute.find("#torrent-servers-table").datagrid("loadData", []);
 		system.panel.attribute.find("#torrent-peers-table").datagrid("loadData", []);
 		system.panel.attribute.find("span[id*='torrent-attribute-value']").html("");
+		$("#torrent-attribute-pieces").empty();
+		$("#piece-inspect").prop("hidden", true);
 	},
 	// Updates the specified current page count
 	updateCurrentPageDatas: function (keyField, datas, sourceTable) {
@@ -2796,6 +2806,11 @@ var system = {
 			}
 			system.panel.attribute.find("#torrent-attribute-value-" + key).html(value);
 		});
+		$("#piece-inspect").prop("hidden", !transmission.capabilities.pieceAvailability);
+		if (!torrent.pieceCount || !torrent.pieces) {
+			$("#torrent-attribute-pieces").empty();
+			return;
+		}
 		var pieces = new Base64().decode_bytes(torrent.pieces);
 		var piece = 0;
 		var pieceCount = torrent.pieceCount;
@@ -2810,16 +2825,18 @@ var system = {
 		var MAXCELLS = 500;
 		
 		var piecePerCell = parseInt((MAXCELLS-1+pieceCount)/MAXCELLS);
-		var cellSize = formatSize(pieceSize * piecePerCell);
+		var totalSize = torrent.totalSize;
 		var cellCount = parseInt((piecePerCell-1+pieceCount)/piecePerCell);
 		var cell = 0;
 		var cells = '';
 		for (var cell = 0, piece = 0; cell < cellCount; ++ cell) {
-			var done = piecePerCell;
-			for (var i=0; i<piecePerCell; ++i,++piece) {
+			var inCell = Math.min(piecePerCell, pieceCount - piece);
+			var done = inCell;
+			for (var i=0; i<inCell; ++i,++piece) {
 				if (piecesFlag[piece]) --done;
 			}
-			var percent = parseInt(done*100/piecePerCell);
+			var cellSize = formatSize(Math.min(pieceSize * inCell, totalSize - pieceSize * (piece - inCell)));
+			var percent = parseInt(done*100/inCell);
 			var rate = percent/100;
 			var ramp = parseInt((Math.pow(128, rate)-1)*100/127)/100;
 			cells += ('<i style="filter:saturate(' + ramp + ')" title="'+cellSize+' x '+percent+'%"></i>');

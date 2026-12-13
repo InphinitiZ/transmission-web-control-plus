@@ -121,6 +121,7 @@ var system = {
 	connect: transmission.connectUI,
 	renderSession: function (result, isinit) {
 		system.serverConfig = result;
+		$("#toolbar_pieces").toggle(!!transmission.capabilities.pieceAvailability && this.control.torrentlist.find("input:checked").length === 1);
 		$("#toolbar_sequential").toggle(!!transmission.capabilities.sequentialDownload);
 		if (result["alt-speed-enabled"] == true) {
 			$("#status_alt_speed").show();
@@ -523,6 +524,7 @@ var system = {
 	changeTorrentToolbar: function (source, item) {
 		var checked = this.control.torrentlist.find("input:checked");
 		$("#torrent-checked-count").html(checked.length);
+		$("#toolbar_pieces").toggle(!!transmission.capabilities.pieceAvailability && checked.length === 1);
 		if (checked.length > 0) {
 			this.torrentListChecked = true;
 			$("#torrent-toolbar").show();
@@ -625,6 +627,10 @@ var system = {
 				this.onGotoPage(this.currentDatas);
 			}
 		}
+	},
+	openPieces: function() {
+		const checked = this.control.torrentlist.find("input:checked");
+		if (checked.length === 1) transmission.pieces.open(checked.data("hash"));
 	},
 	openSequential: function() {
 		const selected = this.control.torrentlist.find("input:checked");

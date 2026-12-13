@@ -14,6 +14,7 @@ export async function connect({ port, version, rpc, directory }) {
     redirect: 'error', signal: AbortSignal.timeout(5000), ...options,
   });
   for (const file of ['index.html', 'index.mobile.html', 'tr-web-control/script/min/system.min.js',
+    'tr-web-control/script/min/inspector.min.js', 'tr-web-control/script/min/pieces.min.js', 'tr-web-control/style/inspector.css',
     'tr-web-control/script/min/sequential.min.js', 'tr-web-control/style/sequential.css',
     'tr-web-control/script/min/bandwidth.min.js', 'tr-web-control/template/dialog-bandwidth.html',
     'tr-web-control/script/min/refresh.min.js', 'tr-web-control/script/min/transmission.min.js',

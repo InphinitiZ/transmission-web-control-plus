@@ -68,10 +68,8 @@
 					<tr>
 						<td colspan="4">
 							<hr/>
-							<div id="torrent-attribute-pieces">
-								<i style="filter:saturate(0)" title="100MB x 0%"></i><i  style="filter:saturate(0.5)" title="100MB x 50%"></i><br/>
-								<i style="filter:saturate(1)" title="100MB x 100%"></i>
-							</div>
+							<button id="piece-inspect" type="button" hidden></button>
+							<div id="torrent-attribute-pieces"></div>
 						</td>
 					</tr>
 				</table>
@@ -150,6 +148,10 @@
 			"border-bottom": "1px solid #ccc"
 		});
 
+		thisLayout.find("#piece-inspect").text(system.lang.pieces.title).on("click", () => {
+			const current = transmission.torrents.all[system.currentTorrentId];
+			if (current) transmission.pieces.open(current.hashString);
+		});
 		var tabs = thisLayout.find("#torrent-attribute-tabs");
 		tabs.tabs();
 

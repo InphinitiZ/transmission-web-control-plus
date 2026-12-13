@@ -54,6 +54,8 @@ var transmission = {
 			labels: supports(16, 5, 2),
 			addLabels: supports(17, 5, 3),
 			bandwidthGroups: supports(17, 5, 3),
+			pieceAvailability: supports(17, 5, 3),
+			filePieces: supports(18, 6, 0),
 			sequentialDownload: supports(18, 6, 0),
 			jsonRpc2: supports(18, 6, 0)
 		};

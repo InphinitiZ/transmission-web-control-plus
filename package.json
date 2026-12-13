@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test test/source.test.mjs test/tracker.test.mjs test/bandwidth.test.mjs",
+    "test": "node --test test/source.test.mjs test/tracker.test.mjs test/bandwidth.test.mjs test/pieces.test.mjs",
     "test:dist": "node --test test/dist.test.mjs",
     "check": "npm test && npm run build && npm run test:dist",
     "test:install": "python3 -B test/install.py -v",
@@ -19,6 +19,7 @@
     "lab:seed": "node test/lab.mjs --seed",
     "lab:down": "docker compose -f compose.test.yaml down",
     "test:lab": "node --test test/lab.test.mjs",
+    "test:diagnostics": "node --test test/diagnostics.test.mjs",
     "test:beta": "node --test test/beta.test.mjs",
     "test:sequential": "node --test test/sequential.test.mjs",
     "test:groups": "node --test test/groups.test.mjs",

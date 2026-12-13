@@ -1,6 +1,32 @@
 {
 	"name": "zh-TW",
 	"author": "Sean, vodek3, Csineneo",
+	"pieces": {
+		"title": "分片來源",
+		"refresh": "重新整理",
+		"loading": "正在讀取分片來源…",
+		"metadata": "等待種子中繼資料，取得後請重新整理。",
+		"unavailable": "分片來源資料缺失或不完整。",
+		"unsupported": "伺服器不支援查看分片來源。",
+		"owned": "本機已有",
+		"available": "缺少但有來源",
+		"absent": "暫無來源",
+		"missing": "全部缺少的分片",
+		"all": "所有分片",
+		"filter": "篩選分片",
+		"prev": "上一頁",
+		"next": "下一頁",
+		"number": "分片編號",
+		"sources": "目前來源",
+		"file": "對應檔案",
+		"peers": "%n 個節點",
+		"skipped": "（未選下載）",
+		"empty": "沒有符合條件的分片",
+		"note": "僅統計目前已連線的節點，來源會隨連線變化。",
+		"paused": "任務已暫停。暫無來源僅反映目前連線狀況。",
+		"combined": "每格代表多個分片，優先顯示暫無來源的分片。",
+		"noFiles": "定位檔案需要 Transmission 4.1 以上版本和有效的檔案資訊。"
+	},
 	"selection": {
 		"count": "已選 %n 個任務",
 		"clear": "清除選取"
