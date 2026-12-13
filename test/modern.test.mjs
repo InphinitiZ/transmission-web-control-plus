@@ -42,6 +42,13 @@ async function demo(t, count, locale = 'zh-CN') {
           headers: { 'X-Transmission-Session-Id': 'bench', 'X-Transmission-Rpc-Version': '6.0.1' },
         });
       const message = request.postDataJSON();
+      if (state.torrents && message.method === 'torrent_get') {
+        const table = Array.isArray(message.params.ids)
+          ? null
+          : JSON.parse(rpc(state.phase, message, true).body).result.torrents;
+        const torrents = state.torrents(message.params, table);
+        return route.fulfill({ json: { jsonrpc: '2.0', id: message.id, result: { torrents } } });
+      }
       if (state.files && message.method === 'torrent_get' && message.params.fields.includes('file_stats')) {
         const [hash_string] = message.params.ids;
         const row = {
@@ -108,6 +115,122 @@ async function demo(t, count, locale = 'zh-CN') {
   await load();
   return { page, rows, state, load };
 }
+
+test('warnings preserve transfer states, filter separately, and clear on a successful tracker recheck', async (t) => {
+  const { page, rows, state, load } = await demo(t, 100);
+  const sensitive = 'https://user:never-render@private.invalid/secret-path/announce?passkey=never-render';
+  const failed = {
+    host: 'private.invalid',
+    announce_state: 1,
+    has_announced: true,
+    last_announce_succeeded: false,
+    last_announce_result: 'Could not connect to tracker ' + sensitive,
+  };
+  let recovered;
+  const checked = [];
+  state.torrents = ({ ids, fields }, table) => {
+    if (Array.isArray(ids)) {
+      assert.deepEqual(fields, ['id', 'hash_string', 'tracker_stats']);
+      checked.push(...ids);
+      return [recovered];
+    }
+    if (ids === 'recently_active') return table;
+    const [keys, one, two, three, four, five, six, seven, eight, nine] = table;
+    const stats = keys.indexOf('tracker_stats');
+    recovered = { id: 1, hash_string: one[keys.indexOf('hash_string')], tracker_stats: one[stats] };
+    one[stats] = [failed, failed];
+    two[stats][0] = failed; // one tracker still works
+    three[stats] = [{ ...failed, has_announced: false, last_announce_result: '' }];
+    four[stats] = [];
+    five[stats] = [{ ...failed, announce_state: 0 }];
+    for (const [row, error, message] of [
+      [six, 1, 'Tracker timed out ' + sensitive],
+      [seven, 2, sensitive],
+      [eight, 3, 'Permission denied /never-render'],
+      [nine, 1, '<img onerror=never-render>'],
+    ]) {
+      row[keys.indexOf('error')] = error;
+      row[keys.indexOf('error_string')] = message;
+    }
+    return table;
+  };
+  await load();
+  const first = rows.first();
+  assert.equal(await first.locator('.status-pill').innerText(), '下载中');
+  assert.match(await first.locator('.name-cell button').getAttribute('title'), /Tracker 警告.*无法连接到 Tracker/);
+  assert.deepEqual(await page.locator('.task.warning .warning-reason').allInnerTexts(), [
+    '无法连接到 Tracker',
+    'Tracker 响应超时',
+    'Tracker 警告',
+  ]);
+  assert.deepEqual(await page.locator('.task.error .warning-reason').allInnerTexts(), [
+    'Tracker 错误',
+    '文件访问权限不足',
+  ]);
+  assert.doesNotMatch(await page.content(), /never-render|secret-path/);
+  const nav = (label) => page.locator('.sidebar nav>button').filter({ hasText: label });
+  assert.equal(await nav('有警告').locator('small').innerText(), '3');
+  assert.equal(await nav('有错误').locator('small').innerText(), '2');
+  await nav('下载中').click();
+  assert.equal(await rows.count(), 5);
+  await nav('有警告').click();
+  assert.equal(await rows.count(), 3);
+  await first.getByRole('checkbox').check();
+  await first.locator('.name-cell button').click();
+  await page.locator('.task-notice.warning').waitFor();
+  state.phase = 'changed';
+  await page.evaluate(() => window.poll());
+  await page.locator('.task-notice').waitFor({ state: 'detached' });
+  assert.deepEqual(checked, [1]);
+  assert.equal(await rows.count(), 2);
+  assert.equal(await page.locator('.selection').count(), 0);
+  await page.getByLabel('关闭详情').click();
+  await nav('全部任务').click();
+  await first.locator('.file-icon').waitFor();
+  assert.equal(await first.locator('.warning-reason').count(), 0);
+  await page.getByLabel('筛选', { exact: true }).click();
+  await page.getByLabel('筛选状态').selectOption('warning');
+  assert.equal(await rows.count(), 2);
+  assert.equal(await page.locator('h1').innerText(), '有警告');
+  assert.equal(await first.locator('.status-pill').innerText(), '做种中');
+});
+
+test('Active counts actual traffic once, follows speed changes, and leaves idle seeds pausable', async (t) => {
+  const { page, rows, state, load } = await demo(t, 100);
+  state.torrents = ({ ids }, table) => {
+    const [keys, ...data] = table;
+    for (const row of data) {
+      const id = row[keys.indexOf('id')];
+      row[keys.indexOf('rate_download')] = id === 21 || (id === 1 && !ids) ? 1024 : 0;
+      row[keys.indexOf('rate_upload')] = id === 2 || id === 21 ? 1024 : 0;
+    }
+    return table;
+  };
+  await load();
+  const nav = (label) => page.locator('.sidebar nav>button').filter({ hasText: label });
+  const active = nav('活动中');
+  assert.equal(await active.locator('small').innerText(), '3');
+  await active.click();
+  assert.deepEqual(await rows.locator('.status-pill').allInnerTexts(), ['下载中', '做种中', '下载中']);
+  await rows.first().getByRole('checkbox').check();
+  state.phase = 'changed';
+  await page.evaluate(() => window.poll());
+  await page.locator('.selection').waitFor({ state: 'detached' });
+  assert.equal(await active.locator('small').innerText(), '2');
+  assert.equal(await rows.count(), 2);
+  await nav('做种中').click();
+  await rows.nth(1).getByRole('checkbox').check();
+  assert.ok(await page.getByRole('button', { name: '暂停', exact: true }).isEnabled());
+  await page.getByLabel('筛选', { exact: true }).click();
+  await page.getByRole('button', { name: '正在传输' }).click();
+  assert.equal(await rows.count(), 1);
+  assert.match(await rows.first().innerText(), /00002/);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByLabel('切换侧栏').click();
+  await active.click();
+  assert.equal(await rows.count(), 2);
+  assert.equal(await page.locator('h1').innerText(), '活动中');
+});
 
 test('10k tasks keep selection and scroll on deltas, drop reused IDs, filter by all dimensions', async (t) => {
   const { page, rows, state } = await demo(t, 10000);

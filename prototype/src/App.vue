@@ -51,7 +51,9 @@ import {
   active,
   makeTasks,
   labels as initialLabels,
-  statuses,
+  statusFilters,
+  transferring,
+  matchesStatus,
   trackers,
   changeState,
   advance,
@@ -184,7 +186,7 @@ const extraFilters = ['全部进度', '未完成', '已完成', '正在传输'] 
 const extra = ref(0)
 const title = computed(() =>
   filter.value.type === 'status'
-    ? tr(statuses[filter.value.value as keyof typeof statuses] || '全部任务')
+    ? tr(statusFilters[filter.value.value as keyof typeof statusFilters] || '全部任务')
     : filter.value.value,
 )
 const filtered = computed(() => {
@@ -193,7 +195,7 @@ const filtered = computed(() => {
   if (!text && !conditionCount.value && !extra.value) return tasks.value
   return tasks.value.filter((t) => {
     if (
-      (status && t.status !== status) ||
+      (status && !matchesStatus(t, status)) ||
       (directory && t.directory !== directory) ||
       (groupFilter.value !== null && t.group !== groupFilter.value) ||
       (label && !labelsOf(t).includes(label)) ||
@@ -203,7 +205,7 @@ const filtered = computed(() => {
     if (
       (extra.value === 1 && t.done >= t.size) ||
       (extra.value === 2 && t.done < t.size) ||
-      (extra.value === 3 && !active(t))
+      (extra.value === 3 && !transferring(t))
     )
       return false
     return !text || [t.name, ...labelsOf(t), ...hostsOf(t)].some((v) => v.toLowerCase().includes(text))
@@ -608,8 +610,12 @@ onUnmounted(() => {
               {{ tr(text) }}
               <select v-model="conditions[key]" :aria-label="tr('筛选{0}', tr(text))" @change="updateTitle">
                 <option value="">{{ tr('全部') }}</option>
-                <option v-for="value in facets[key].keys()" :key="value" :value="value">
-                  {{ key === 'status' ? tr(statuses[value as keyof typeof statuses]) : value }}
+                <option
+                  v-for="value in key === 'status' ? Object.keys(statusFilters) : facets[key].keys()"
+                  :key="value"
+                  :value="value"
+                >
+                  {{ key === 'status' ? tr(statusFilters[value as keyof typeof statusFilters]) : value }}
                 </option>
               </select>
             </label>

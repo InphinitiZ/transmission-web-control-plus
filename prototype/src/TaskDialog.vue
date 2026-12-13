@@ -16,9 +16,11 @@ import {
   duration,
   remaining,
   active,
+  hasWarning,
 } from './tasks'
 import { online, type Addition, type LimitsChange } from './remote'
 import FileIcon from './FileIcon.vue'
+import TaskNotice from './TaskNotice.vue'
 
 const props = defineProps<{
   type: 'info' | 'create' | 'add' | 'label' | 'delete' | 'settings' | 'limits' | 'verify'
@@ -186,12 +188,12 @@ function submit() {
         </template>
         <template v-else-if="type === 'info' && first">
           <div class="task-title"><FileIcon :kind="first.kind" />{{ first.name }}</div>
-          <div :class="first.status" class="detail-progress">
+          <div :class="[first.status, { warning: hasWarning(first) }]" class="detail-progress">
             <b>{{ tr(statuses[first.status]) }}</b
             ><span>{{ percent(first) }}%</span>
             <div class="progress"><i :style="{ width: percent(first) + '%' }"></i></div>
           </div>
-          <p v-if="first.warning" class="notice"><CircleAlert />{{ tr(first.warning) }}</p>
+          <TaskNotice :task="first" />
           <p v-if="!online && first.status === 'error'" class="notice">
             <CircleAlert />{{ tr('示例错误 · Tracker 连接超时，点击开始可重试。') }}
           </p>

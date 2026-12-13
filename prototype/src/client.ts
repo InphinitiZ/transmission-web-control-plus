@@ -21,7 +21,16 @@ export type Row = Limits & {
   uploadRatio: number
   peersConnected: number
   error: number
-  trackerStats: { host: string }[]
+  errorString?: string
+  warning?: string
+  trackerStats: {
+    host: string
+    announceState: number
+    hasAnnounced?: boolean
+    lastAnnounceSucceeded: boolean
+    lastAnnounceTimedOut?: boolean
+    lastAnnounceResult?: string
+  }[]
   sequential_download?: boolean
   group?: string
 }

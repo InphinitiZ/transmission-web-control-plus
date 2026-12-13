@@ -31,8 +31,10 @@ import {
   rateText,
   type Task,
   type Action,
+  hasWarning,
 } from './tasks'
 import FileIcon from './FileIcon.vue'
+import TaskNotice from './TaskNotice.vue'
 import FilePanel from './FilePanel.vue'
 import TrackerPanel from './TrackerPanel.vue'
 import PiecePanel from './PiecePanel.vue'
@@ -100,7 +102,7 @@ const speeds = computed(() => [
       <div class="task-title">
         <FileIcon :kind="task.kind" /><strong :title="task.name" dir="auto">{{ task.name }}</strong>
       </div>
-      <div class="detail-progress" :class="task.status">
+      <div class="detail-progress" :class="[task.status, { warning: hasWarning(task) }]">
         <b>{{ t(statuses[task.status]) }}</b
         ><span>{{ percent(task) }}%</span>
         <div class="progress"><i :style="{ width: percent(task) + '%' }"></i></div>
@@ -128,6 +130,7 @@ const speeds = computed(() => [
     </div>
     <div class="detail-body" ref="body" id="detail-body" role="tabpanel" :aria-labelledby="'detail-' + tab">
       <template v-if="tab === 'info'">
+        <TaskNotice :task="task" />
         <div class="detail-rates">
           <div>
             <span class="down"><ArrowDown :size="15" />{{ t('下载速度') }}</span
@@ -138,7 +141,6 @@ const speeds = computed(() => [
             ><strong>{{ rateText(task.up) }}</strong>
           </div>
         </div>
-        <p v-if="task.warning" class="validation">{{ t(task.warning) }}</p>
         <dl>
           <dt>{{ t('已下载') }}</dt>
           <dd>{{ sizeText(task.done) }} / {{ sizeText(task.size) }}</dd>

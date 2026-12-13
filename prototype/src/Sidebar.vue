@@ -5,9 +5,11 @@ import {
   Layers3,
   ArrowDownToLine,
   ArrowUpFromLine,
+  ArrowLeftRight,
   CirclePause,
   Clock3,
   CircleAlert,
+  TriangleAlert,
   Plus,
   HardDrive,
   Globe,
@@ -15,7 +17,7 @@ import {
   X,
 } from '@lucide/vue'
 import { online } from './remote'
-import { statuses, sizeText, type Facets, type Task, type Filter } from './tasks'
+import { statusFilters as statuses, sizeText, type Facets, type Task, type Filter } from './tasks'
 
 const props = defineProps<{
   tasks: Task[]
@@ -37,6 +39,8 @@ const states = [
   ['paused', statuses.paused, CirclePause],
   ['waiting', statuses.waiting, Clock3],
   ['checking', statuses.checking, Clock3],
+  ['active', statuses.active, ArrowLeftRight],
+  ['warning', statuses.warning, TriangleAlert],
   ['error', statuses.error, CircleAlert],
 ] as const
 const sites = computed(() => Array.from(props.facets.tracker.keys()).slice(0, 100))
@@ -75,6 +79,7 @@ const disk = computed(() => 2.42 + props.tasks.reduce((sum, t) => sum + t.done, 
       <button
         v-for="[value, text, icon] in states"
         :key="value"
+        :class="{ 'warning-filter': value === 'warning' && count('status', value) }"
         :aria-current="filter.type === 'status' && filter.value === value"
         @click="emit('select', { type: 'status', value })"
       >

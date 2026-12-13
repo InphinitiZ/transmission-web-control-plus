@@ -7,6 +7,7 @@ export const statuses = {
   error: '有错误',
 }
 export type Status = keyof typeof statuses
+export const statusFilters = { ...statuses, active: '活动中', warning: '有警告' }
 export type Kind = 'iso' | 'video' | 'folder' | 'audio' | 'archive' | 'book'
 export type Task = {
   id: number
@@ -19,7 +20,7 @@ export type Task = {
   shareRatio?: number
   eta?: number
   running?: boolean
-  warning?: string
+  warning?: { label: string; reason?: string }
   verified?: number
   name: string
   kind: Kind
@@ -35,6 +36,15 @@ export type Task = {
   directory: string
 }
 export type Filter = { type: 'status' | 'label' | 'tracker'; value: string }
+// Warnings are independent of the transfer state. A download can match both.
+export const hasWarning = (task: Task) => !!task.warning && task.status !== 'error'
+// A running torrent may be idle. Only actual traffic counts as active here.
+export const transferring = (task: Task) => task.down > 0 || task.up > 0
+export function matchesStatus(task: Task, value: string) {
+  if (value === 'active') return transferring(task)
+  if (value === 'warning') return hasWarning(task)
+  return task.status === value
+}
 export type Facets = Record<Filter['type'] | 'directory', Map<string, number>>
 export function countFacets(tasks: Task[]): Facets {
   const counts: Facets = { status: new Map(), label: new Map(), tracker: new Map(), directory: new Map() }
@@ -43,6 +53,8 @@ export function countFacets(tasks: Task[]): Facets {
   }
   for (const task of tasks) {
     add('status', task.status)
+    if (transferring(task)) add('status', 'active')
+    if (hasWarning(task)) add('status', 'warning')
     add('directory', task.directory)
     for (const tag of labelsOf(task)) add('label', tag)
     for (const host of hostsOf(task)) add('tracker', host)
@@ -95,6 +107,7 @@ export function makeTasks(): Task[] {
     return {
       id: i + 1,
       name,
+      warning: i === 2 ? { label: 'Tracker 警告', reason: '无法连接到 Tracker' } : undefined,
       kind,
       status,
       size,

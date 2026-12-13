@@ -10,6 +10,7 @@ import {
   Pause,
   Clock3,
   CircleAlert,
+  TriangleAlert,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -19,6 +20,7 @@ import {
 } from '@lucide/vue'
 import {
   type Task,
+  hasWarning,
   statuses,
   rateText,
   percent,
@@ -47,6 +49,9 @@ const icons = {
   waiting: Clock3,
   checking: RotateCcw,
   error: CircleAlert,
+}
+function warningText(warning: NonNullable<Task['warning']>) {
+  return tr(warning.label) + (warning.reason ? ' · ' + tr(warning.reason) : '')
 }
 const columns = [
   ['name', '任务名称'],
@@ -315,7 +320,7 @@ defineExpose({ firstPage, restore, neighbor })
           'grid-row',
           'task',
           t.status,
-          { checked: selectedSet.has(identity(t)), inspected: inspected === identity(t) },
+          { checked: selectedSet.has(identity(t)), inspected: inspected === identity(t), warning: hasWarning(t) },
         ]"
         role="row"
         :aria-selected="selectedSet.has(identity(t))"
@@ -325,8 +330,16 @@ defineExpose({ firstPage, restore, neighbor })
           <input v-model="selected" type="checkbox" :value="identity(t)" :aria-label="tr('选择 {0}', t.name)" />
         </label>
         <div class="name-cell" :style="colStyle('name')" role="cell">
-          <button :title="t.name">
-            <FileIcon :kind="t.kind" /><span>{{ t.name }}</span>
+          <button :title="t.warning ? t.name + '\n' + warningText(t.warning) : t.name">
+            <TriangleAlert v-if="hasWarning(t)" class="warning-icon" :size="22" aria-hidden="true" />
+            <CircleAlert v-else-if="t.status === 'error'" class="error-icon" :size="22" aria-hidden="true" />
+            <FileIcon v-else :kind="t.kind" />
+            <span class="task-name"
+              >{{ t.name
+              }}<small v-if="t.warning" class="warning-reason">{{
+                tr(t.warning.reason || t.warning.label)
+              }}</small></span
+            >
           </button>
         </div>
         <div v-if="!hidden.includes('size')" class="size-cell" :style="colStyle('size')" role="cell">
@@ -337,7 +350,7 @@ defineExpose({ firstPage, restore, neighbor })
           <span>{{ percent(t) }}%</span>
         </div>
         <div class="status-cell" :style="colStyle('status')" role="cell">
-          <span class="status-pill"
+          <span class="status-pill" :title="t.warning && warningText(t.warning)"
             ><component :is="icons[t.status]" :size="13" :stroke-width="2.45" />{{ tr(statuses[t.status]) }}</span
           >
         </div>

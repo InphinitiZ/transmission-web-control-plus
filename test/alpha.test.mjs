@@ -1,10 +1,41 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { isolated } from './isolated.mjs';
 import { fixtures, metainfo } from './lab.mjs';
 import { setup } from './ui.mjs';
 
 for (const target of fixtures) {
+  test(target.version + ' | a real failed announce warns even with torrent error zero', async (t) => {
+    const fixture = isolated(target);
+    const { page, add, rpc, hashes } = await setup(t, fixture);
+    // No service listens here inside either disposable daemon's network namespace.
+    const announce = 'http://127.0.0.1:65534/announce?passkey=never-render';
+    await add({ announce });
+    await rpc('torrent-set', { ids: hashes, trackerList: announce + '\n' });
+    await rpc('torrent-start-now', { ids: hashes });
+    const read = async () =>
+      (await rpc('torrent-get', { ids: hashes, fields: ['error', 'trackerStats'] })).torrents[0];
+    let row = await read();
+    for (let i = 0; !row.trackerStats[0].hasAnnounced && i < 80; i++) {
+      await delay(100);
+      row = await read();
+    }
+    assert.equal(row.error, 0);
+    assert.equal(row.trackerStats[0].lastAnnounceResult, 'Could not connect to tracker');
+    await page.goto('http://127.0.0.1:' + fixture.port + '/transmission/web/modern.html');
+    const task = page.locator('.task');
+    await task.locator('.warning-icon').waitFor();
+    assert.equal(await task.locator('.status-pill').innerText(), '下载中');
+    assert.equal(await task.locator('.warning-reason').innerText(), '无法连接到 Tracker');
+    await task.locator('.name-cell button').click();
+    assert.match(await page.locator('.task-notice').innerText(), /Tracker 警告.*无法连接到 Tracker/);
+    assert.doesNotMatch(await page.content(), /never-render/);
+    await rpc('torrent-stop', { ids: hashes });
+    await page.locator('.task.paused').waitFor();
+    assert.equal(await page.locator('.warning-reason,.task-notice').count(), 0);
+  });
+
   test(target.version + ' | switch between UIs, edit real tasks, handle a disconnect', async (t) => {
     const fixture = isolated(target);
     const { page, rpc, hashes, add, state, read } = await setup(t, fixture);

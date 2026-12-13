@@ -17,6 +17,7 @@ h1,h2,h3,p,ul,dl,dd { margin:0 }
   --accent:#e73745; --tint:#ffeaeb; --button:#eb3b48; --soft:#fff6f6;
   --blue:#3176ee; --teal:#0ca987; --blue-soft:#eaf2ff; --teal-soft:#e2f8f1;
   --gold:#cb8015; --gold-soft:#fff5de; --gray:#7b8697; --gray-soft:#eff1f5;
+  --warning-ink:#915000; --warning-fill:#e79a08; --error-ink:#bc2737;
   --shadow:0 8px 28px #172a4517,0 2px 6px #172a4506;
   --side:230px; --inset:26px;
   display:flex; width:100%; height:100vh; height:100dvh; color:var(--text); background:var(--base);
@@ -30,6 +31,7 @@ h1,h2,h3,p,ul,dl,dd { margin:0 }
   --accent:#ff7780; --tint:#44262f; --button:#e43749; --soft:#31212a;
   --blue:#6ba6ff; --teal:#3dd8b4; --blue-soft:#203554; --teal-soft:#173e38;
   --gold:#f5bd61; --gold-soft:#46341c; --gray:#a3aec3; --gray-soft:#2e3543;
+  --warning-ink:#ffca67; --warning-fill:#ffbd43; --error-ink:#ff929a;
   --shadow:0 8px 28px #0004;
 }
 .spacer { flex:1 }
@@ -62,6 +64,9 @@ h3 .icon { margin-right:-7px; width:27px; height:27px }
 .sidebar small { margin-left:auto; color:var(--muted); font-size:12.5px; font-weight:400 }
 .sidebar nav>button[aria-current=true] { color:var(--accent); background:var(--tint); font-weight:600 }
 .sidebar nav>button[aria-current=true] :is(small,svg) { color:inherit; font-weight:inherit }
+.sidebar nav>button.warning-filter :is(svg,small) { color:var(--warning-ink) }
+.sidebar nav>button.warning-filter small { padding:1px 7px; font-weight:600; border-radius:6px; background:var(--gold-soft) }
+.sidebar nav>button.warning-filter[aria-current=true] { color:var(--warning-ink); background:var(--gold-soft) }
 .sidebar nav>button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .tag-dot { display:block; width:9px; height:9px; margin:0 5px; border-radius:50%; flex:none }
 .sidebar nav>button.site { font-size:13px; gap:9px; min-height:34px }
@@ -126,7 +131,11 @@ input[type=checkbox]:checked::after { content:''; position:absolute; width:4px; 
 input[type=checkbox]:indeterminate::after { content:''; position:absolute; height:2px; width:9px; border-radius:1px; background:white; top:5.5px; left:2px }
 .grid-row .name-cell { flex:1; min-width:0; justify-content:flex-start }
 .name-cell button { width:100%; gap:10px; justify-content:flex-start; color:var(--title); font-size:13.5px; font-weight:500; text-align:left }
-.name-cell button span:last-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.task-name,.warning-reason { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.warning-reason { display:block; font-size:11.5px; line-height:15px; font-weight:500; color:var(--warning-ink) }
+.error .warning-reason,.error-icon { color:var(--error-ink) }
+.warning-icon { fill:#ffca3a; stroke:#764403; stroke-width:2.1 }
+.dark .warning-icon { stroke:#ffcd62; fill:#634319 }
 .task .name-cell button:hover { background:transparent; color:var(--blue) }
 .file-icon { display:block; position:relative; width:22px; height:24px; flex:none }
 .file-icon.video { color:#9772e6 }
@@ -201,6 +210,11 @@ dialog .lucide[width="24"] { width:17px; height:17px }
 .drop:hover { border-color:var(--blue); color:var(--blue) }
 .notice { font-size:13px; line-height:1.65; display:flex; align-items:flex-start; gap:8px; color:var(--muted); background:var(--head); border-radius:9px; padding:12px }
 .notice svg { margin-top:2px }
+.warning { --state:var(--warning-ink); --wash:var(--gold-soft) }
+.warning .progress i { background:var(--warning-fill) }
+.task-notice { background:var(--wash); color:var(--state); padding:10px 12px }
+.task-notice.error { color:var(--error-ink) }
+.detail-body .task-notice { margin-bottom:14px }
 .swatches { display:flex; gap:12px; flex-wrap:wrap }
 .swatches button { width:27px; height:27px; border-radius:50%; color:white!important }
 .validation { color:var(--accent); margin-top:-12px; font-size:13px }
@@ -336,6 +350,7 @@ dd button.edit-link { max-width:100%; white-space:normal; overflow-wrap:anywhere
   .table-head .up-cell,.table-head .down-cell { width:auto }
   .task .name-cell { width:calc(100% - 25px); margin-right:25px; flex:none; order:1 }
   .task .name-cell button { gap:7px; font-size:13.5px; min-width:0 }
+  .task .warning-icon,.task .error-icon { width:18px; height:20px }
   .file-icon { width:18px; height:20px }
   .file-icon .lucide { width:10px; height:10px }
   .task .last-cell { position:absolute; right:calc(var(--inset) - 6px); top:9px; width:28px }

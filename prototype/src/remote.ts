@@ -1,6 +1,7 @@
 import { computed, ref, shallowRef, inject, provide, type InjectionKey } from 'vue'
 import { preference } from './preferences'
 import { t as tr } from './i18n'
+import { warningFor } from './warnings'
 import type { Task, Kind, Status } from './tasks'
 
 // Only the packaged modern.html has this marker. Never replace a failed
@@ -66,7 +67,7 @@ function task(item: Row): Task {
     up: item.rateUpload / mib,
     sent: item.uploadedEver / mib,
     status: item.error >= 2 ? 'error' : statuses[item.status],
-    warning: item.error ? ['', 'Tracker 警告', 'Tracker 错误', '本地文件错误'][item.error] || '任务异常' : '',
+    warning: warningFor(item),
     running: item.status !== 0,
     sequential: item.sequential_download,
     group: item.group,
@@ -135,7 +136,10 @@ export function useRemote() {
       for (let i = 0; i < converted.length; i++) {
         const entry = converted[i]
         byId.set(entry.id, entry)
-        raw[entry.id] = result.rows[i]
+        const row = result.rows[i]
+        // The shared tracker cache rechecks rows marked with a derived warning.
+        if (entry.warning && !row.error) row.warning = entry.warning.label
+        raw[entry.id] = row
       }
       for (const id of result.removed) {
         byId.delete(id)
