@@ -76,6 +76,31 @@
 		"privateBatch": "我已確認新網址適用於清單中的所有私有種子。",
 		"protected": "已略過私有種子的公共預設網址。"
 	},
+	"network": {
+		"port": "監聽連接埠",
+		"test": "測試連接埠",
+		"both": "同時測試 IPv4 和 IPv6",
+		"ipv4": "IPv4",
+		"ipv6": "IPv6",
+		"active": "目前監聽 %n。測試會連線到外部檢測服務，不會儲存設定。",
+		"unsaved": "新連接埠尚未儲存，外部檢測服務將測試目前的連接埠 %n。",
+		"stale": "目前監聽連接埠已變為 %n，請重新開啟設定重新整理表單。",
+		"testing": "正在測試目前的監聽連接埠…",
+		"open": "開放",
+		"closed": "關閉",
+		"offline": "與 Transmission 的連線中斷，結果未知。",
+		"noResponse": "檢測服務無回應，結果未知。",
+		"failed": "連接埠測試失敗，結果未知。",
+		"invalid": "回傳資料異常，結果未知。",
+		"invalidPort": "請輸入 1 到 65535 之間的整數連接埠。",
+		"changed": "連接埠或伺服器已有變化，請重新開啟設定再測試。",
+		"unsupported": "目前版本不支援依通訊協定測試。",
+		"transports": "節點傳輸協定偏好",
+		"tcp": "僅 TCP",
+		"utp": "僅 µTP",
+		"tcp,utp": "優先 TCP，其次 µTP",
+		"utp,tcp": "優先 µTP，其次 TCP"
+	},
 	"selection": {
 		"count": "已選 %n 個任務",
 		"clear": "清除選取"

@@ -567,3 +567,35 @@ html, body {
 	line-height: 1.85;
 	border-top: 1px solid rgba(128,128,128,.18);
 }
+
+#network-tests {
+	padding: 8px 10px;
+	margin-block: 3px;
+	border: 1px solid #bdd2e7;
+	border-radius: 4px;
+	background: #f4f8fc;
+	color: #2a4562;
+}
+#network-tests .port-actions, #network-tests .port-results {
+	display: flex;
+	gap: 6px 14px;
+	flex-wrap: wrap;
+	align-items: center;
+}
+#network-tests button, #preferred-transports, #dialog-system-config #peer-port {
+	padding: 4px 7px;
+	border: 1px solid #a8c2de;
+	border-radius: 4px;
+	background: white;
+	color: #194977;
+	font: inherit;
+}
+#network-tests button:enabled, #preferred-transports { cursor: pointer; }
+#network-tests button:enabled:hover { background: #e2effd; }
+#network-tests button:disabled, #dialog-system-config #peer-port:disabled { color: #667787; background: #edf1f5; }
+#network-tests .port-hint { margin-top: 6px; }
+#network-tests .port-results:not(:empty) { margin-top: 6px; }
+#network-tests .port-result { color: #864316; }
+#network-tests .port-result[data-status=open] { color: #096c55; }
+#network-tests .port-result[data-status=closed] { color: #a33319; }
+#transport-row[hidden] { display: none; }

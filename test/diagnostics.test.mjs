@@ -214,3 +214,100 @@ for (const fixture of fixtures) {
     assert.deepEqual(await read(hashes[1]), before);
   });
 }
+
+for (const fixture of fixtures) {
+  test(fixture.version + ' • network tests keep draft ports separate from settings in ' + engine, async t => {
+    const { page, open, rpc, state } = await setup(t, isolated(fixture));
+    const initial = await rpc('session-get');
+    const port = initial['peer-port'];
+    const draft = port === 51414 ? 51415 : 51414;
+    const modern = fixture.rpc >= 18;
+    const choice = modern ? { preferred_transports: ['tcp', 'utp'] } : { 'utp-enabled': !initial['utp-enabled'] };
+    const restore = modern ? { preferred_transports: initial.preferred_transports } : { 'utp-enabled': initial['utp-enabled'] };
+    t.after(() => rpc('session-set', { 'peer-port': port, ...restore }));
+    const tests = [], writes = [];
+    let mode = 'offline-daemon';
+    state.intercept = (method, args) => {
+      if (method === 'port-test') {
+        tests.push(args);
+        // Only disposable daemons on internal Docker networks run a real test.
+        if (mode === 'offline-daemon') return false;
+        if (mode === 'offline-browser') return 'offline';
+        if (mode === 'rejected') return { json: { result: 'refused secret-test-value' } };
+        if (mode === 'invalid') return success({ ip_protocol: 'other', 'port-is-open': null });
+        return success({ ...args, 'port-is-open': args.ip_protocol !== 'ipv6' });
+      }
+      if (method === 'session-set') {
+        writes.push(args);
+        if (args['peer-port'] === draft && Object.keys(args).length === 2 &&
+            Object.entries(choice).every(([key, value]) => JSON.stringify(value) === JSON.stringify(args[key]))) return false;
+      }
+    };
+    await open();
+    await page.locator('#status_version').filter({ hasText: fixture.version }).waitFor();
+    const settings = async () => {
+      await page.locator('#toolbar_config').click();
+      await page.locator('#system-config-tabs .tabs-title').nth(1).click();
+      await page.locator('#network-tests').waitFor();
+    };
+    await settings();
+    const input = page.locator('#peer-port');
+    const test = page.locator('#system-config-test-port');
+    const save = page.locator('#system-config-button-save');
+    const results = page.locator('.port-results');
+    const selector = page.locator('#preferred-transports');
+    const utp = page.locator('#utp-enabled');
+    assert.equal(await selector.isVisible(), modern);
+    assert.equal(await utp.isVisible(), !modern);
+    assert.equal(await page.locator('#port-test-ipv4').isVisible(), modern);
+    assert.equal(await page.locator('#port-test-ipv6').isVisible(), modern);
+    assert.equal(await input.inputValue(), String(port));
+    await input.fill(String(draft));
+    await page.locator('.port-hint').filter({ hasText: new RegExp('尚未保存.*' + port) }).waitFor();
+    await test.click();
+    await results.getByText(/无响应/).first().waitFor();
+    assert.doesNotMatch(await results.innerText(), /关闭/);
+    assert.deepEqual(tests.splice(0), modern ? [{ ip_protocol: 'ipv4' }, { ip_protocol: 'ipv6' }] : [{}]);
+    mode = 'success';
+    await test.dblclick();
+    await results.locator('[data-status=open]').waitFor();
+    assert.match(await results.innerText(), new RegExp(port + '.*开放'));
+    assert.equal(await results.locator('[data-status=closed]').count(), modern ? 1 : 0);
+    assert.deepEqual(tests.splice(0), modern ? [{ ip_protocol: 'ipv4' }, { ip_protocol: 'ipv6' }] : [{}]);
+    if (modern) {
+      await page.locator('#port-test-ipv6').click();
+      await results.locator('[data-status=closed]').waitFor();
+      assert.equal(await results.locator('[data-status=open]').count(), 0);
+      await page.locator('#port-test-ipv4').click();
+      await results.locator('[data-status=open]').waitFor();
+      assert.deepEqual(tests.splice(0), [{ ip_protocol: 'ipv6' }, { ip_protocol: 'ipv4' }]);
+    }
+    for (const [behavior, status] of [['offline-browser', 'offline'], ['rejected', 'failed'], ['invalid', 'invalid']]) {
+      mode = behavior;
+      await test.click();
+      await results.locator('[data-status=' + status + ']').first().waitFor();
+      assert.doesNotMatch(await results.innerText(), /关闭|secret-test-value/);
+    }
+    assert.equal((await rpc('session-get'))['peer-port'], port);
+    assert.equal(await input.inputValue(), String(draft));
+    await input.fill('70000');
+    await save.click();
+    await results.locator('[data-status=invalidPort]').waitFor();
+    assert.deepEqual(writes, []);
+    await input.fill(String(draft));
+    if (modern) await selector.selectOption('tcp,utp');
+    else await utp.setChecked(choice['utp-enabled']);
+    await save.click();
+    await save.waitFor({ state: 'hidden' });
+    assert.deepEqual(writes, [{ 'peer-port': draft, ...choice }]);
+    const saved = await rpc('session-get');
+    assert.equal(saved['peer-port'], draft);
+    if (modern) assert.deepEqual(saved.preferred_transports, choice.preferred_transports);
+    else assert.equal(saved['utp-enabled'], choice['utp-enabled']);
+    await settings();
+    if (modern) assert.equal(await selector.inputValue(), 'tcp,utp');
+    assert.equal(await input.inputValue(), String(draft));
+    await page.locator('#system-config-button-cancel').click();
+    assert.equal(writes.length, 1);
+  });
+}

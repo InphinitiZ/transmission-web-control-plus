@@ -122,11 +122,21 @@
                                 id="system-config-peer-port-random-on-start" for="peer-port-random-on-start"></label>
                         </td>
                         <td>
-                            <input id="peer-port" value="" type="text" class="easyui-numberspinner"
-                                   style="width:70px;"/> <a id="system-config-test-port" href="javascript:void(0);"
-                                                            class="easyui-linkbutton"
-                                                            data-options="plain:true,iconCls:'icon-test-port'"></a>
+                            <input id="peer-port" type="number" min="1" max="65535" step="1" style="width:90px;"/>
                         </td>
+                    </tr>
+                    <tr>
+                        <td colspan="2">
+                            <div id="network-tests">
+                                <div class="port-actions"></div>
+                                <div class="port-hint"></div>
+                                <div class="port-results" role="status" aria-live="polite"></div>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr id="transport-row" hidden>
+                        <td><label for="preferred-transports"></label></td>
+                        <td><select id="preferred-transports"></select></td>
                     </tr>
                     <tr>
                         <td>
@@ -134,8 +144,6 @@
                                 id="system-config-port-forwarding-enabled" for="port-forwarding-enabled"></label>
                         </td>
                         <td>
-                            <span id="system-config-port-is-open-true" style="display:none;color:#339900;"></span>
-                            <span id="system-config-port-is-open-false" style="display:none;color:red;"></span>
                         </td>
                     </tr>
                     <tr>
@@ -411,9 +419,9 @@
                     <tr>
                         <td colspan="2">
                             <label system-lang="dialog['system-config']['ipinfo']"></label>
-                            <a id="system-config-test-port" href="http://ipinfo.io" target="_blank"
+                            <a id="ipinfo-website" href="https://ipinfo.io" rel="noopener noreferrer" target="_blank"
                                                             class="easyui-linkbutton"
-                                                            data-options="plain:true,iconCls:'icon-about'"></a>
+                                                            data-options="plain:true,iconCls:'icon-about'">ipinfo.io</a>
                             <input id="ipInfoToken" value="" class="easyui-textbox" type="text" style="width: 100%;"/>
                         </td>
                     </tr>
@@ -482,7 +490,8 @@
 </div>
 <script type="text/javascript">
   (function (thisDialog) {
-    const previousSequential = system.serverConfig.sequential_download;
+    const opening = system.serverConfig;
+    const previousSequential = opening.sequential_download;
     let sequential;
     var page = {
       selectedIndex: -1,
@@ -565,9 +574,9 @@
 
         title = ('config-dir,download-dir,incomplete-dir-enabled,cache-size-mb,rename-partial-files,download-dir-free-space,start-added-torrents' +
           ',download-queue-enabled,seed-queue-enabled,encryption,peer-port-random-on-start,speed-limit-down-enabled,speed-limit-up-enabled' +
-          ',alt-speed-enabled,alt-speed-down,alt-speed-up,test-port,port-forwarding-enabled,utp-enabled,dht-enabled,lpd-enabled,pex-enabled' +
+          ',alt-speed-enabled,alt-speed-down,alt-speed-up,port-forwarding-enabled,utp-enabled,dht-enabled,lpd-enabled,pex-enabled' +
           ',peer-limit-global,peer-limit-per-torrent,blocklist-enabled,seedRatioLimited,queue-stalled-enabled,idle-seeding-limit-enabled' +
-          ',alt-speed-time-enabled,alt-speed-time,nochange,port-is-open-true,port-is-open-false,language'
+          ',alt-speed-time-enabled,alt-speed-time,nochange,language'
         ).split(',');
         $.each(title, function (i, item) {
           thisDialog.find('#system-config-' + item).html(system.lang.dialog['system-config'][item]);
@@ -623,7 +632,6 @@
         thisDialog.find('#cache-size-mb').val(system.serverConfig['cache-size-mb']);
         thisDialog.find('#download-queue-size').val(system.serverConfig['download-queue-size']).prop('disabled', !system.serverConfig['download-queue-enabled']);
         thisDialog.find('#seed-queue-size').val(system.serverConfig['seed-queue-size']).prop('disabled', !system.serverConfig['seed-queue-enabled']);
-        thisDialog.find('#peer-port').val(system.serverConfig['peer-port']).prop('disabled', system.serverConfig['peer-port-random-on-start']);
 
         thisDialog.find('#speed-limit-down').val(system.serverConfig['speed-limit-down']).prop('disabled', !system.serverConfig['speed-limit-down-enabled']);
         thisDialog.find('#speed-limit-up').val(system.serverConfig['speed-limit-up']).prop('disabled', !system.serverConfig['speed-limit-up-enabled']);
@@ -704,61 +712,7 @@
         thisDialog.find('#system-config-button-cancel').click(function () {
           thisDialog.dialog('close');
         });
-        /**/
-        // 测试端口
-        thisDialog.find('#system-config-test-port').click(function () {
-          var button = $(this);
-          var newPort = parseInt(thisDialog.find('#peer-port').val());
-
-          function buttonPortTestStatus(enabled) {
-            button.linkbutton({
-              text: system.lang.dialog['system-config'][enabled?'test-port':'testing'],
-              disabled: !enabled
-            });
-          }
-          function labelPortOpenStatus(opened) {
-            if (opened) {
-              thisDialog.find('#system-config-port-is-open-true').fadeInAndOut();
-            } else {
-              thisDialog.find('#system-config-port-is-open-false').fadeInAndOut();
-            }
-          }
-
-          buttonPortTestStatus(false);
-
-          // 如果端口有变更，则先保存
-          if (newPort != system.serverConfig['peer-port']) {
-            transmission.exec({
-              method: 'session-set',
-              arguments: {
-                'peer-port': newPort
-              }
-            }, function (data) {
-              if (data.result == 'success') {
-                system.serverConfig['peer-port'] = newPort;
-                transmission.exec({
-                  method: 'port-test'
-                }, function (data) {
-                  if (data.result == 'success') {
-                    labelPortOpenStatus(data.arguments['port-is-open']==true);
-                  }
-                  buttonPortTestStatus(true);
-                });
-              } else {
-                buttonPortTestStatus(true);
-              }
-            });
-          } else {
-            transmission.exec({
-              method: 'port-test'
-            }, function (data) {
-              if (data.result == 'success') {
-                labelPortOpenStatus(data.arguments['port-is-open']==true);
-              }
-              buttonPortTestStatus(true);
-            });
-          }
-        });
+        const collectNetwork = transmission.network.editor(thisDialog, opening);
 
         // 保存参数
         thisDialog.find('#system-config-button-save').click(async function () {
@@ -812,12 +766,13 @@
               }
 
               // Ignore generated EasyUI inputs and browser-only preferences.
-              if (value != null && Object.prototype.hasOwnProperty.call(system.serverConfig, input.id)
-                  && value != system.serverConfig[input.id]) {
+              if (value != null && Object.prototype.hasOwnProperty.call(opening, input.id)
+                  && value != opening[input.id]) {
                 config[input.id] = value;
               }
             }
           }
+          if (!collectNetwork(config)) return;
           // Compare against the value shown at open time. Auto-refresh can
           // change serverConfig while the user is editing unrelated settings.
           if (sequential && sequential.prop('checked') !== previousSequential) {
@@ -827,16 +782,16 @@
           //console.log("days1:",days);
           days.unshift(sunday);
           value = parseInt(days.reverse().join(''), 2);
-          if (value != system.serverConfig['alt-speed-time-day'] && value != null) {
+          if (value != opening['alt-speed-time-day'] && value != null) {
             config['alt-speed-time-day'] = value;
           }
           value = thisDialog.find('#encryption').combobox('getValue');
-          if (value != system.serverConfig['encryption'] && value != null) {
+          if (value != opening['encryption'] && value != null) {
             config['encryption'] = value;
           }
 
           value = thisDialog.find('#download-dir').combobox('getValue');
-          if (value != system.serverConfig['download-dir'] && value != null) {
+          if (value != opening['download-dir'] && value != null) {
             config['download-dir'] = value;
           }
 
@@ -869,7 +824,7 @@
             });
             const save = $(this);
             try {
-              const session = await transmission.saveSession(config, previousSequential);
+              const session = await transmission.saveSession(config, previousSequential, opening);
               system.renderSession(session, false);
               saveLocalData();
               if (cuslang != system.lang.name) system.changeLanguages(cuslang);

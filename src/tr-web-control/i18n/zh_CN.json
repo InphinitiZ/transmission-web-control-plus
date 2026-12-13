@@ -76,6 +76,31 @@
 		"privateBatch": "我已确认新地址适用于列表中的所有私有种子。",
 		"protected": "已跳过私有种子的公共默认地址。"
 	},
+	"network": {
+		"port": "监听端口",
+		"test": "测试端口",
+		"both": "同时测试 IPv4 和 IPv6",
+		"ipv4": "IPv4",
+		"ipv6": "IPv6",
+		"active": "当前监听 %n。测试会联系外部检测服务，不会保存设置。",
+		"unsaved": "新端口尚未保存，外部检测服务将测试当前端口 %n。",
+		"stale": "当前监听端口已变为 %n，请重新打开设置刷新表单。",
+		"testing": "正在测试当前监听端口…",
+		"open": "开放",
+		"closed": "关闭",
+		"offline": "与 Transmission 的连接中断，结果未知。",
+		"noResponse": "检测服务无响应，结果未知。",
+		"failed": "端口测试失败，结果未知。",
+		"invalid": "返回数据异常，结果未知。",
+		"invalidPort": "请输入 1 到 65535 之间的整数端口。",
+		"changed": "端口或服务端已变化，请重新打开设置后再测试。",
+		"unsupported": "当前版本不支持分协议测试。",
+		"transports": "节点传输协议偏好",
+		"tcp": "仅 TCP",
+		"utp": "仅 µTP",
+		"tcp,utp": "优先 TCP，其次 µTP",
+		"utp,tcp": "优先 µTP，其次 TCP"
+	},
 	"selection": {
 		"count": "已选 %n 个任务",
 		"clear": "清空选择"

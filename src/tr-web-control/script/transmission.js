@@ -40,6 +40,10 @@ var transmission = {
 	// Server capabilities, independent of the protocol used for this request.
 	// Older daemons only report an integer. If both signals exist, require both.
 	capabilities: {},
+	validTransports: function(value) {
+		return Array.isArray(value) && value.length > 0 && new Set(value).size === value.length &&
+			value.every(item => item === "tcp" || item === "utp");
+	},
 	rpcCapabilities: function(session) {
 		const version = session["rpc-version"] ?? session.rpc_version;
 		const semver = session["rpc-version-semver"] ?? session.rpc_version_semver;
@@ -57,6 +61,8 @@ var transmission = {
 			pieceAvailability: supports(17, 5, 3),
 			trackerTiers: supports(17, 5, 3),
 			filePieces: supports(18, 6, 0),
+			portByProtocol: supports(18, 6, 0),
+			transportPreferences: supports(18, 6, 0) && this.validTransports(session.preferred_transports),
 			sequentialDownload: supports(18, 6, 0),
 			jsonRpc2: supports(18, 6, 0)
 		};
@@ -118,7 +124,10 @@ var transmission = {
 			data: JSON.stringify(jQuery.extend({ arguments: {}, tag: "" }, config)),
 			success: reply => {
 				if (!reply || typeof reply.result !== "string") return fail("invalid");
-				if (reply.result !== "success") return fail("rejected");
+				if (reply.result !== "success") {
+					if (config.method === "port-test" && /No Response \(0\)/i.test(reply.result)) return fail("noResponse");
+					return fail("rejected");
+				}
 				if (config.method.endsWith("-get") && !reply.arguments) return fail("invalid");
 				if (config.method === "torrent-get" && !Array.isArray(reply.arguments.torrents)) return fail("invalid");
 				if (callback) callback(reply, tags);
@@ -127,7 +136,8 @@ var transmission = {
 				if (!renewed && this.acceptSession(request)) {
 					renewed = true;
 					jQuery.ajax(settings);
-				} else fail(this.errorKind(request, event));
+				} else if (event === "timeout" && config.method === "port-test") fail("noResponse");
+				else fail(this.errorKind(request, event));
 			}
 		};
 		jQuery.ajax(settings);
@@ -166,27 +176,44 @@ var transmission = {
 		}
 		return options;
 	},
-	saveSession: async function(config, previousSequential) {
-		const changingDefault = Object.prototype.hasOwnProperty.call(config, "sequential_download");
-		if (changingDefault) {
-			if (!this.capabilities.sequentialDownload || typeof config.sequential_download !== "boolean" ||
-				typeof previousSequential !== "boolean") throw new Error("invalid");
+	saveSession: async function(config, previousSequential, previous = {}) {
+		// A fresh read protects settings being edited in two clients. Compare
+		// transport arrays in order, since reversing them changes the preference.
+		const changed = key => Object.prototype.hasOwnProperty.call(config, key);
+		const preferences = "preferred_transports";
+		const sequential = "sequential_download";
+		const port = "peer-port";
+		const random = "peer-port-random-on-start";
+		const legacy = "utp-enabled";
+		const guarded = [sequential, preferences, port, random, legacy].filter(changed);
+		const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+		if (changed(sequential) && (!this.capabilities.sequentialDownload ||
+			typeof config[sequential] !== "boolean" || typeof previousSequential !== "boolean")) throw new Error("invalid");
+		if (changed(preferences) && (!this.capabilities.transportPreferences || !this.validTransports(config[preferences]) ||
+			!this.validTransports(previous[preferences]) || changed(legacy))) throw new Error("invalid");
+		if (changed(port) && (!Number.isInteger(config[port]) || config[port] < 1 || config[port] > 65535)) throw new Error("invalid");
+		if (guarded.length) {
 			const current = await this.rpc("session-get");
-			if (!this.rpcCapabilities(current).sequentialDownload ||
-				current.sequential_download !== previousSequential) throw new Error("changed");
+			const caps = this.rpcCapabilities(current);
+			if ((changed(sequential) && !caps.sequentialDownload) || (changed(preferences) && !caps.transportPreferences) ||
+				(changed(legacy) && caps.portByProtocol)) throw new Error("changed");
+			for (const key of guarded) {
+				const original = key === sequential ? previousSequential : previous[key];
+				if (original === undefined || !equal(current[key], original)) throw new Error("changed");
+			}
+			if (changed(port) && current[random] !== previous[random]) throw new Error("changed");
 		}
 		try {
 			await this.rpc("session-set", config);
 		} catch (error) {
-			// Only a single setting can be verified here after an ambiguous failure.
-			if (!changingDefault || Object.keys(config).length !== 1 ||
+			// Do not repeat a write after losing the response. Only resolve an
+			// ambiguous result when every requested change can be verified.
+			if (!guarded.length || guarded.length !== Object.keys(config).length ||
 				!["offline", "invalid"].includes(error.message)) throw error;
 		}
 		const session = await this.rpc("session-get");
 		if (!session?.["rpc-version"]) throw new Error("invalid");
-		if (changingDefault && session.sequential_download !== config.sequential_download) {
-			throw new Error("unverified");
-		}
+		if (guarded.some(key => !equal(session[key], config[key]))) throw new Error("unverified");
 		return session;
 	},
 	// 添加种子

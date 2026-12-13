@@ -18,7 +18,7 @@ export async function connect({ port, version, rpc, directory }) {
     'tr-web-control/script/min/tracker-tiers.min.js', 'tr-web-control/script/min/tracker-editor.min.js',
     'tr-web-control/script/min/sequential.min.js', 'tr-web-control/style/sequential.css',
     'tr-web-control/script/min/bandwidth.min.js', 'tr-web-control/template/dialog-bandwidth.html',
-    'tr-web-control/script/min/refresh.min.js', 'tr-web-control/script/min/transmission.min.js',
+    'tr-web-control/script/min/network.min.js', 'tr-web-control/script/min/refresh.min.js', 'tr-web-control/script/min/transmission.min.js',
     'tr-web-control/script/min/transmission.torrents.min.js', 'tr-web-control/template/dialog-system-replaceTracker.html',
     'tr-web-control/template/dialog-system-config.html', 'tr-web-control/template/dialog-torrent-changeSpeedLimit.html',
     'tr-web-control/template/dialog-torrent-add.html', 'tr-web-control/template/torrent-attribute.html', 'tr-web-control/script/min/system.mobile.min.js']) {

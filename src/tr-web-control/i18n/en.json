@@ -76,6 +76,31 @@
 		"privateBatch": "I have verified that the replacement address is appropriate for all private torrents listed below.",
 		"protected": "Skipped a public default on a private torrent."
 	},
+	"network": {
+		"port": "Peer port",
+		"test": "Test port",
+		"both": "Test IPv4 and IPv6",
+		"ipv4": "IPv4",
+		"ipv6": "IPv6",
+		"active": "Listening on %n. Testing uses an external service and does not save settings.",
+		"unsaved": "Unsaved port. The external test uses the current port %n.",
+		"stale": "The listening port changed to %n. Reopen settings to refresh this form.",
+		"testing": "Testing the current port…",
+		"open": "Open",
+		"closed": "Closed",
+		"offline": "Lost connection to Transmission. Result unknown.",
+		"noResponse": "Test service did not respond. Result unknown.",
+		"failed": "Port test failed. Result unknown.",
+		"invalid": "Invalid response. Result unknown.",
+		"invalidPort": "Enter a port from 1 to 65535.",
+		"changed": "Port or server changed. Reopen settings to test again.",
+		"unsupported": "This version cannot test by IP protocol.",
+		"transports": "Peer transport preference",
+		"tcp": "TCP only",
+		"utp": "µTP only",
+		"tcp,utp": "Prefer TCP, then µTP",
+		"utp,tcp": "Prefer µTP, then TCP"
+	},
 	"selection": {
 		"count": "Selected torrents (%n)",
 		"clear": "Clear selection"

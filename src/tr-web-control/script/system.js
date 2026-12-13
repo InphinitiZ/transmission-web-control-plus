@@ -1601,8 +1601,8 @@ var system = {
 					id: "dialog-system-config",
 					options: {
 						title: system.lang.toolbar["system-config"],
-						width: 680,
-						height: 500,
+						width: Math.min(680, window.innerWidth - 16),
+						height: Math.min(600, window.innerHeight - 16),
 						resizable: true
 					}
 				});
