@@ -1,13 +1,13 @@
 {
   "name": "transmission-web-control-plus",
-  "version": "1.10.0",
+  "version": "2.0.0-alpha.1",
   "private": true,
   "license": "MIT",
   "engines": {
     "node": "^22.13.0 || >=24"
   },
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build": "npm run build --workspace=prototype && node scripts/build.mjs",
     "bench": "npm run build && node scripts/benchmark.mjs",
     "test": "node --test test/source.test.mjs test/tracker.test.mjs test/bandwidth.test.mjs test/pieces.test.mjs test/tiers.test.mjs test/network.test.mjs test/protocol.test.mjs test/benchmark.test.mjs",
     "test:dist": "node --test test/dist.test.mjs",
@@ -26,11 +26,16 @@
     "test:sequential": "node --test test/sequential.test.mjs",
     "test:groups": "node --test test/groups.test.mjs",
     "test:firefox": "node test/firefox.mjs",
-    "test:browser": "node --test test/browser.test.mjs"
+    "test:browser": "node --test test/browser.test.mjs",
+    "test:modern": "node --test prototype/smoke.test.mjs test/modern.test.mjs",
+    "test:alpha": "node --test test/alpha.test.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.1",
     "jsdom": "29.1.1",
     "playwright-core": "1.62.1"
-  }
+  },
+  "workspaces": [
+    "prototype"
+  ]
 }

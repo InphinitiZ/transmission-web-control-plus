@@ -6,7 +6,8 @@ import { createServer } from 'node:http';
 import os from 'node:os';
 import { extname } from 'node:path';
 import { chromium } from 'playwright-core';
-import { instrument, interactions } from '../test/benchmark-browser.mjs';
+const modern = process.argv.includes('--modern');
+const { instrument, interactions } = await import(modern ? '../test/benchmark-modern.mjs' : '../test/benchmark-browser.mjs');
 import { phases, speed, workload } from '../test/benchmark-rpc.mjs';
 
 const sizes = (process.env.BENCH_SIZES ?? '100,1000,5000,10000').split(',').map(Number);
@@ -14,7 +15,7 @@ const rounds = Number(process.env.BENCH_ROUNDS ?? 5);
 assert.ok(Number.isInteger(rounds) && rounds > 0);
 const version = JSON.parse(readFileSync('package.json')).version;
 const viewport = { width: 1440, height: 900 };
-const interval = 3000;
+const interval = modern ? 2000 : 3000;
 const assets = new Map();
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
   '.json': 'application/json', '.png': 'image/png', '.gif': 'image/gif', '.svg': 'image/svg+xml' };
@@ -65,7 +66,7 @@ async function sample(browser, count, rpc, warmup) {
     await once(server, 'listening');
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(instrument, { phases, count, speed, interval });
-    await page.goto('http://127.0.0.1:' + server.address().port + '/transmission/web/index.html?lang=zh-CN');
+    await page.goto('http://127.0.0.1:' + server.address().port + '/transmission/web/' + (modern ? 'modern.html' : 'index.html?lang=zh-CN'));
     await page.waitForFunction(() => window.bench?.done || document.querySelector('#rpc-connection-error'),
       null, { timeout: 20000 });
     assert.deepEqual(errors, []);
@@ -77,7 +78,9 @@ async function sample(browser, count, rpc, warmup) {
     const actions = await page.evaluate(interactions, count);
     assert.deepEqual(errors, []);
     for (const phase of phases) {
-      assert.deepEqual(traffic[phase].methods, ['session_get', 'session_stats', 'torrent_get', 'free_space']);
+      const expected = ['session_get', 'session_stats', 'torrent_get'];
+      if (!modern || !['idle', 'changed'].includes(phase)) expected.push('free_space');
+      assert.deepEqual(traffic[phase].methods, expected);
       assert.equal(traffic[phase].rows, { initial: count, idle: 0, changed: count / 20, full: count, renew: count }[phase]);
       assert.ok(timings[phase].elapsedMs > 0);
     }
@@ -99,7 +102,7 @@ function median(values) {
 }
 
 const browser = await chromium.launch({ channel: 'chrome' });
-const report = { version, timestamp: new Date().toISOString(), platform: os.platform() + ' ' + os.release(),
+const report = { version, ui: modern ? 'modern' : 'classic', timestamp: new Date().toISOString(), platform: os.platform() + ' ' + os.release(),
   cpu: os.cpus()[0].model, ramBytes: os.totalmem(), node: process.version, chrome: browser.version(),
   viewport, interval, rounds, jsonrpc: '2.0', results: [] };
 try {
@@ -127,6 +130,6 @@ try {
 }
 mkdirSync('artifacts', { recursive: true });
 const stamp = report.timestamp.replace(/[:.]/g, '-');
-const file = 'artifacts/twc-plus-' + version + '-benchmark-' + stamp + '.json';
+const file = 'artifacts/twc-plus-' + version + (modern ? '-modern' : '') + '-benchmark-' + stamp + '.json';
 writeFileSync(file, JSON.stringify(report, null, 2) + '\n');
 console.log(file);

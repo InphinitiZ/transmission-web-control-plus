@@ -3,12 +3,22 @@ export const statuses = {
   seeding: '做种中',
   paused: '已暂停',
   waiting: '等待中',
+  checking: '校验中',
   error: '有错误',
 }
 export type Status = keyof typeof statuses
 export type Kind = 'iso' | 'video' | 'folder' | 'audio' | 'archive' | 'book'
 export type Task = {
   id: number
+  hash?: string
+  labels?: string[]
+  hosts?: string[]
+  speed?: { downloadLimit: number; downloadLimited: boolean; uploadLimit: number; uploadLimited: boolean }
+  shareRatio?: number
+  eta?: number
+  running?: boolean
+  warning?: string
+  verified?: number
   name: string
   kind: Kind
   status: Status
@@ -23,7 +33,24 @@ export type Task = {
   directory: string
 }
 export type Filter = { type: 'status' | 'label' | 'tracker'; value: string }
-export type Action = 'start' | 'pause' | 'delete' | 'label'
+export type Facets = Record<Filter['type'] | 'directory', Map<string, number>>
+export function countFacets(tasks: Task[]): Facets {
+  const counts: Facets = { status: new Map(), label: new Map(), tracker: new Map(), directory: new Map() }
+  function add(key: keyof Facets, name: string) {
+    if (name) counts[key].set(name, (counts[key].get(name) || 0) + 1)
+  }
+  for (const task of tasks) {
+    add('status', task.status)
+    add('directory', task.directory)
+    for (const tag of labelsOf(task)) add('label', tag)
+    for (const host of hostsOf(task)) add('tracker', host)
+  }
+  return counts
+}
+export type Action = 'start' | 'pause' | 'delete' | 'label' | 'verify' | 'limits'
+export const identity = (t: Task) => t.hash || String(t.id)
+export const labelsOf = (t: Task) => t.labels ?? (t.label ? [t.label] : [])
+export const hostsOf = (t: Task) => t.hosts ?? (t.tracker ? [t.tracker] : [])
 export const trackers = ['open.stealth.si', 'tracker.opentrackr.org', 'tracker.torrent.eu.org']
 export const colors = ['#9562e8', '#fa9e3c', '#ec688c', '#438ef0', '#16b89a', '#69788f']
 export const labels = ['电影', '剧集', '音乐', '软件', '学习资料'].map((name, i) => ({ name, color: colors[i] }))
@@ -81,11 +108,21 @@ export function makeTasks(): Task[] {
 }
 
 export const percent = (t: Task) =>
-  t.done === t.size ? 100 : Math.min(99.9, Math.round((1000 * t.done) / t.size) / 10)
-export const ratio = (t: Task) => (t.done ? t.sent / t.done : 0)
-export const remaining = (t: Task) => (t.down ? Math.ceil((t.size - t.done) / t.down) : Infinity)
-export const active = (t: Task) => t.status === 'downloading' || t.status === 'seeding'
-export const sizeText = (mb: number) => (mb >= 1024 ? (mb / 1024).toFixed(2) + ' GB' : mb.toFixed(1) + ' MB')
+  t.size === 0 ? 0 : t.done === t.size ? 100 : Math.min(99.9, Math.round((1000 * t.done) / t.size) / 10)
+export const ratio = (t: Task) => t.shareRatio ?? (t.done ? t.sent / t.done : 0)
+export function ratioText(t: Task) {
+  const value = ratio(t)
+  return value === -2 ? '∞' : value < 0 ? '—' : value.toFixed(2)
+}
+export const remaining = (t: Task) => t.eta ?? (t.down ? Math.ceil((t.size - t.done) / t.down) : Infinity)
+export const active = (t: Task) => t.running ?? (t.status === 'downloading' || t.status === 'seeding')
+export function sizeText(mb: number) {
+  if (mb >= 1024 ** 2) return (mb / 1024 ** 2).toFixed(2) + ' TB'
+  if (mb >= 1024) return (mb / 1024).toFixed(2) + ' GB'
+  if (mb >= 1) return mb.toFixed(1) + ' MB'
+  if (mb >= 1 / 1024) return +(mb * 1024).toFixed(1) + ' KB'
+  return Math.round(mb * 1024 ** 2) + ' B'
+}
 export function rateText(speed: number) {
   if (!speed) return '—'
   return speed < 1 ? Math.max(1, Math.round(speed * 1024)) + ' KB/s' : +speed.toFixed(2) + ' MB/s'

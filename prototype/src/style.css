@@ -374,3 +374,46 @@ dd button.edit-link { max-width:100%; white-space:normal; overflow-wrap:anywhere
 }
 @keyframes appear { from {opacity:0; transform:translateY(6px)} }
 @keyframes slide { from {transform:translateX(100%)} }
+
+.classic { padding:6px 10px; margin-right:5px; border:1px solid var(--border); border-radius:8px; color:var(--muted); font-size:13px; white-space:nowrap; text-decoration:none }
+.classic:hover { color:var(--title); background:var(--hover) }
+.connection { display:flex; align-items:center; gap:12px; color:var(--accent); padding:8px; background:var(--soft) }
+.connection button { text-decoration:underline }
+.row-menu { height:auto; max-height:95dvh; overflow:auto }
+.row-menu small { color:var(--muted); padding:4px 12px }
+.combos { width:255px; max-height:55dvh; overflow:auto }
+.combos select { margin-left:auto; border:1px solid var(--edge); background:var(--base); color:var(--title); width:146px; min-width:0; padding:5px; border-radius:5px }
+.limits { display:grid; gap:12px; grid-template-columns:1fr 1fr }
+.list.virtual { overflow-anchor:none }
+.list.virtual .task { min-height:var(--row-height); height:var(--row-height) }
+.checking { --state:var(--gold); --wash:var(--gold-soft) }
+.grip { display:none }
+@media (min-width:761px) {
+  .grid-row { min-width:fit-content }
+  .grid-row .name-cell { width:145px; flex:1 0 145px; min-width:145px }
+  .grid-row>.last-cell { order:99 }
+  .grid-row>.checkcell { order:-1 }
+  .table-head>[role=columnheader] { position:relative; align-self:stretch }
+  .table-head button { cursor:grab; user-select:none }
+  .table-head .dragging { opacity:.5 }
+  .grip { display:block; position:absolute; height:100%; width:9px; cursor:col-resize; touch-action:none; right:-4px; z-index:1 }
+  .grip::after { content:''; position:absolute; top:27%; bottom:27%; left:4px; width:1px; background:var(--border) }
+  .grip:hover::after,.grip:active::after { background:var(--accent) }
+}
+@media (max-width:1150px) {
+  .toolbar .tool { gap:3px; padding-inline:6px }
+}
+@media (max-width:760px) {
+  .classic { padding:5px; margin:0; font-size:12px }
+  .top:has(.classic) .count { display:none }
+  .toolbar:has(.selection) .tool:not(.filter) svg { display:none }
+}
+@media (max-width:399px) {
+  .top:has(.classic) h1 { min-width:0 }
+  .top:has(.classic) .icon { width:27px }
+  .toolbar:has(.selection) .tool { padding-inline:3px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .spinning { animation:rotate 1s linear infinite }
+}
+@keyframes rotate { to { transform:rotate(360deg) } }

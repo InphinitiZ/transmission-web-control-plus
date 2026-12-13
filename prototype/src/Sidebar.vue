@@ -13,10 +13,17 @@ import {
   ChevronDown,
   X,
 } from '@lucide/vue'
-import { statuses, type Task, type Filter } from './tasks'
+import { online } from './remote'
+import { statuses, sizeText, type Facets, type Task, type Filter } from './tasks'
 
 const props = defineProps<{
   tasks: Task[]
+  facets: Facets
+  version: string
+  protocol: string
+  free?: number
+  connected: boolean
+  canLabel: boolean
   labels: { name: string; color: string }[]
   filter: Filter
   open: boolean
@@ -28,12 +35,13 @@ const states = [
   ['seeding', statuses.seeding, ArrowUpFromLine],
   ['paused', statuses.paused, CirclePause],
   ['waiting', statuses.waiting, Clock3],
+  ['checking', statuses.checking, Clock3],
   ['error', statuses.error, CircleAlert],
 ] as const
-const sites = computed(() => [...new Set(props.tasks.map((t) => t.tracker))])
+const sites = computed(() => Array.from(props.facets.tracker.keys()).slice(0, 100))
 const expanded = ref(true)
 function count(type: Filter['type'], value: string) {
-  return props.tasks.filter((t) => !value || t[type] === value).length
+  return value ? props.facets[type].get(value) || 0 : props.tasks.length
 }
 const disk = computed(() => 2.42 + props.tasks.reduce((sum, t) => sum + t.done, 0) / 1024 ** 2)
 </script>
@@ -72,7 +80,7 @@ const disk = computed(() => 2.42 + props.tasks.reduce((sum, t) => sum + t.done, 
         <component :is="icon" />{{ text }}<small>{{ count('status', value) }}</small>
       </button>
       <h3>
-        标签<button class="icon" title="新建标签" aria-label="新建标签" @click="emit('create')">
+        标签<button v-if="canLabel" class="icon" title="新建标签" aria-label="新建标签" @click="emit('create')">
           <Plus :size="17" />
         </button>
       </h3>
@@ -85,6 +93,7 @@ const disk = computed(() => 2.42 + props.tasks.reduce((sum, t) => sum + t.done, 
         <i class="tag-dot" :style="{ background: tag.color }"></i><span>{{ tag.name }}</span
         ><small>{{ count('label', tag.name) }}</small>
       </button>
+      <p v-if="facets.label.size > 100" class="empty-sites">全部标签可在筛选中查看</p>
       <h3 class="site-header">
         <button :aria-expanded="expanded" @click="expanded = !expanded">
           Tracker 站点<ChevronDown :size="16" :class="{ closed: !expanded }" />
@@ -102,16 +111,24 @@ const disk = computed(() => 2.42 + props.tasks.reduce((sum, t) => sum + t.done, 
           <Globe :size="16" /><span>{{ site }}</span
           ><small>{{ count('tracker', site) }}</small>
         </button>
+        <p v-if="facets.tracker.size > 100" class="empty-sites">全部站点可在筛选中查看</p>
         <p v-if="!sites.length" class="empty-sites">暂无站点</p>
       </template>
     </nav>
-    <div class="storage">
+    <div v-if="online && free !== undefined" class="storage">
+      <div><HardDrive :size="17" />默认目录可用空间</div>
+      <span>{{ sizeText(free) }}</span>
+    </div>
+    <div v-if="!online" class="storage">
       <div>
         <HardDrive :size="17" />存储空间<small>{{ Math.round((disk / 4) * 100) }}%</small>
       </div>
       <div class="disk-bar"><i :style="{ width: (disk / 4) * 100 + '%' }"></i></div>
       <span>已用 {{ disk.toFixed(2) }} TB / 4.00 TB</span>
     </div>
-    <div class="environment"><i></i>模拟环境 <span>v2.0 预览版</span></div>
+    <div v-if="online" class="environment">
+      <i v-if="connected"></i>{{ connected ? 'TR ' + version : '未连接' }} <span>{{ protocol }}</span>
+    </div>
+    <div v-else class="environment"><i></i>模拟环境 <span>v2.0 预览版</span></div>
   </aside>
 </template>

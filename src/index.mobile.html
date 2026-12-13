@@ -8,6 +8,7 @@
 	<meta http-equiv="pragma" content="no-cache" />
 	<link rel='shortcut icon' href='favicon.ico' type='image/x-icon'/ >
 	<title>Transmission Web Control Mobile</title>
+	<script src="tr-web-control/script/ui-switch.js"></script>
 	<!-- Style sheet -->
 	<link rel="stylesheet" type="text/css" href="tr-web-control/style/base.mobile.css?v=20180906" />
     <link rel="stylesheet" type="text/css" href="tr-web-control/script/jquery/mobile/jquery.mobile-1.4.5.min.css?v=20170426"/>  
@@ -54,6 +55,7 @@
 		<div data-role="panel" id="navPanel" data-display="overlay" data-position="right">
 			<ul data-role="listview" data-divider-theme="a" data-theme="c">
 				<li data-role='list-divider'><span system-lang="title.left"></span></li>
+				<li data-icon="forward"><a id="switch-modern" href="modern.html?from=mobile" data-ajax="false" rel="external">新版界面</a></li>
 				<li data-icon="plus"><a href="#" onclick="showAddTorrent();"><span system-lang="toolbar['add-torrent']"></span></a></li>
 				<li data-icon="gear" style="display:none;"><a href="#"><span system-lang="toolbar['system-config']"></span></a></li>
 			</ul>

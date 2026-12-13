@@ -1,5 +1,7 @@
 # Transmission Web Control Plus
 
+> 当前开发分支为 **2.0.0-alpha.1**，仅供本地试用。[双界面试用说明](prototype/README.md) · [本地安装与回退](release/INSTALL.md)。下文的下载和兼容性信息均针对 1.10.0 正式版。
+
 [下载 v1.10.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.10.0) · [正式版安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.10.0/release/INSTALL.md) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/InphinitiZ/transmission-web-control-plus/issues/new/choose)
 
 Transmission 的社区维护版 Web 界面。保留桌面端的多列任务表格、站点分组和移动端入口，适合在浏览器里管理 NAS 或 Docker 上的下载任务。你需要已有的 Transmission 服务。安装 Plus 只更换 Web 资源，无需 Node.js 或额外后端。
@@ -58,7 +60,7 @@ Transmission 的社区维护版 Web 界面。保留桌面端的多列任务表�
 
 ## 参与开发
 
-建议使用 Node.js 24。在仓库根目录运行 `npm ci` 和 `npm run check`。构建结果在 `dist/`，两个入口使用同源 RPC。隔离测试环境、打包和跨版本升级测试见[开发说明](DEVELOPMENT.md)与[开发计划](DEVELOPMENT_PLAN.md)。
+建议使用 Node.js 24。在仓库根目录运行 `npm ci` 和 `npm run check`。构建结果在 `dist/`，新版与经典版使用同源 RPC。隔离测试环境、打包和跨版本升级测试见[开发说明](DEVELOPMENT.md)与[开发计划](DEVELOPMENT_PLAN.md)。
 
 ## 项目来源与许可
 

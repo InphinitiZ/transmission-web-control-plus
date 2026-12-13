@@ -31,8 +31,16 @@ export function build(output) {
     compiled.set(filename, target);
   }
 
-  for (const entry of ['index.html', 'index.mobile.html']) {
-    const html = readFileSync(join(source, entry), 'utf8');
+  // Package both UIs together. The standalone Vite build stays an offline demo.
+  const rpc = ['jquery/jquery-1.12.4.min', 'ui-switch', 'rpc-wire', 'transmission', 'transmission.torrents']
+    .map(name => '<script src="' + scripts + '/' + name + '.js"></script>').join('\n');
+  const modern = readFileSync(join(root, 'artifacts/prototype/index.html'), 'utf8')
+    .replace('<div id="app"></div>', '<div id="app"><a href="index.html">返回经典界面</a></div>')
+    .replace('<html lang="zh-CN">', '<html lang="zh-CN" data-live="' + version + '">')
+    .replace('<title>Transmission Plus · 2.0 交互原型</title>', '<title>Transmission Plus ' + version + '</title>\n' + rpc);
+  if (!modern.includes('data-live=') || !modern.includes(rpc)) throw new Error('Unexpected modern entry');
+  for (const entry of ['index.html', 'index.mobile.html', 'modern.html']) {
+    const html = entry === 'modern.html' ? modern : readFileSync(join(source, entry), 'utf8');
     const stamped = html.replace(
       /((?:src|href)=")(tr-web-control\/[\w./-]+\.(?:js|css))(?:\?v=[^"]*)?"/g,
       (_, attr, original) => {

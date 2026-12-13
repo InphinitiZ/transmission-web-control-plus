@@ -12,6 +12,10 @@
 | `npm run check` | 按上述顺序运行全部步骤。 |
 | `npm run bench` | 单独构建并在本机 Chrome 运行[大任务列表性能基准](PERFORMANCE.md)。使用模拟 RPC，不需要 Transmission 或 Docker。 |
 
+## 2.0 双界面构建
+
+根目录的 npm 工作区统一管理依赖。构建先在 `prototype/` 对 Vue 界面做类型检查并生成独立演示页，再由 `scripts/build.mjs` 加入同源 RPC 脚本和版本标志，生成 `dist/modern.html`。两个经典入口保留在同一目录。[试用说明](prototype/README.md)列出浏览器回归、隔离服务和性能对比命令。
+
 ## 修改和调试
 
 1. 将回归用例放在 `test/source.test.mjs`、`test/tracker.test.mjs`、`test/bandwidth.test.mjs`、`test/pieces.test.mjs`、`test/tiers.test.mjs`、`test/network.test.mjs`、`test/protocol.test.mjs` 或 `test/dist.test.mjs`，先让它在旧行为下失败。`test/protocol.test.mjs` 直接检查客户端的请求正文和回调。其余模拟 RPC 与浏览器拦截规则可通过 `test/wire.mjs` 复用旧字段名，模拟数据在 `test/rpc.mjs`，仅使用虚构的地址和数据。未注册的 RPC 方法会让测试失败。

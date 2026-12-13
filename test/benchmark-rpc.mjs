@@ -32,6 +32,8 @@ function torrent(id) {
   return {
     id, hashString: createHash('sha1').update('bench-' + id).digest('hex'),
     name: (id % 10 === 0 ? 'Survey' : 'Archive') + ' · 样本 ' + String(id).padStart(5, '0') + ' - Dataset.tar',
+    sizeWhenDone: totalSize, peersConnected: active ? 2 : 0, eta: active ? 1800 : -1,
+    downloadLimit: 100, downloadLimited: false, uploadLimit: 100, uploadLimited: false,
     totalSize, downloadedEver, uploadedEver: downloadedEver * 2, uploadRatio: 2,
     percentDone: active ? 0.5 : 1, status, leftUntilDone: totalSize - downloadedEver,
     rateDownload: active ? speed : 0, rateUpload: 0, peersGettingFromUs: 0, peersSendingToUs: active ? 2 : 0,

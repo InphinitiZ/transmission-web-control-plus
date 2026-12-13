@@ -26,6 +26,27 @@ test('distribution matches an independent clean build, including file names and 
   assert.equal(hash('dist/LICENSE'), hash('LICENSE'));
 });
 
+test('both classic entries link to the packaged live UI with a static escape route', () => {
+  for (const entry of ['index.html', 'index.mobile.html', 'modern.html']) {
+    const html = readFileSync(join('dist', entry), 'utf8');
+    const { window } = new JSDOM(html);
+    const doc = window.document;
+    assert.ok(doc.querySelector('script[src*="/ui-switch.js?v="]'));
+    if (entry === 'modern.html') {
+      assert.equal(doc.documentElement.dataset.live, version);
+      assert.equal(doc.querySelector('#app a').getAttribute('href'), 'index.html');
+      for (const script of doc.querySelectorAll('script[src]')) {
+        const [path, stamp] = script.getAttribute('src').split('?v=');
+        assert.equal(stamp, hash(join('dist', path)).slice(0, 12));
+      }
+    } else {
+      const expected = entry === 'index.html' ? 'modern.html' : 'modern.html?from=mobile';
+      assert.equal(doc.querySelector('#switch-modern').getAttribute('href'), expected);
+    }
+    window.close();
+  }
+});
+
 test('all advertised languages and the torrent table definition are packaged', () => {
   const json = file => JSON.parse(readFileSync('dist/tr-web-control/' + file, 'utf8'));
   const languages = Object.keys(json('i18n.json'));

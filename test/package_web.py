@@ -32,7 +32,7 @@ class PackageTest(unittest.TestCase):
             for sums in (inner, manifest):
                 subprocess.run([*command, "install", "--target", target, "--package", contents / web.name,
                                 "--sha256-file", sums], cwd=tmp, check=True, stdout=subprocess.DEVNULL)
-                for entry in ("index.html", "index.mobile.html"):
+                for entry in ("index.html", "index.mobile.html", "modern.html"):
                     self.assertEqual((target / entry).read_bytes(), (Path("dist") / entry).read_bytes())
             subprocess.run([*command, "rollback", "--target", target], cwd=tmp,
                            check=True, stdout=subprocess.DEVNULL)

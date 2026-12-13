@@ -1,10 +1,12 @@
 # Transmission Web Control Plus 开发计划
 
-2026-12-13 · 社区维护版 · 当前版本 `v1.10.0`
+2026-12-13 · 社区维护版 · 正式版 `v1.10.0` · 本地试用 `2.0.0-alpha.1`
+
+2.0 第二阶段已把新版和经典版放进同一个安装包。[试用说明](prototype/README.md)包括切换入口、当前功能范围和一万条任务的性能对比。下文保留 1.x 开发记录。
 
 先让老用户能在 Transmission 4.x 上继续用熟悉的界面，能放心地升级和回退。保留桌面端的高密度表格、PT 站点分组和移动端入口。发布包仍是静态文件，使用者无需安装 Node.js 或额外后端。
 
-[v1.10.0 正式版](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.10.0)的下载、校验和回退步骤见[安装说明](release/INSTALL.md)。已验证的环境和仍待真机复测的项目分别列在下方。
+[v1.10.0 正式版](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.10.0)的下载、校验和回退步骤见[正式版安装说明](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.10.0/release/INSTALL.md)。已验证的环境和仍待真机复测的项目分别列在下方。
 
 ## 一、从哪里开始
 

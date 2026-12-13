@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { online } from './remote'
 import { ArrowDown, ArrowUp } from '@lucide/vue'
 
 const props = defineProps<{ down: number; up: number; tick: number }>()
@@ -9,32 +10,46 @@ const series = [
 ] as const
 // Past traffic for the minute before opening the demo, followed by live samples.
 const past = ref(
-  [
-    14, 17, 15, 22, 24, 21, 27, 35, 31, 32, 23, 21, 25, 20, 29, 31, 26, 28, 37, 34, 27, 21, 22, 26, 23, 30, 27, 34,
-    30, 28,
-  ].map((down, i) => ({
-    down,
-    up: [4, 6, 5, 7, 10, 8, 9, 13, 10, 6, 7, 9, 8, 11, 7, 6, 9, 7, 11, 13, 10, 6, 5, 9, 8, 12, 9, 8, 6, 7][i],
-  })),
+  online
+    ? []
+    : [
+        14, 17, 15, 22, 24, 21, 27, 35, 31, 32, 23, 21, 25, 20, 29, 31, 26, 28, 37, 34, 27, 21, 22, 26, 23, 30, 27,
+        34, 30, 28,
+      ].map((down, i) => ({
+        down,
+        up: [4, 6, 5, 7, 10, 8, 9, 13, 10, 6, 7, 9, 8, 11, 7, 6, 9, 7, 11, 13, 10, 6, 5, 9, 8, 12, 9, 8, 6, 7][i],
+      })),
 )
-const samples = computed(() => [...past.value, { down: props.down, up: props.up }])
+if (!online) past.value.push({ down: props.down, up: props.up })
+// Do not draw activity before the first live sample or across a background pause.
+let lastSample = 0
 watch(
-  () => [props.tick, props.down, props.up],
-  ([tick], [lastTick, down, up]) => {
-    if (tick !== lastTick) past.value = [...past.value.slice(1), { down, up }]
+  () => props.tick,
+  () => {
+    const now = Date.now()
+    if (online && now - lastSample > 5000) {
+      past.value = []
+      hover.value = null
+    }
+    past.value = [...past.value.slice(-30), { down: props.down, up: props.up }]
+    lastSample = now
   },
 )
-const max = computed(() => Math.max(40, ...samples.value.flatMap((item) => [item.down, item.up])) * 1.06)
+const samples = computed(() => [...past.value.slice(0, -1), { down: props.down, up: props.up }])
+const offset = computed(() => 31 - samples.value.length)
+const max = computed(
+  () => Math.max(online ? 0.1 : 40, ...samples.value.flatMap((item) => [item.down, item.up])) * 1.06,
+)
 const hover = ref<number | null>(null)
-const focus = computed(() => (hover.value === null ? null : samples.value[hover.value]))
+const focus = computed(() => (hover.value === null ? null : samples.value[hover.value - offset.value]))
 const lines = computed(() =>
   series.map(({ key }) => {
     const y = samples.value.map((v) => 96 - (v[key] * 92) / max.value)
-    let path = `M0,` + y[0]
+    let path = 'M' + offset.value * 20 + ',' + y[0]
     for (let i = 1; i < y.length; i++) {
-      const x = i * 20
-      const a = y[i - 1] + (y[i] - y[Math.max(i - 2, 0)]) / 6
-      const b = y[i] - (y[Math.min(i + 1, y.length - 1)] - y[i - 1]) / 6
+      const x = (i + offset.value) * 20
+      const a = y[i - 1]
+      const b = y[i]
       path += ` C` + (x - 13) + ',' + a + ' ' + (x - 7) + ',' + b + ' ' + x + ',' + y[i]
     }
     return { key, path, y }
@@ -42,7 +57,7 @@ const lines = computed(() =>
 )
 function inspect(e: PointerEvent) {
   const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  hover.value = Math.min(30, Math.max(0, Math.round(((e.clientX - rect.left) / rect.width) * 30)))
+  hover.value = Math.min(30, Math.max(offset.value, Math.round(((e.clientX - rect.left) / rect.width) * 30)))
 }
 </script>
 
@@ -75,7 +90,7 @@ function inspect(e: PointerEvent) {
           vector-effect="non-scaling-stroke"
         />
         <g v-for="line in lines" :key="line.key" :class="line.key">
-          <path :d="line.path + ' L600,97 H0Z'" :fill="'url(#' + line.key + ')'" />
+          <path :d="line.path + ' L600,97 H' + offset * 20 + 'Z'" :fill="'url(#' + line.key + ')'" />
           <path
             :d="line.path"
             stroke="currentColor"
@@ -91,7 +106,10 @@ function inspect(e: PointerEvent) {
         v-for="line in lines"
         :key="line.key"
         :class="['point', line.key]"
-        :style="{ top: (line.y[hover ?? 30] / 98) * 100 + '%', left: ((hover ?? 30) / 30) * 100 + '%' }"
+        :style="{
+          top: (line.y[(focus ? hover! : 30) - offset] / 98) * 100 + '%',
+          left: ((focus ? hover! : 30) / 30) * 100 + '%',
+        }"
       />
       <div class="axis">
         <span v-for="n of [60, 45, 30, 15, 0]" :key="n">{{ n ? n + ' 秒前' : '现在' }}</span>

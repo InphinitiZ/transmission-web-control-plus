@@ -79,7 +79,7 @@ transmission.torrents = {
 	},
 	// Apply a snapshot only after a successful read. A reconnect needs a full
 	// snapshot because recently-active may no longer include older removals.
-	getallids: async function(callback, ids, moreFields, forceFull = false, reuse = false) {
+	readRows: async function(ids, moreFields, forceFull = false, reuse = false) {
 		const full = forceFull || !this.all;
 		const incremental = !full && ids == null;
 		const fields = (full ? this.fields.base : this.fields.status).split(",");
@@ -107,7 +107,7 @@ transmission.torrents = {
 			(data.removed != null && !Array.isArray(data.removed))) throw new Error("invalid");
 		if (!args.fields.includes("trackerStats")) {
 			if (sessionId === transmission.SessionId) await this.fillTrackerStats(rows);
-			if (sessionId !== transmission.SessionId) return this.getallids(callback, ids, moreFields, true);
+			if (sessionId !== transmission.SessionId) return this.readRows(ids, moreFields, true);
 		}
 		// Reject malformed tracker objects before splitid mutates live indexes.
 		if (rows.some(row => row.trackerStats != null && (!Array.isArray(row.trackerStats) ||
@@ -120,12 +120,16 @@ transmission.torrents = {
 			if (serverLabels) row.serverLabels = this.validLabels(row.labels) ? row.labels : null;
 			delete row.labels;
 		}
+		return { rows, full, incremental, removed: data.removed || [] };
+	},
+	getallids: async function(callback, ids, moreFields, forceFull = false, reuse = false) {
+		const { rows, full, incremental, removed } = await this.readRows(ids, moreFields, forceFull, reuse);
 		if (full) {
 			this.all = {};
 			this.datas = {};
 		}
 		this.recently = rows;
-		this.removed = data.removed || [];
+		this.removed = removed;
 		// An empty snapshot clears the library. Only an empty delta is a no-op.
 		if (!incremental || this.recently.length || this.removed.length) this.splitid();
 		if (callback) callback(rows);
