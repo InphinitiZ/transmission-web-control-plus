@@ -35,11 +35,17 @@
 		batch = null;
 		consent.prop('hidden', true);
 		check.prop('checked', false);
-		ok.prop('disabled', false).text(strings.preview);
+		ok.text(strings.preview);
 		message.empty();
 		tasks.empty();
 	}
-	inputs.on('input change', reset);
+	// WebKit can fire change between pointer down and up on Preview.
+	// Replacing the button text then cancels the click. Invalidate on input
+	// and still compare both values again before acting on the preview.
+	inputs.on('input', () => {
+		reset();
+		update();
+	});
 	reset();
 
 	function showTasks(rows) {

@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fixtures, metainfo } from './lab.mjs';
-import { engine, setup } from './ui.mjs';
+import { setup } from './ui.mjs';
 
 for (const fixture of fixtures) {
   const version = fixture.version;
@@ -16,8 +16,9 @@ for (const fixture of fixtures) {
       await choice.selectOption(mode);
     } else assert.equal(await choice.count(), 0);
   }
-  test(version + ' • connection challenge, outage, recovery and empty list', async t => {
-    const { page, state, open, rpc, hashes, add } = await setup(t, fixture, engine === 'webkit');
+  for (const mobile of [false, true]) test(version + ' • connection challenge, outage, recovery and empty list on ' +
+    (mobile ? 'mobile' : 'desktop'), async t => {
+    const { page, state, open, rpc, hashes, add } = await setup(t, fixture, mobile);
     const name = await add();
     const alert = page.locator('#rpc-connection-error');
     state.intercept = method => method === 'challenge' && { status: 401 };
@@ -58,11 +59,14 @@ for (const fixture of fixtures) {
     await page.waitForFunction(() => !system.reloading);
     await alert.waitFor({ state: 'hidden' });
     assert.equal(await page.evaluate(() => transmission.torrents.count), 0);
+    // Verify the next refresh with our own task, even on a fresh empty lab.
+    const recovered = await add();
     state.intercept = null;
-    await page.waitForFunction(() => transmission.torrents.count > 0 && !system.reloading);
+    await page.waitForFunction(name => !system.reloading &&
+      Object.values(transmission.torrents.all).some(row => row.name === name), recovered);
   });
 
-  if (engine !== 'webkit') test(version + ' • server labels coexist with local labels and respect other clients', async t => {
+  test(version + ' • server labels coexist with local labels and respect other clients', async t => {
     const { page, state, open, rpc, hashes, add } = await setup(t, fixture);
     const first = await add(), second = await add();
     const set = (i, labels) => rpc('torrent-set', { ids: [hashes[i]], labels });
@@ -116,7 +120,7 @@ for (const fixture of fixtures) {
     assert.equal(local.labels[0].name, '本地');
   });
 
-  if (engine !== 'webkit') test(version + ' • label navigation, colours, counts and local migration', async t => {
+  test(version + ' • label navigation, colours, counts and local migration', async t => {
     const { page, state, open, rpc, hashes, add } = await setup(t, fixture);
     const first = await add(), second = await add();
     const set = (i, labels) => rpc('torrent-set', { ids: [hashes[i]], labels });
@@ -182,7 +186,7 @@ for (const fixture of fixtures) {
     assert.deepEqual(await tasks(), [first]);
   });
 
-  if (engine !== 'webkit') test(version + ' • labels from the drop dialog reach the new torrent', async t => {
+  test(version + ' • labels from the drop dialog reach the new torrent', async t => {
     const { page, state, rpc, open, hashes } = await setup(t, fixture);
     const name = 'RC-drop-' + randomUUID();
     const data = metainfo(name);
@@ -209,7 +213,7 @@ for (const fixture of fixtures) {
     await dialog.waitFor({ state: 'hidden' });
   });
 
-  if (engine !== 'webkit') test(version + ' • labelled batch magnets and duplicate protection', async t => {
+  test(version + ' • labelled batch magnets and duplicate protection', async t => {
     const { page, state, open, hashes, rpc } = await setup(t, fixture);
     const urls = [0, 1].map(() => {
       const hash = randomBytes(20).toString('hex');
@@ -245,7 +249,7 @@ for (const fixture of fixtures) {
     assert.ok(!state.calls.includes('torrent-set'));
   });
 
-  if (engine !== 'webkit') test(version + ' • multi-select, partial limit edits and failure recovery', async t => {
+  test(version + ' • multi-select, partial limit edits and failure recovery', async t => {
     const { page, state, open, rpc, hashes, add, read } = await setup(t, fixture);
     const first = await add(), second = await add();
     await rpc('torrent-set', { ids: [hashes[1]], uploadLimit: 42, uploadLimited: true });
@@ -297,7 +301,7 @@ for (const fixture of fixtures) {
     assert.ok((await read()).every(row => row.status === 0));
   });
 
-  if (engine !== 'webkit') test(version + ' • upload a file and recover the settings button', async t => {
+  test(version + ' • upload a file and recover the settings button', async t => {
     const { page, state, open, hashes, read, rpc } = await setup(t, fixture);
     const name = 'RC-file-' + randomUUID();
     const data = metainfo(name);
@@ -336,7 +340,7 @@ for (const fixture of fixtures) {
     assert.equal(state.calls.filter(m => m === 'session-set').length, 1);
   });
 
-  if (engine === 'webkit') test(version + ' • mobile magnet, resume and pause', async t => {
+  test(version + ' • mobile magnet, resume and pause', async t => {
     const { page, state, open, hashes, ids, read, rpc } = await setup(t, fixture, true);
     const hash = randomBytes(20).toString('hex');
     const url = 'magnet:?xt=urn:btih:' + hash + '&dn=RC-' + hash;
@@ -344,7 +348,7 @@ for (const fixture of fixtures) {
       if (method === 'torrent-add' && args.filename === url && args.paused === true) return false;
     };
     await open();
-    await page.locator('#count-all').waitFor();
+    await page.waitForFunction(() => !!window.system?.serverConfig && !system.reloading);
     await page.locator('a[href="#navPanel"]').click();
     await page.locator('a[onclick="showAddTorrent();"]').click();
     await page.locator('#torrent-url').fill(url);
