@@ -1,6 +1,6 @@
 # Transmission Plus 2.0 新版界面
 
-[下载 2.0.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.0) · [安装与回退](../release/INSTALL.md) · [性能测试](../PERFORMANCE.md) · [手机深色模式](../docs/modern-phone.png)
+[下载候选版 2.0.1-rc.1](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.1-rc.1) · [候选版安装与回退](../release/INSTALL.md) · [正式版 2.0.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.0) · [性能测试](../PERFORMANCE.md) · [手机深色模式](../docs/modern-phone.png)
 
 ## 在两个界面间切换
 
@@ -18,7 +18,7 @@
 
 ![新版桌面任务列表和右侧详情，使用模拟数据](../docs/modern-detail.png)
 
-下面的「活动中」、警告提示和组合排序从本地试用版 `2.0.1-alpha.1` 开始提供。
+候选版 `2.0.1-rc.1` 新增「活动中」、警告提示和组合排序。[查看警告示例](../docs/modern-alerts.png) · [查看排序菜单](../docs/modern-sort.png)
 
 - 侧栏快速选择分类。「筛选」可组合状态、服务端标签、Tracker、下载目录、带宽分组和进度。按 `/` 搜索名称、标签或站点。用 `Esc` 退出菜单、详情或搜索。
 - 「活动中」只统计当前有下载或上传速度的任务。两个方向同时传输也只计一次。「正在传输」可与「做种中」等状态组合使用，排除当前没有流量的任务。

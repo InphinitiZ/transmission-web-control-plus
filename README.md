@@ -10,7 +10,9 @@ Plus 是社区维护的 Transmission 网页界面，适合在浏览器里管理 
 
 [任务详情截图](docs/modern-detail.png) · [手机深色模式截图](docs/modern-phone.png) · [新版操作指南](prototype/README.md) · [大列表测试结果](PERFORMANCE.md)
 
-## 选择下载包
+想试用新版列表的「活动中」、Tracker 警告和两级排序，可下载 [v2.0.1-rc.1 预发布版](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.1-rc.1)，按[候选版安装说明](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.1-rc.1/release/INSTALL.md)操作。
+
+## 选择正式版下载包
 
 | 使用场景 | 下载 | 如何使用 |
 | --- | --- | --- |

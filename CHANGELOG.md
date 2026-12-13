@@ -1,11 +1,13 @@
 # 更新日志
 ## [English](CHANGELOG-EN.md)
 
-## 本地试用 · Plus v2.0.1-alpha.1
+## 2026-12-13 · Plus v2.0.1-rc.1 候选版
+
+[下载候选版](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.1-rc.1) · [安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.1-rc.1/release/INSTALL.md)
 
 - 新版侧栏恢复「活动中」，按当前上传或下载速度统计。筛选中的「正在传输」使用相同判断。
 - Tracker 警告在任务名称下直接显示原因，同时保留传输状态。侧栏可单独查找警告。两套界面都会补查排队中或正在汇报的 Tracker，避免漏掉刚启动任务的首次汇报失败。
-- 新版支持 19 个排序字段，可设置第二排序条件并将警告和错误置顶。新增 11 个可选列，支持保存个人设置。参见[列表与详情](prototype/README.md#列表与详情)和[本地安装说明](release/INSTALL.md)。
+- 新版支持 19 个排序字段，可设置第二排序条件并将警告和错误置顶。新增 11 个可选列，支持保存个人设置。参见[列表与详情](prototype/README.md#列表与详情)。
 
 ## 2026-12-13 · Plus v2.0.0
 
