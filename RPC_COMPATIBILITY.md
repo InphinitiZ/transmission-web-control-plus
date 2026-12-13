@@ -1,6 +1,6 @@
 # Transmission RPC 功能对照
 
-对照版本为 Transmission **4.1.5**、[上游 v1.6.1-update1](https://github.com/ronggang/transmission-web-control/releases/tag/v1.6.1-update1) 和 [Plus v1.9.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.9.0)。2026-12-13 更新。下表区分上游与 Plus 正式版，未发布的工作见[后续开发与验收](#后续开发与验收)。
+对照版本为 Transmission **4.1.5**、[上游 v1.6.1-update1](https://github.com/ronggang/transmission-web-control/releases/tag/v1.6.1-update1) 和 [Plus v1.10.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.10.0)。2026-12-13 更新。下表区分上游与 Plus 正式版，列表刷新和协议选择见 [Plus 1.10.0 正式版](#plus-1100-正式版)。
 
 - [官方 RPC 规范](https://github.com/transmission/transmission/blob/4.1.5/docs/rpc-spec.md)第 3、4 节定义 24 个方法，第 5 节记录历次变更。下表采用新版命名。旧请求使用 `torrent-get`、`hashString` 等名称，不能简单地替换连接符。
 - [原作者说明](https://github.com/ronggang/transmission-web-control/wiki/Home-CN)给出的最低版本为 2.40。1.6.1 系列发布于 2020 年 9 月，当时 3.00 已经发布。最低要求不代表支持此后增加的全部功能。
@@ -21,14 +21,14 @@
 
 ## 24 个方法
 
-| 方法 | 1.6.1 | Plus 1.9.0 | 功能与边界 |
+| 方法 | 1.6.1 | Plus 1.10.0 | 功能与边界 |
 | --- | --- | --- | --- |
 | `torrent_start` | 已接入 | 已接入 | 启动已选任务，遵守下载和做种队列。 |
 | `torrent_start_now` | 未接入 | 未接入 | 忽略队列立即启动，应与普通启动分开。 |
 | `torrent_stop` | 已接入 | 已接入 | 暂停任务。 |
 | `torrent_verify` | 已接入 | 已接入 | 重新校验本地数据。 |
 | `torrent_reannounce` | 已接入 | 已接入 | 请求重新向 Tracker 汇报。 |
-| `torrent_get` | 部分 | 部分 | 列表、详情、文件、Peer、Tracker，Plus 增加断线后的全量同步，按服务端能力读取标签、带宽分组与顺序下载。单选任务可查询分片来源和 Tracker 分组。未使用表格响应。 |
+| `torrent_get` | 部分 | 部分 | 列表、详情、文件、Peer、Tracker，Plus 增加断线后的全量同步，按服务端能力读取标签、带宽分组与顺序下载。单选任务可查询分片来源和 Tracker 分组。Plus 从 RPC 16 起支持表格响应。 |
 | `torrent_set` | 部分 | 部分 | 文件选择、优先级、任务限速、做种条件和 Tracker。Plus 支持单任务 Tracker 分组和批量修改标签、带宽组及顺序下载，写入后回读。 |
 | `torrent_add` | 部分 | 部分 | URL、磁力链接、种子文件、保存目录、暂停和重复任务。Plus 可在添加时指定原生标签或顺序下载选项。 |
 | `torrent_remove` | 已接入 | 已接入 | 区分移除任务与同时删除数据。 |
@@ -54,8 +54,8 @@
 
 | 操作 | 已有能力 | 差异、缺口与验证重点 |
 | --- | --- | --- |
-| 选择与刷新 | `ids`、`fields`、`recently-active`、`removed`，Plus 恢复后全量同步 | `format=table` 可减少重复键。需先实测耗时和体积。重启后数字 ID 可能变化，跨请求修改用任务哈希。 |
-| 进度和详情 | 名称、状态、目录、大小、已传输量、速度、分享率、`percent_done`、检查进度、错误与日期 | 区分所选文件与整种完成率 `percent_complete`。补充 `edit_date`、`eta_idle`、`is_stalled`、`file_count`、`primary_mime_type` 等。 |
+| 选择与刷新 | `ids`、`fields`、`recently-active`、`removed`，Plus 恢复后全量同步 | Plus 使用 `format=table` 减少重复键，详见[性能报告](PERFORMANCE.md)。重启后数字 ID 可能变化，跨请求修改用任务哈希。 |
+| 进度和详情 | 名称、状态、目录、大小、已传输量、速度、分享率、`percent_done`、检查进度、错误与日期 | 区分所选文件与整种完成率 `percent_complete`。Plus 读取 `edit_date` 辅助判断 Tracker 是否需要更新。仍可补充 `eta_idle`、`is_stalled`、`file_count`、`primary_mime_type` 等。 |
 | 分片和文件 | 两版都有本地进度、文件勾选和优先级。Plus 单选任务时可查 `availability` 和 `wanted`，4.1 起可定位到文件 | -1 表示本地已有，0 表示当前没有来源，正数是拥有该分片的已连接节点数。`files.begin_piece` 包含起点，`end_piece` 不含终点。 |
 | 用户标签 | 浏览器按哈希保存 `labelMaps`，值是本地标签索引。Plus 另支持原生标签和迁移预览 | 原生 `labels` 是字符串数组。3.00 支持读写已有任务，4.0 支持加种时写入。不能把本地编号发送给服务端。 |
 | 带宽和做种 | 全局、备用时段、单任务上下行开关与限额、连接数、分享率、空闲时长。Plus 另支持带宽分组 | `group` 是任务所属的共享带宽组。组内任务合用上限。组名、`honors_session_limits`、`speed_limit_up/down` 和各自开关需独立回读。 |
@@ -65,10 +65,31 @@
 | 目录和加种 | `filename` 或 `metainfo`、`paused`、下载目录、文件重命名、重复提示、`free_space.size_bytes` | 补 `total_size`。不要再依赖已移除的 `/upload`。加种时的文件和优先级参数要与添加后的 `torrent_set` 区分。 |
 | 自动化 | 下载完成事件 `script_torrent_done_*` | 4.0 增加任务添加 `script_torrent_added_*`、做种结束 `script_torrent_done_seeding_*`。仅在目标实例允许时提供配置。 |
 | 网络设置 | DHT、PEX、LPD、端口映射、屏蔽列表、加密和 µTP 开关。Plus 在 Transmission 4.1 及以上版本支持 `preferred_transports`、`port_test.ip_protocol` | 端口测试由守护进程发起，外部检测服务不可达、协议不符或结果无效时显示未知。 |
-| 服务配置与统计 | 默认目录、未完成目录、队列、缓存、限速和统计 | 新协议 `cache_size_mib` 和加密值 `allowed` 要显式映射。保留会话与累计统计的单位差异。 |
-| 协议和错误 | 旧 `method/arguments/result` 请求，Plus 处理 409、认证失败、断线和业务错误 | JSON-RPC 2.0 需处理 `id/params/result/error` 和字段改名。先对照只读结果。写请求超时后先回读，禁止跨协议自动重放。 |
+| 服务配置与统计 | 默认目录、未完成目录、队列、缓存、限速和统计 | Plus 将新协议 `cache_size_mib` 和加密值 `allowed` 映射到原有控件。保留会话与累计统计的单位差异。 |
+| 协议和错误 | Plus 支持 JSON-RPC 2.0 与旧协议，处理 409、认证失败、断线和业务错误 | 只读会话调用明确返回方法不存在时才回退。写请求不跨协议重发。 |
 
 BitTorrent v2、混合种子、IPv6 Tracker 支持及下载引擎优化属于守护进程。单独记录 UI 能展示或配置的部分，不把内核支持计为网页操作已完成。
+
+## Plus 1.10.0 正式版
+
+### 列表与 Tracker 统计
+
+- 桌面端和移动端按能力请求 [`torrent-get` 表格响应](https://github.com/transmission/transmission/blob/4.1.5/docs/rpc-spec.md)。RPC 16 及以上用第一行字段名还原每条任务，并读取 `editDate`。继续接受对象响应。旧版服务端保留原有对象请求。
+- 列表与 Tracker 统计分别定时更新。普通列表请求可复用之前的统计，身份、状态或编辑时间变化时按任务补查。详情面板、编辑预览和写后核对仍直接读取服务端，具体时限及实测见[性能报告](PERFORMANCE.md)。
+- 表格格式与协议分别判断。RPC 16、17 使用旧协议也可以读取表格。
+
+### 协议选择
+
+桌面和移动端共用[会话协商](src/tr-web-control/script/transmission.js)和[协议转换](src/tr-web-control/script/rpc-wire.js)。按 [Transmission 4.1.5 RPC 规范](https://github.com/transmission/transmission/blob/4.1.5/docs/rpc-spec.md)处理方法、参数、字段列表和响应。
+
+- 第一次 HTTP 409 返回会话凭据。`X-Transmission-Rpc-Version` 指明 RPC 6.0.0 或以上时使用 JSON-RPC 2.0。缺少有效版本头时先用旧协议读取 `session-get`，按 RPC 18 和 6.0.0 的能力门槛选择后续协议。整数与有效语义版本同时存在时须同时满足。
+- 只有只读的 `session_get` 或 `session_stats` 明确返回方法不存在时，才回退一次并在本次会话中沿用旧协议。JSON-RPC 2.0 的成功和错误响应都要核对版本及请求编号。超时、断线、编号不符或业务错误均不会触发写入重发。带有会话凭据的 HTTP 409 最多重试一次，正文和请求编号保持不变。
+- 同一个 `download_dir` 在任务中对应 `downloadDir`，在会话中对应 `download-dir`。加密选项 `allowed` 对应原界面的 `tolerated`。任务顶层 `wanted` 布尔数组转换成旧界面的 0/1，`fileStats[].wanted` 保留布尔值。路径、名称、标签和 Tracker 地址的内容保持原样。
+
+### 本地验证
+
+- 2026-12-13 在隔离的 Transmission 4.0.5（RPC 17）和 4.1.5（RPC 19）上，Chrome 和 Linux Firefox 的桌面、移动视口分别验证旧协议和 JSON-RPC 2.0。检查浏览器发出的请求，再在 4.1.5 对照同一批暂停任务的对象、表格、文件、Tracker 和会话设置。加种、重复任务、标签修改等写入使用独立的旧协议客户端回读。
+- [协议测试](test/protocol.test.mjs)模拟代理缺少版本头、方法不支持、并发乱序、编号不符、超时和连续两次 409。2.x、3.00、实际反向代理和群晖部署未做实机验证。大任务量结果见[性能报告](PERFORMANCE.md)，完整范围见[正式版验证记录](DEVELOPMENT_PLAN.md#1100-正式版验证--2026-12-13)。
 
 ## Plus 1.9.0 正式版
 
@@ -87,29 +108,6 @@ BitTorrent v2、混合种子、IPv6 Tracker 支持及下载引擎优化属于守
 **[顺序下载](DEVELOPMENT.md#顺序下载)**。符合 [4.1 的 RPC 版本要求](https://github.com/transmission/transmission/blob/4.1.5/docs/rpc-spec.md)时，桌面和移动端列表请求 `sequential_download`。4.1.5 在旧协议下也使用这个下划线字段名。桌面端的 `session-set` 修改新任务的默认值。`torrent-add` 只在明确选择开启或关闭时发送布尔值，跟随默认时省略字段。已有任务的 `torrent-set` 只发送需要变更的哈希和开关。暂不写 `sequential_download_from_piece`。
 
 **[跨页批量操作](DEVELOPMENT.md#跨页批量操作)**。可用操作沿用以上能力判断。勾选清单使用当前任务快照，刷新时同时核对任务编号和哈希。标签写入按任务逐个进行。停止后续操作时，已发出的 `torrent-set` 仍会回读核对。超时或响应格式异常时只核对一次，不重发写入请求。
-
-## 1.10 开发分支的列表读取
-
-- 桌面端和移动端按能力请求 [`torrent-get` 表格响应](https://github.com/transmission/transmission/blob/4.1.5/docs/rpc-spec.md)。RPC 16 及以上用第一行字段名还原每条任务，并读取 `editDate`。继续接受对象响应。旧版服务端保留原有对象请求。
-- 列表与 Tracker 统计分别定时更新。普通列表请求可复用之前的统计，身份、状态或编辑时间变化时按任务补查。详情面板、编辑预览和写后核对仍直接读取服务端，具体时限及实测见[性能报告](PERFORMANCE.md)。
-- 表格格式与协议分别判断。RPC 16、17 使用旧协议也可以读取表格。
-
-## 后续开发与验收
-
-### 1.10 开发分支的协议选择
-
-桌面和移动端共用[会话协商](src/tr-web-control/script/transmission.js)和[协议转换](src/tr-web-control/script/rpc-wire.js)。按 [Transmission 4.1.5 RPC 规范](https://github.com/transmission/transmission/blob/4.1.5/docs/rpc-spec.md)处理方法、参数、字段列表和响应。
-
-- 第一次 HTTP 409 返回会话凭据。`X-Transmission-Rpc-Version` 指明 RPC 6.0.0 或以上时使用 JSON-RPC 2.0。缺少有效版本头时先用旧协议读取 `session-get`，按 RPC 18 和 6.0.0 的能力门槛选择后续协议。整数与有效语义版本同时存在时须同时满足。
-- 只有只读的 `session_get` 或 `session_stats` 明确返回方法不存在时，才回退一次并在本次会话中沿用旧协议。JSON-RPC 2.0 的成功和错误响应都要核对版本及请求编号。超时、断线、编号不符或业务错误均不会触发写入重发。带有会话凭据的 HTTP 409 最多重试一次，正文和请求编号保持不变。
-- 同一个 `download_dir` 在任务中对应 `downloadDir`，在会话中对应 `download-dir`。加密选项 `allowed` 对应原界面的 `tolerated`。任务顶层 `wanted` 布尔数组转换成旧界面的 0/1，`fileStats[].wanted` 保留布尔值。路径、名称、标签和 Tracker 地址的内容保持原样。
-
-### 本地验证
-
-本阶段共 173 项通过，按服务端和浏览器分别计数。源码与模拟 RPC 82 项、静态构建 7 项、隔离任务生命周期 2 项、Chrome 49 项、Linux Firefox 22 项、安装与工具包 9 项、从 1.9.0 正式包重复升级和回退 2 项。开发版暂用 1.9.0 版本号，测试包在临时目录单独生成。
-
-- 2026-12-13 在隔离的 Transmission 4.0.5（RPC 17）和 4.1.5（RPC 19）上，Chrome 和 Linux Firefox 的桌面、移动视口分别验证旧协议和 JSON-RPC 2.0。检查浏览器发出的请求，再在 4.1.5 对照同一批暂停任务的对象、表格、文件、Tracker 和会话设置。加种、重复任务、标签修改等写入使用独立的旧协议客户端回读。
-- [协议测试](test/protocol.test.mjs)模拟代理缺少版本头、方法不支持、并发乱序、编号不符、超时和连续两次 409。2.x、3.00、实际反向代理和群晖部署未做实机验证。大任务量结果见[性能报告](PERFORMANCE.md)。
 
 ## 复核方法
 

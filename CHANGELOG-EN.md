@@ -1,5 +1,16 @@
 # ChangeLog
 
+## 2026-12-13 · Plus v1.10.0
+
+[Download v1.10.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.10.0) · [Installation and rollback (Chinese)](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.10.0/release/INSTALL.md) · [Benchmarks (Chinese)](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.10.0/PERFORMANCE.md)
+
+- Keep unchanged desktop rows in place and skip index rebuilds on idle polls. Both interfaces request tables on RPC 16 and later to avoid sending the same field names for every torrent.
+- Reuse tracker statistics during automatic refreshes and fetch missing or changed entries as needed. The client checks the full list roughly once a minute and refreshes all tracker statistics about every two minutes. Use the desktop refresh button to see current counts and warnings immediately.
+- Use JSON-RPC 2.0 automatically on Transmission 4.1 and later. Older daemons keep the legacy protocol. Both interfaces translate field names, encryption settings and file selection flags.
+- Match each JSON-RPC response to its request ID. Timeouts, lost connections and mismatched IDs do not trigger automatic retries of writes. An HTTP 409 with a session token allows one retry with the same request body.
+
+Force a browser refresh after upgrading and check for version 1.10.0. No manual protocol configuration is needed.
+
 ## 2026-12-13 · Plus v1.9.0
 
 [Download v1.9.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.9.0) · [Installation and rollback (Chinese)](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.9.0/release/INSTALL.md)

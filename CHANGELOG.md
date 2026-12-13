@@ -1,6 +1,17 @@
 # 更新日志
 ## [English](CHANGELOG-EN.md)
 
+## 2026-12-13 · Plus v1.10.0
+
+[下载正式版](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.10.0) · [安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.10.0/release/INSTALL.md) · [性能测试](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.10.0/PERFORMANCE.md)
+
+- 桌面端保留内容未变的任务行，没有任务变化时跳过索引重建。桌面和移动端连接 RPC 16 及以上的服务时，以表格形式读取列表，减少重复传输的字段名。
+- 自动刷新时复用已有的 Tracker 统计，按需补查新任务和发生变化的任务。列表约每分钟核对一次，完整统计约每两分钟更新一次。需要立即查看站点人数或警告时，点击桌面工具栏的刷新按钮。
+- Transmission 4.1 起优先使用 JSON-RPC 2.0，旧版继续使用原协议。自动处理字段名、加密选项和文件选择标记的差异。
+- 核对每条 JSON-RPC 响应的请求编号。超时、连接中断或编号不符时不会自动重发写入。收到带会话凭据的 HTTP 409 时，使用原请求正文最多重试一次。
+
+升级后请强制刷新浏览器，确认页面版本为 1.10.0。无需手动配置 RPC 协议。
+
 ## 2026-12-13 · Plus v1.9.0
 
 [下载正式版](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.9.0) · [安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.9.0/release/INSTALL.md)
