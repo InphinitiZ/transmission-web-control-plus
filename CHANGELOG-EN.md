@@ -1,8 +1,14 @@
 # ChangeLog
 
+## Local preview · Plus v2.0.1-alpha.1
+
+- The modern sidebar includes **Active** again. Both Active and Transferring count torrents currently transferring data in either direction.
+- Tracker warnings show a reason under the name while preserving the transfer status. Filter for warnings in the sidebar. Both interfaces recheck queued and in-flight announces so an initial failure is visible after starting a torrent.
+- Sort by any of 19 fields, choose a secondary field for ties and optionally put issues first. The modern desktop list offers 11 additional columns. The browser remembers these settings.
+
 ## 2026-12-13 · Plus v2.0.0
 
-[Download v2.0.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.0) · [Installation and rollback (Chinese)](release/INSTALL.md) · [Desktop](docs/modern-overview.png) · [Mobile](docs/modern-phone.png)
+[Download v2.0.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.0) · [Installation and rollback (Chinese)](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.0/release/INSTALL.md) · [Desktop](docs/modern-overview.png) · [Mobile](docs/modern-phone.png)
 
 - Both interfaces ship in one package. Classic opens on the first visit. Choose **Modern UI** on the classic desktop toolbar or in the mobile menu. Choose **Classic UI** to return. The browser remembers your choice for that Web directory.
 - The modern list supports virtual scrolling, pagination, combined filters, configurable columns, a speed chart and dark mode. A stable row container prevents WebKit from losing the scroll position when a focused row leaves the viewport.

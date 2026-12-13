@@ -1,9 +1,15 @@
 # 更新日志
 ## [English](CHANGELOG-EN.md)
 
+## 本地试用 · Plus v2.0.1-alpha.1
+
+- 新版侧栏恢复「活动中」，按当前上传或下载速度统计。筛选中的「正在传输」使用相同判断。
+- Tracker 警告在任务名称下直接显示原因，同时保留传输状态。侧栏可单独查找警告。两套界面都会补查排队中或正在汇报的 Tracker，避免漏掉刚启动任务的首次汇报失败。
+- 新版支持 19 个排序字段，可设置第二排序条件并将警告和错误置顶。新增 11 个可选列，支持保存个人设置。参见[列表与详情](prototype/README.md#列表与详情)和[本地安装说明](release/INSTALL.md)。
+
 ## 2026-12-13 · Plus v2.0.0
 
-[下载 v2.0.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.0) · [安装与回退](release/INSTALL.md) · [新版操作指南](prototype/README.md)
+[下载 v2.0.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.0) · [安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.0/release/INSTALL.md) · [新版操作指南](prototype/README.md)
 
 - 同一个包保留经典桌面和手机入口，新增响应式界面。首次访问默认打开经典版。浏览器记住上次选择，可双向切换。
 - 新版支持连续滚动、分页、多条件筛选、列宽和顺序、速度图、深色模式。修复 WebKit 在带焦点的首行滚出列表后跳回顶部的问题。对比数据见[性能报告](PERFORMANCE.md)。
