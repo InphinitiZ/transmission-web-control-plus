@@ -54,7 +54,10 @@ transmission.torrents = {
 			if (old && old.hashString === row.hashString && Number.isInteger(row.editDate) &&
 				old.editDate === row.editDate && old.status === row.status && old.totalSize === row.totalSize &&
 				!row.error && !old.error && !("warning" in old) && old.errorString === row.errorString &&
-				Array.isArray(old.trackerStats)) {
+				// A queued or in-flight announce can fail with no change to row.error.
+				Array.isArray(old.trackerStats) && !old.trackerStats.some(stat =>
+					stat.announceState === transmission._trackerStatus.queued ||
+					stat.announceState === transmission._trackerStatus.active)) {
 				row.trackerStats = old.trackerStats;
 			} else {
 				pending.push(row);

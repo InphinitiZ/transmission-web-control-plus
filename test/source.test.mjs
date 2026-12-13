@@ -618,6 +618,27 @@ test('compact polling reuses healthy trackers across deltas and minute snapshots
   }
 });
 
+test('queued and in-flight announces are rechecked until success or warning', async t => {
+  const { ui, mock, list, reads } = await pollingFixture(t);
+  const row = mock.rows[0];
+  const stat = row.trackerStats[0];
+  row.editDate++;
+  Object.assign(stat, { announceState: 2, hasAnnounced: false, lastAnnounceSucceeded: false, lastAnnounceResult: '' });
+  await ui.reloadData();
+  stat.announceState = 3;
+  await ui.reloadData();
+  assert.deepEqual(reads().at(-1).ids, [row.id]);
+  Object.assign(stat, { announceState: 1, hasAnnounced: true, lastAnnounceResult: 'Could not connect to tracker' });
+  await ui.reloadData();
+  assert.equal(list.all[row.id].warning, 'Could not connect to tracker');
+  stat.lastAnnounceSucceeded = true;
+  stat.lastAnnounceResult = 'Success';
+  await ui.reloadData();
+  assert.equal(list.all[row.id].warning, undefined);
+  await ui.reloadData();
+  assert.equal(reads().at(-1).ids, 'recently-active');
+});
+
 test('edited, replaced and unhealthy tasks get matched tracker reads before publishing', async t => {
   const { ui, mock, list, reads, client } = await pollingFixture(t);
   const [one, two] = mock.rows;

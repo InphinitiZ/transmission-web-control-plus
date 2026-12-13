@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { setTimeout as delay } from 'node:timers/promises';
 import { isolated } from './isolated.mjs';
 import { fixtures, metainfo } from './lab.mjs';
 import { setup } from './ui.mjs';
@@ -13,19 +12,16 @@ for (const target of fixtures) {
     const announce = 'http://127.0.0.1:65534/announce?passkey=never-render';
     await add({ announce });
     await rpc('torrent-set', { ids: hashes, trackerList: announce + '\n' });
-    await rpc('torrent-start-now', { ids: hashes });
-    const read = async () =>
-      (await rpc('torrent-get', { ids: hashes, fields: ['error', 'trackerStats'] })).torrents[0];
-    let row = await read();
-    for (let i = 0; !row.trackerStats[0].hasAnnounced && i < 80; i++) {
-      await delay(100);
-      row = await read();
-    }
-    assert.equal(row.error, 0);
-    assert.equal(row.trackerStats[0].lastAnnounceResult, 'Could not connect to tracker');
     await page.goto('http://127.0.0.1:' + fixture.port + '/transmission/web/modern.html');
     const task = page.locator('.task');
+    await page.locator('.task.paused').waitFor();
+    assert.equal(await task.locator('.warning-icon').count(), 0);
+    await task.getByRole('checkbox').check();
+    await page.getByRole('button', { name: '开始', exact: true }).click();
     await task.locator('.warning-icon').waitFor();
+    const [row] = (await rpc('torrent-get', { ids: hashes, fields: ['error', 'trackerStats'] })).torrents;
+    assert.equal(row.error, 0);
+    assert.equal(row.trackerStats[0].lastAnnounceResult, 'Could not connect to tracker');
     assert.equal(await task.locator('.status-pill').innerText(), '下载中');
     assert.equal(await task.locator('.warning-reason').innerText(), '无法连接到 Tracker');
     await task.locator('.name-cell button').click();
