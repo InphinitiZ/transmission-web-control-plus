@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, shallowRef, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
+  Pencil,
+  ListOrdered,
+  FolderInput,
+  Network,
+  Replace,
   RefreshCw,
   Gauge,
   ListChecks,
@@ -24,6 +29,10 @@ import {
   CircleCheck,
   RotateCcw,
 } from '@lucide/vue'
+import AddDialog from './AddDialog.vue'
+import TaskDetails from './TaskDetails.vue'
+import TaskCommand from './TaskCommand.vue'
+import { t as tr } from './i18n'
 import Sidebar from './Sidebar.vue'
 import SpeedChart from './SpeedChart.vue'
 import TaskList from './TaskList.vue'
@@ -31,6 +40,7 @@ import TaskDialog from './TaskDialog.vue'
 import {
   type Task,
   type Action,
+  type Management,
   type Filter,
   identity,
   labelsOf,
@@ -51,8 +61,19 @@ import { preference } from './preferences'
 type DialogType = 'verify' | 'limits' | 'info' | 'settings' | 'add' | 'create' | 'label' | 'delete'
 type Popup = 'columns' | 'filter' | 'row'
 const remote = useRemote()
-const { error, busy, reading, version, protocol, free, hasLabels, addLabels } = remote
-const blocked = computed(() => online && (busy.value || !!error.value || !version.value))
+const {
+  error,
+  busy,
+  reading,
+  version,
+  protocol,
+  free,
+  hasLabels,
+  addLabels,
+  blocked,
+  capabilities,
+  auto: live,
+} = remote
 const tasks = online ? remote.tasks : ref(makeTasks())
 const facets = computed(() => countFacets(tasks.value))
 const ownLabels = ref(online ? [] : [...initialLabels])
@@ -67,7 +88,41 @@ const conditions = ref({ status: '', label: '', tracker: '', directory: '' })
 const dimensions = { status: '状态', label: '标签', tracker: 'Tracker', directory: '下载目录' }
 const conditionCount = computed(() => Object.values(conditions.value).filter(Boolean).length)
 const tick = ref(0)
-const live = ref(true)
+const command = shallowRef<{ type: Management; targets: Task[] }>()
+const details = ref<InstanceType<typeof TaskDetails>>()
+const inspected = ref<string>()
+const inspectedTask = computed(() =>
+  inspected.value ? tasks.value.find((task) => task.hash === inspected.value) : undefined,
+)
+const overlay = matchMedia('(max-width:1100px)')
+const cover = ref(overlay.matches)
+function adjust() {
+  cover.value = overlay.matches
+}
+watch(inspectedTask, (task) => {
+  if (!task) inspected.value = undefined
+})
+function inspect(task: Task) {
+  popup.value = undefined
+  if (!online) return open('info', [task])
+  if (inspected.value === task.hash) return
+  if (details.value && !details.value.canLeave()) return
+  inspected.value = task.hash
+  if (cover.value) nextTick(() => document.querySelector<HTMLButtonElement>('.close-details')?.focus())
+}
+function closeDetails() {
+  if (details.value && !details.value.canLeave()) return
+  inspected.value = undefined
+}
+function step(delta: number) {
+  if (!details.value?.canLeave()) return
+  const task = list.value?.neighbor(delta, true)
+  if (task) inspected.value = task.hash
+}
+function commandSuccess(text: string) {
+  command.value = undefined
+  notify(text)
+}
 const query = ref('')
 const filter = ref<Filter>({ type: 'status', value: '' })
 const selected = ref<string[]>([])
@@ -181,10 +236,10 @@ function showMenu(task: Task, event: MouseEvent) {
   row.value = task
   menuPosition.value = {
     left:
-      Math.max(8, Math.min(event.type === 'contextmenu' ? event.clientX : box.right - 160, innerWidth - 168)) +
+      Math.max(8, Math.min(event.type === 'contextmenu' ? event.clientX : box.right - 202, innerWidth - 210)) +
       'px',
     top:
-      Math.max(8, Math.min(event.type === 'contextmenu' ? event.clientY : box.bottom + 4, innerHeight - 295)) +
+      Math.max(8, Math.min(event.type === 'contextmenu' ? event.clientY : box.bottom + 4, innerHeight - 485)) +
       'px',
   }
   popup.value = 'row'
@@ -229,6 +284,17 @@ function confirmAction(args: LimitsChange) {
 }
 function act(action: Action, targets: Task[]) {
   if (!targets.length || blocked.value) return
+  if (
+    action === 'rename' ||
+    action === 'location' ||
+    action === 'sequential' ||
+    action === 'replace' ||
+    action === 'group'
+  ) {
+    popup.value = undefined
+    command.value = { type: action, targets }
+    return
+  }
   if (action !== 'start' && action !== 'pause') return open(action, targets)
   if (online) return perform(() => remote.apply(action, targets))
   const start = action === 'start'
@@ -257,8 +323,11 @@ function create(name: string, color: string) {
   notify('已新建标签「' + name + '」')
 }
 let nextId = tasks.value.length
+function added(text: string) {
+  dialog.value = undefined
+  notify(text)
+}
 function add(data: Addition) {
-  if (online) return perform(() => remote.add(data))
   const { source: name, label, start } = data
   const t: Task = {
     id: ++nextId,
@@ -313,15 +382,21 @@ function focusSearch() {
   requestAnimationFrame(() => search.value?.focus())
 }
 function shortcut(e: KeyboardEvent) {
-  if (dialog.value) return
+  if (dialog.value || command.value || document.querySelector('dialog[open]')) return
   if (e.key === 'Escape') {
     if (popup.value) popup.value = undefined
     else if (navOpen.value) navOpen.value = false
+    else if (inspected.value) closeDetails()
     else if (query.value || mobileSearch.value) {
       clearSearch()
       search.value?.blur()
     } else selected.value = []
-  } else if (e.key === '/' && !e.metaKey && !e.ctrlKey && document.activeElement !== search.value) {
+  } else if (
+    e.key === '/' &&
+    !e.metaKey &&
+    !e.ctrlKey &&
+    !document.activeElement?.matches('input,textarea,select,[contenteditable]')
+  ) {
     e.preventDefault()
     focusSearch()
   }
@@ -346,6 +421,7 @@ async function refresh(force = false) {
 let timer: number
 onMounted(() => {
   window.addEventListener('keydown', shortcut)
+  overlay.addEventListener('change', adjust)
   narrow.addEventListener('change', closeNav)
   if (online) void refresh(true)
   timer = window.setInterval(() => {
@@ -356,6 +432,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', shortcut)
+  overlay.removeEventListener('change', adjust)
   narrow.removeEventListener('change', closeNav)
   window.clearInterval(timer)
   window.clearTimeout(toastTimer)
@@ -363,9 +440,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app" :class="{ dark, collapsed }">
+  <div class="app" :class="{ dark, collapsed, inspecting: !!inspectedTask }">
     <div v-if="navOpen" class="shade" @click="navOpen = false"></div>
     <Sidebar
+      :inert="!!inspectedTask && cover"
       :tasks="tasks"
       :labels="labels.slice(0, 100)"
       :facets="facets"
@@ -380,7 +458,7 @@ onUnmounted(() => {
       @select="choose"
       @create="open('create')"
     />
-    <main :inert="navOpen">
+    <main :inert="navOpen || (!!inspectedTask && cover)">
       <header class="top">
         <button class="icon nav-toggle" aria-label="切换侧栏" aria-controls="nav" @click="toggleNav">
           <PanelLeft class="desktop-only" /><Menu class="mobile-only" />
@@ -556,13 +634,31 @@ onUnmounted(() => {
         :dense="dense"
         v-model:selected="selected"
         @reset="choose(allStatus)"
-        @info="(t) => open('info', [t])"
+        :inspected="inspected"
+        @info="inspect"
         @menu="showMenu"
       />
     </main>
+    <TaskDetails
+      v-if="inspectedTask"
+      ref="details"
+      :task="inspectedTask"
+      :previous="!!list?.neighbor(-1)"
+      :next="!!list?.neighbor(1)"
+      @step="step"
+      @close="closeDetails"
+      @action="act($event, [inspectedTask])"
+    />
+    <TaskCommand
+      v-if="command"
+      :command="command.type"
+      :targets="command.targets"
+      @close="command = undefined"
+      @success="commandSuccess"
+    />
     <div v-if="popup" class="dismiss" @click="popup = undefined"></div>
     <div v-if="popup === 'row' && row" class="popup row-menu" :style="menuPosition">
-      <button @click="open('info', [row])"><Info />任务详情</button>
+      <button @click="inspect(row)"><Info />任务详情</button>
       <small v-if="menuTargets.length > 1">已选 {{ menuTargets.length }} 个任务</small>
       <button v-if="menuTargets.some((t) => !active(t))" :disabled="blocked" @click="act('start', menuTargets)">
         <Play />开始
@@ -575,12 +671,36 @@ onUnmounted(() => {
       </button>
       <button v-if="online" :disabled="blocked" @click="act('verify', menuTargets)"><ListChecks />校验</button>
       <button v-if="online" :disabled="blocked" @click="act('limits', menuTargets)"><Gauge />限速</button>
+      <template v-if="online">
+        <button v-if="menuTargets.length === 1" :disabled="blocked" @click="act('rename', menuTargets)">
+          <Pencil />{{ tr('重命名') }}
+        </button>
+        <button v-if="menuTargets.length === 1" :disabled="blocked" @click="act('location', menuTargets)">
+          <FolderInput />{{ tr('修改位置') }}
+        </button>
+        <button v-if="capabilities.sequentialDownload" :disabled="blocked" @click="act('sequential', menuTargets)">
+          <ListOrdered />{{ tr('顺序下载') }}
+        </button>
+        <button v-if="capabilities.bandwidthGroups" :disabled="blocked" @click="act('group', menuTargets)">
+          <Network />{{ tr('带宽分组') }}
+        </button>
+        <button v-if="capabilities.trackerTiers" :disabled="blocked" @click="act('replace', menuTargets)">
+          <Replace />{{ tr('批量替换 Tracker') }}
+        </button>
+      </template>
       <button class="line danger" :disabled="blocked" @click="act('delete', menuTargets)">
         <Trash2 />移除任务
       </button>
     </div>
+    <AddDialog
+      v-if="online && dialog?.type === 'add'"
+      :labels="labels"
+      :directories="facets.directory"
+      @close="dialog = undefined"
+      @success="added"
+    />
     <TaskDialog
-      v-if="dialog"
+      v-else-if="dialog"
       :key="dialog.type"
       :type="dialog.type"
       :targets="targets"

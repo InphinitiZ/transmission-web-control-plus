@@ -32,7 +32,7 @@ export function build(output) {
   }
 
   // Package both UIs together. The standalone Vite build stays an offline demo.
-  const rpc = ['jquery/jquery-1.12.4.min', 'ui-switch', 'rpc-wire', 'transmission', 'transmission.torrents']
+  const rpc = ['jquery/jquery-1.12.4.min', 'ui-switch', 'rpc-wire', 'transmission', 'transmission.torrents', 'inspector', 'tracker-tiers', 'pieces', 'network', 'bandwidth']
     .map(name => '<script src="' + scripts + '/' + name + '.js"></script>').join('\n');
   const modern = readFileSync(join(root, 'artifacts/prototype/index.html'), 'utf8')
     .replace('<div id="app"></div>', '<div id="app"><a href="index.html">返回经典界面</a></div>')

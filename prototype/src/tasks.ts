@@ -11,6 +11,8 @@ export type Kind = 'iso' | 'video' | 'folder' | 'audio' | 'archive' | 'book'
 export type Task = {
   id: number
   hash?: string
+  sequential?: boolean
+  group?: string
   labels?: string[]
   hosts?: string[]
   speed?: { downloadLimit: number; downloadLimited: boolean; uploadLimit: number; uploadLimited: boolean }
@@ -47,7 +49,8 @@ export function countFacets(tasks: Task[]): Facets {
   }
   return counts
 }
-export type Action = 'start' | 'pause' | 'delete' | 'label' | 'verify' | 'limits'
+export type Management = 'rename' | 'location' | 'sequential' | 'replace' | 'group'
+export type Action = Management | 'start' | 'pause' | 'delete' | 'label' | 'verify' | 'limits'
 export const identity = (t: Task) => t.hash || String(t.id)
 export const labelsOf = (t: Task) => t.labels ?? (t.label ? [t.label] : [])
 export const hostsOf = (t: Task) => t.hosts ?? (t.tracker ? [t.tracker] : [])

@@ -673,7 +673,7 @@ transmission.torrents = {
 		return result;
 	},
 	// Preview from the daemon, not the filtered table. Only the closure keeps the URLs.
-	previewTrackerReplacement: async function(oldUrl, newUrl, rpcVersion) {
+	previewTrackerReplacement: async function(oldUrl, newUrl, rpcVersion, hashes) {
 		function validUrl(value) {
 			if (typeof value !== 'string' || /[\s\x00-\x1f\x7f\\]/.test(value) || !/^(https?|udp):\/\/[^/]/i.test(value)) {
 				return false;
@@ -732,7 +732,15 @@ transmission.torrents = {
 			return row && row.isPrivate === isPrivate ? list(row) : null;
 		}
 
-		const data = await request('torrent-get', { fields: ['id', 'name', 'hashString', 'isPrivate', field] });
+		// Classic previews cover the entire daemon. A scoped replacement must
+		// never expand a missing or empty selection into a global operation.
+		const selected = hashes === undefined ? null : new Set(hashes);
+		if (selected && (!Array.isArray(hashes) || !selected.size || selected.size !== hashes.length ||
+			hashes.some(hash => typeof hash !== 'string' || !/^[a-f0-9]{40}$/i.test(hash)))) throw new Error('invalid');
+		const data = await request('torrent-get', { ...(selected ? { ids: hashes } : {}),
+			fields: ['id', 'name', 'hashString', 'isPrivate', field] });
+		if (selected && (data.torrents.length !== selected.size ||
+			data.torrents.some(row => !selected.delete(row.hashString)))) throw new Error('changed');
 		const jobs = [];
 		for (const row of data.torrents) {
 			const before = list(row);

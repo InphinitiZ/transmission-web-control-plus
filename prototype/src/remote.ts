@@ -1,4 +1,4 @@
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, inject, provide, type InjectionKey } from 'vue'
 import type { Task, Kind, Status } from './tasks'
 
 // Only the packaged modern.html has this marker. Never replace a failed
@@ -8,52 +8,8 @@ export const online = Boolean(release)
 export const classic =
   new URLSearchParams(location.search).get('from') === 'mobile' ? 'index.mobile.html' : 'index.html'
 
-type Limits = NonNullable<Task['speed']>
-type Row = Limits & {
-  id: number
-  hashString: string
-  name: string
-  status: number
-  totalSize: number
-  sizeWhenDone: number
-  leftUntilDone: number
-  recheckProgress: number
-  downloadDir: string
-  serverLabels?: string[] | null
-  eta: number
-  rateDownload: number
-  rateUpload: number
-  uploadedEver: number
-  uploadRatio: number
-  peersConnected: number
-  error: number
-  trackerStats: { host: string }[]
-}
-type Params = Record<string, unknown>
-type Client = {
-  SessionId: string
-  isInitialized: boolean
-  jsonRpc: boolean
-  capabilities: Record<string, boolean>
-  rpcCapabilities(session: Params): Record<string, boolean>
-  init(config: Params, ready: () => void, fail: (code: string) => void): void
-  rpc<T extends object = Params>(method: string, args?: Params): Promise<T>
-  torrents: {
-    all: Record<number, Row> | null
-    readRows(
-      ids: null,
-      fields: string[],
-      full: boolean,
-      reuse: boolean,
-    ): Promise<{ rows: Row[]; removed: number[]; full: boolean }>
-    changeServerLabels(
-      preview: { hashString: string; labels: string[] }[],
-      action: string,
-      label: string,
-    ): Promise<string[]>
-  }
-}
-const client = (window as Window & { transmission?: Client }).transmission
+import { client, validHash, type Client, type Row, type Limits, type Params } from './client'
+
 const mib = 1024 ** 2
 const fields = [
   'sizeWhenDone',
@@ -64,7 +20,6 @@ const fields = [
   'uploadLimit',
   'uploadLimited',
 ]
-const validHash = (hash: unknown): hash is string => typeof hash === 'string' && /^[a-f0-9]{40}$/i.test(hash)
 const statuses: Status[] = ['paused', 'waiting', 'checking', 'waiting', 'downloading', 'waiting', 'seeding']
 const kinds: Record<string, Kind> = {
   iso: 'iso',
@@ -111,6 +66,8 @@ function task(item: Row): Task {
     status: item.error >= 2 ? 'error' : statuses[item.status],
     warning: item.error ? ['', 'Tracker 警告', 'Tracker 错误', '本地文件错误'][item.error] || '任务异常' : '',
     running: item.status !== 0,
+    sequential: item.sequential_download,
+    group: item.group,
     verified: item.recheckProgress,
     peers: item.peersConnected,
     labels,
@@ -128,6 +85,9 @@ export type LimitsChange = Partial<Limits>
 export type Addition = { source: string; file?: File; start: boolean; label: string }
 
 export function useRemote() {
+  const auto = ref(true)
+  const sessionInfo = shallowRef<Params>({})
+  const capabilities = shallowRef<Record<string, boolean>>({})
   const tasks = shallowRef<Task[]>([])
   const error = ref(''),
     version = ref(''),
@@ -185,6 +145,8 @@ export function useRemote() {
     if (result.full) lastFull = now
     if (renew) lastStats = now
     token = c.SessionId
+    sessionInfo.value = session
+    capabilities.value = c.capabilities
     lastDefaults = session['default-trackers']
     hasLabels.value = c.capabilities.labels
     addLabels.value = c.capabilities.addLabels
@@ -217,7 +179,7 @@ export function useRemote() {
       })
       .catch((e) => {
         lastFull = 0
-        client.isInitialized = false
+        if (client) client.isInitialized = false
         error.value =
           e.message === 'auth'
             ? '访问被拒绝，请检查 Transmission 登录状态'
@@ -231,7 +193,7 @@ export function useRemote() {
       })
     return current
   }
-  async function write(operation: (c: Client) => Promise<string>) {
+  async function write<T>(operation: (c: Client) => Promise<T>) {
     if (!client || busy.value) throw Error('busy')
     busy.value = true
     try {
@@ -242,28 +204,6 @@ export function useRemote() {
       await refresh(true)
       busy.value = false
     }
-  }
-
-  async function add(data: Addition) {
-    return write(async (c) => {
-      const args: Params = { paused: !data.start }
-      if (data.label && c.capabilities.addLabels) args.labels = [data.label]
-      if (data.file) {
-        args.metainfo = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onerror = () => reject(Error('file'))
-          reader.onload = () => resolve(String(reader.result).split(',')[1])
-          reader.readAsDataURL(data.file!)
-        })
-      } else {
-        if (!/^(magnet:\?xt=|https?:\/\/)/i.test(data.source)) throw Error('file')
-        args.filename = data.source
-      }
-      const reply = await c.rpc('torrent-add', args)
-      if (reply['torrent-duplicate']) return '任务已存在'
-      if (!reply['torrent-added']) throw Error('invalid')
-      return '已添加任务'
-    })
   }
 
   async function apply(
@@ -329,5 +269,31 @@ export function useRemote() {
       )
     })
   }
-  return { tasks, error, version, protocol, free, busy, reading, hasLabels, addLabels, refresh, add, apply }
+  const blocked = computed(() => online && (busy.value || !!error.value || !version.value))
+  const remote = {
+    auto,
+    blocked,
+    tasks,
+    error,
+    version,
+    protocol,
+    free,
+    busy,
+    reading,
+    hasLabels,
+    addLabels,
+    refresh,
+    apply,
+    sessionInfo,
+    capabilities,
+    write,
+  }
+  provide(remoteKey, remote)
+  return remote
+}
+const remoteKey: InjectionKey<ReturnType<typeof useRemote>> = Symbol('remote')
+export function useConnection() {
+  const connection = inject(remoteKey)
+  if (!connection) throw Error('offline')
+  return connection
 }

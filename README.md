@@ -1,6 +1,6 @@
 # Transmission Web Control Plus
 
-> 当前开发分支为 **2.0.0-alpha.1**，仅供本地试用。[双界面试用说明](prototype/README.md) · [本地安装与回退](release/INSTALL.md)。下文的下载和兼容性信息均针对 1.10.0 正式版。
+> 当前开发分支为 **2.0.0-alpha.2**，仅供本地试用。[双界面试用说明](prototype/README.md) · [本地安装与回退](release/INSTALL.md)。下文的下载和兼容性信息均针对 1.10.0 正式版。
 
 [下载 v1.10.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v1.10.0) · [正式版安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v1.10.0/release/INSTALL.md) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/InphinitiZ/transmission-web-control-plus/issues/new/choose)
 

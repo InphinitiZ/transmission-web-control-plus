@@ -30,7 +30,13 @@ import {
 } from './tasks'
 import FileIcon from './FileIcon.vue'
 
-const props = defineProps<{ tasks: Task[]; hidden: string[]; dense: boolean; filtered: boolean }>()
+const props = defineProps<{
+  tasks: Task[]
+  hidden: string[]
+  dense: boolean
+  filtered: boolean
+  inspected?: string
+}>()
 const selected = defineModel<string[]>('selected', { required: true })
 const emit = defineEmits<{ reset: []; info: [task: Task]; menu: [task: Task, event: MouseEvent] }>()
 const icons = {
@@ -126,11 +132,12 @@ const pageNumbers = computed(() => {
   const first = Math.max(1, Math.min(page.value - 2, pages.value - 4))
   return Array.from({ length: Math.min(pages.value, 5) }, (_, i) => first + i)
 })
-const rows = computed(() => {
+const sorted = computed(() => {
   const key = sort.value
-  const ordered = key
-    ? [...props.tasks].sort((a, b) => compare(a, b, key) * (ascending.value ? 1 : -1))
-    : props.tasks
+  return key ? [...props.tasks].sort((a, b) => compare(a, b, key) * (ascending.value ? 1 : -1)) : props.tasks
+})
+const rows = computed(() => {
+  const ordered = sorted.value
   return pageSize.value ? ordered.slice((page.value - 1) * pageSize.value, page.value * pageSize.value) : ordered
 })
 const list = ref<HTMLElement>()
@@ -209,7 +216,26 @@ watch(
   },
   { deep: true },
 )
-defineExpose({ firstPage, restore })
+const position = computed(() =>
+  props.inspected ? sorted.value.findIndex((t) => identity(t) === props.inspected) : -1,
+)
+function neighbor(delta: number, reveal = false) {
+  const index = position.value + delta
+  const item = sorted.value[index]
+  if (!item || position.value === -1) return
+  if (reveal && list.value) {
+    if (pageSize.value) {
+      page.value = Math.floor(index / pageSize.value) + 1
+      requestAnimationFrame(() => list.value?.querySelector('.inspected')?.scrollIntoView({ block: 'nearest' }))
+    } else {
+      const y = index * rowHeight.value
+      if (y < top.value || y + rowHeight.value + 44 > top.value + height.value)
+        list.value.scrollTop = Math.max(0, y - height.value / 2)
+    }
+  }
+  return item
+}
+defineExpose({ firstPage, restore, neighbor })
 </script>
 
 <template>
@@ -271,7 +297,12 @@ defineExpose({ firstPage, restore })
       :key="identity(t)"
       :aria-rowindex="start + i + 2"
       @contextmenu.prevent="emit('menu', t, $event)"
-      :class="['grid-row', 'task', t.status, { checked: selectedSet.has(identity(t)) }]"
+      :class="[
+        'grid-row',
+        'task',
+        t.status,
+        { checked: selectedSet.has(identity(t)), inspected: inspected === identity(t) },
+      ]"
       role="row"
       :aria-selected="selectedSet.has(identity(t))"
       @click="emit('info', t)"
