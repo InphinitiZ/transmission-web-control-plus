@@ -9,6 +9,8 @@ export function instrument({ phases, count, interval }) {
   const set = window.setInterval;
   window.setInterval = (callback, ms, ...args) => {
     if (ms !== interval) return set(callback, ms, ...args);
+    // Measure the whole library, including tasks that are not downloading.
+    document.querySelector('nav>button').click();
     let i = 0;
     let start = 0;
     const timer = set(() => {

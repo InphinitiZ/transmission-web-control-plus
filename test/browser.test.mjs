@@ -145,6 +145,9 @@ for (const target of fixtures) {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(origin + '/transmission/web/index.mobile.html?lang=zh-CN');
+    await page.locator('#torrent-list').getByText('TWC-' + token + '-B').first().waitFor();
+    assert.equal(await page.locator('#page-title').innerText(), '全部');
+    await page.locator('[data-icon=home]').click();
     await page.locator('#count-all').filter({ hasText: /[1-9]/ }).click();
     await page.locator('#torrent-list').getByText('TWC-' + token + '-B').first().waitFor();
     assert.deepEqual(errors, []);
@@ -248,7 +251,9 @@ for (const target of fixtures) {
     await rows([0]);
     await page.reload();
     await expand();
-    assert.match(await selected().textContent(), /^下载 \(/);
+    assert.match(await selected().textContent(), /^全部/);
+    await rows([0, 1, 2, 3, 4, 5]);
+    await title('下载').click();
     await rows([0]);
     const prefs = await page.evaluate(() => JSON.parse(localStorage['transmission-web-control.system']));
     assert.equal(prefs.pageSize, 50);

@@ -11,7 +11,6 @@ var system = {
 		pageSize: 30,
 		pagination: true,
 		pageList: [10, 20, 30, 40, 50, 100, 150, 200, 250, 300, 5000],
-		defaultSelectNode: null,
 		autoExpandAttribute: false,
 		defaultLang: "",
 		foldersShow: false,
@@ -665,12 +664,12 @@ var system = {
 			}
 		}
 
-		// A saved folder ID from an older build or a removed path cannot be
-		// resolved safely. Keep other preferences and select All instead.
-		if (this.config.defaultSelectNode) {
-			var node = this.panel.left.tree("find", this.config.defaultSelectNode)
-				|| this.panel.left.tree("find", "torrent-all");
-			this.panel.left.tree("select", node.target);
+		// Only choose a category on the first snapshot. A click while the
+		// connection or folder tree was loading takes precedence.
+		if (!this.panel.left.tree("getSelected")) {
+			const downloads = transmission.torrents.status[transmission._status.download];
+			const id = downloads?.length ? "downloading" : "torrent-all";
+			this.panel.left.tree("select", this.panel.left.tree("find", id).target);
 		}
 
 		// 恢复尺寸
@@ -2207,6 +2206,7 @@ var system = {
 			this.control.torrentlist.datagrid({
 				pageNumber: 1
 			});
+			if (currentNodeId) this.control.torrentlist.datagrid("loadData", []);
 			currentNodeId = config.node.id;
 		}
 		this.panel.left.data("currentNodeId", currentNodeId);
@@ -2299,12 +2299,6 @@ var system = {
 				}
 				break;
 		}
-
-		if (this.config.defaultSelectNode != config.node.id) {
-			this.control.torrentlist.datagrid("loadData", []);
-			this.config.defaultSelectNode = config.node.id;
-			this.saveConfig();
-		};
 
 		var datas = new Array();
 		for (var index in torrents) {
@@ -3274,14 +3268,14 @@ var system = {
 		}
 	},
 	readUserConfig: function () {
-		var local = window.localStorage[this.configHead];
+		var local = this.getStorageData(this.configHead);
 		if (local) {
 			var localOptions = JSON.parse(local);
 			this.userConfig = $.extend(true, this.userConfig, localOptions);
 		}
 	},
 	saveUserConfig: function () {
-		window.localStorage[this.configHead] = JSON.stringify(this.userConfig);
+		this.setStorageData(this.configHead, JSON.stringify(this.userConfig));
 	},
 	// Upload the torrent file		
 	uploadTorrentFile: function (fileInputId, savePath, paused, callback, serverLabels, sequential) {
@@ -3303,12 +3297,8 @@ var system = {
 		this.saveConfig();
 		location.href = "?lang=" + lang;
 	},
-	getStorageData: function (key, defaultValue) {
-		return (window.localStorage[key] == null ? defaultValue : window.localStorage[key]);
-	},
-	setStorageData: function (key, value) {
-		window.localStorage[key] = value;
-	},
+	getStorageData: twcStorage.get,
+	setStorageData: twcStorage.set,
 	/**
 	 * Opens the specified template window
 	 * 打开指定的模板
@@ -3475,6 +3465,7 @@ var system = {
 };
 
 $(document).ready(function () {
+	if (document.documentElement.dataset.restoringUi) return;
 	// Translations without the new dialog strings must inherit the English defaults.
 	$.when(
 		$.getJSON(system.rootPath + "i18n/en.json?v=" + system.version),

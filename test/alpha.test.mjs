@@ -1,10 +1,57 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { isolated } from './isolated.mjs';
 import { fixtures, metainfo } from './lab.mjs';
 import { setup } from './ui.mjs';
 
 for (const target of fixtures) {
+  test(target.version + ' | both interfaces start with live downloads or the entire library', async (t) => {
+    const fixture = isolated(target);
+    const { page, add, rpc, hashes, read } = await setup(t, fixture);
+    const base = 'http://127.0.0.1:' + fixture.port + '/transmission/web/';
+    const first = await add();
+    const second = await add();
+    const grid = page.locator('#m_list .datagrid-view2 tr.datagrid-row');
+    await page.goto(base);
+    await grid.nth(1).waitFor();
+    assert.match(await page.locator('.tree-node-selected').innerText(), /^全部/);
+    await page.locator('#switch-modern').click();
+    await page.locator('.task.paused').filter({ hasText: first }).getByRole('checkbox').check();
+    assert.equal(await page.locator('h1').innerText(), '全部任务');
+    await page.getByRole('button', { name: '开始', exact: true }).click();
+    await page.locator('.task.downloading').waitFor();
+    assert.equal(await page.locator('.task').count(), 2);
+    await page.goto(base);
+    await page.locator('.task.downloading').waitFor();
+    assert.equal(await page.locator('h1').innerText(), '下载中');
+    assert.equal(await page.locator('.task').count(), 1);
+    await page.locator('.classic').click();
+    await grid.first().waitFor();
+    assert.match(await page.locator('.tree-node-selected').innerText(), /^下载中/);
+    assert.equal(await grid.count(), 1);
+    assert.match(await grid.innerText(), new RegExp(first));
+    await page.locator('.tree-title').filter({ hasText: /^全部 \(/ }).click();
+    await page.locator('#toolbar_reload').click();
+    await page.waitForFunction(() => !system.reloading);
+    await grid.filter({ hasText: second }).waitFor();
+    await page.goto(base + 'index.mobile.html');
+    const list = page.locator('#torrent-list li[torrentid]');
+    await list.first().waitFor();
+    assert.equal(await page.locator('#page-title').innerText(), '下载中');
+    assert.equal(await list.count(), 1);
+    await rpc('torrent-stop', { ids: hashes });
+    // Acknowledging torrent-stop can precede the daemon's actual state change.
+    for (let i = 0; i < 50 && (await read()).some((row) => row.status !== 0); ++i) await delay(100);
+    assert.ok((await read()).every((row) => row.status === 0));
+    await page.evaluate(() => system.reloadData());
+    assert.equal(await page.locator('#torrent-list').innerText(), '种子列表 (0)');
+    assert.equal(await page.locator('#page-title').innerText(), '下载中');
+    await page.reload();
+    await list.nth(1).waitFor();
+    assert.equal(await page.locator('#page-title').innerText(), '全部');
+  });
+
   test(target.version + ' | a real failed announce warns even with torrent error zero', async (t) => {
     const fixture = isolated(target);
     const { page, add, rpc, hashes } = await setup(t, fixture);
@@ -132,14 +179,45 @@ for (const target of fixtures) {
   });
 }
 
-test('mobile menu links to modern and back to classic mobile', async (t) => {
-  const { open, page, add } = await setup(t, isolated(fixtures[1]), true);
+test('mobile remembers the chosen UI even when the modern page loads slowly', async (t) => {
+  const fixture = isolated(fixtures[1]);
+  const { open, page, add } = await setup(t, fixture, true);
+  const base = 'http://127.0.0.1:' + fixture.port + '/transmission/web/';
+  const saved = () => page.evaluate(() => localStorage.getItem('twc.ui./transmission/web/'));
   await add();
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', {
+      value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1',
+    });
+  });
   await open();
+  await page.locator('#torrent-list li[torrentid]').waitFor();
+  assert.equal(await saved(), 'classic');
   await page.locator('a[href="#navPanel"]').first().click();
   await page.locator('#switch-modern').click();
   await page.locator('.task').waitFor();
+  assert.equal(await saved(), 'modern');
+  assert.equal(await page.locator('.classic').getAttribute('href'), 'index.mobile.html');
+  const automatic = [];
+  const intercept = async (route) => {
+    const url = new URL(route.request().url());
+    if (route.request().isNavigationRequest()) {
+      automatic.push(url.pathname);
+      if (url.pathname.endsWith('/modern.html')) await delay(500);
+    }
+    return route.fallback();
+  };
+  await page.route('**/*', intercept);
+  await page.goto(base);
+  await page.locator('.task').waitFor();
+  await page.unroute('**/*', intercept);
+  assert.deepEqual(automatic, ['/transmission/web/', '/transmission/web/modern.html']);
+  assert.equal(await saved(), 'modern');
   await page.locator('.classic').click();
-  await page.locator('#navPanel').waitFor({ state: 'attached' });
+  await page.locator('#torrent-list li[torrentid]').waitFor();
+  assert.match(page.url(), /index\.mobile\.html/);
+  assert.equal(await saved(), 'classic');
+  await page.goto(base);
+  await page.locator('#torrent-list li[torrentid]').waitFor();
   assert.match(page.url(), /index\.mobile\.html/);
 });

@@ -28,7 +28,7 @@ const props = defineProps<{
   connected: boolean
   canLabel: boolean
   labels: { name: string; color: string }[]
-  filter: Filter
+  filter?: Filter
   open: boolean
 }>()
 const emit = defineEmits<{ select: [filter: Filter]; create: []; close: [] }>()
@@ -80,7 +80,7 @@ const disk = computed(() => 2.42 + props.tasks.reduce((sum, t) => sum + t.done, 
         v-for="[value, text, icon] in states"
         :key="value"
         :class="{ 'warning-filter': value === 'warning' && count('status', value) }"
-        :aria-current="filter.type === 'status' && filter.value === value"
+        :aria-current="filter?.type === 'status' && filter.value === value"
         @click="emit('select', { type: 'status', value })"
       >
         <component :is="icon" />{{ tr(text) }}<small>{{ count('status', value) }}</small>
@@ -100,7 +100,7 @@ const disk = computed(() => 2.42 + props.tasks.reduce((sum, t) => sum + t.done, 
       <button
         v-for="tag in labels"
         :key="tag.name"
-        :aria-current="filter.type === 'label' && filter.value === tag.name"
+        :aria-current="filter?.type === 'label' && filter.value === tag.name"
         @click="emit('select', { type: 'label', value: tag.name })"
       >
         <i class="tag-dot" :style="{ background: tag.color }"></i><span>{{ tag.name }}</span
@@ -118,7 +118,7 @@ const disk = computed(() => 2.42 + props.tasks.reduce((sum, t) => sum + t.done, 
           :key="site"
           class="site"
           :title="site"
-          :aria-current="filter.type === 'tracker' && filter.value === site"
+          :aria-current="filter?.type === 'tracker' && filter.value === site"
           @click="emit('select', { type: 'tracker', value: site })"
         >
           <Globe :size="16" /><span>{{ site }}</span

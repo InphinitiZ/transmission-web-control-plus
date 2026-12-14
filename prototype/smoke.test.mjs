@@ -30,6 +30,9 @@ async function demo(t, width = 1366, height = 820) {
 
 test('offline file, server filters, search, ordering and page selection', async (t) => {
   const { page, click, rows, count } = await demo(t)
+  assert.equal(await page.locator('h1').innerText(), '下载中')
+  assert.equal(await count.textContent(), '5')
+  await page.locator('nav>button').first().click()
   assert.equal(await count.textContent(), '24')
   assert.equal(await rows.count(), 20)
   await click('下一页')
@@ -62,6 +65,7 @@ test('offline file, server filters, search, ordering and page selection', async 
 
 test('batch changes, dialog cancellation, task details and selection reconciliation', async (t) => {
   const { page, click, rows, count } = await demo(t)
+  await page.locator('nav>button').first().click()
   const first = rows.first()
   await first.getByRole('checkbox').check()
   await rows.nth(1).getByRole('checkbox').check()
@@ -113,7 +117,7 @@ test('local-only additions, labels, display preferences and reload', async (t) =
   await click('切换深色模式')
   await page.reload()
   await page.locator('.dark .task').first().waitFor()
-  assert.equal(await count.textContent(), '24')
+  assert.equal(await count.textContent(), '5')
   await click('切换浅色模式')
 })
 
@@ -140,6 +144,7 @@ test('time advances only running jobs and finished downloads begin seeding', asy
   const { page, rows, click } = await demo(t)
   await page.clock.install()
   await page.reload()
+  await page.locator('nav>button').first().click()
   const first = rows.first()
   const pct = () => first.locator('.done-cell span').textContent()
   const original = await pct()

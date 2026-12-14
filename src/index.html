@@ -50,7 +50,8 @@
 	<script type="text/javascript" src="tr-web-control/plugin.js?v=20261212"></script>
 	<script type="text/javascript">
 		var nonpc = ["console", "mobile", "tablet", "smarttv", "wearable", "embedded"]
-		if ((nonpc.indexOf($.ua.device.type) != -1) && location.search.getQueryString("devicetype") != "computer") {
+		if (!document.documentElement.dataset.restoringUi && nonpc.indexOf($.ua.device.type) != -1 &&
+				location.search.getQueryString("devicetype") != "computer") {
 			location.href = "index.mobile.html";
 		}
 	</script>

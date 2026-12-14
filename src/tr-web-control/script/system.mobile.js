@@ -9,8 +9,7 @@ var system = {
 	config: {
 		autoReload: true,
 		reloadStep: 5000,
-		pageSize: 30,
-		defaultSelectNode: null
+		pageSize: 30
 	},
 	lang: null,
 	reloading: false,
@@ -111,12 +110,8 @@ var system = {
 	saveConfig: function () {
 		this.setStorageData(this.configHead + '.system', JSON.stringify(this.config));
 	},
-	getStorageData: function (key, defaultValue) {
-		return (window.localStorage[key] == null ? defaultValue : window.localStorage[key]);
-	},
-	setStorageData: function (key, value) {
-		window.localStorage[key] = value;
-	},
+	getStorageData: twcStorage.get,
+	setStorageData: twcStorage.set,
 	// 连接服务器		
 	connect: transmission.connectUI,
 	renderSession: function (result, isinit) {
@@ -183,11 +178,8 @@ var system = {
 
 
 		// 下载中
-		if (transmission.torrents.status[transmission._status.download]) {
-			this.updateCount("downloading", transmission.torrents.status[transmission._status.download].length);
-		} else {
-			this.updateCount("downloading", 0);
-		}
+		const downloads = transmission.torrents.status[transmission._status.download]?.length || 0;
+		this.updateCount("downloading", downloads);
 
 
 		// 活动中
@@ -203,7 +195,9 @@ var system = {
 		// 总大小
 		this.updateCount("all", transmission.torrents.count);
 
-		if (this.currentContentPage == "torrent-list") {
+		if (!this.currentContentConfig) {
+			this.showContent({ page: "torrent-list", type: "torrent-list", data: downloads ? "downloading" : "all" });
+		} else if (this.currentContentPage == "torrent-list") {
 			var _config = this.currentContentConfig;
 			_config.reload = true;
 			this.showContent(_config);
@@ -238,7 +232,7 @@ var system = {
 			config = _default;
 		} else
 			config = jQuery.extend(_default, target);
-		if (config.page == this.currentContentPage && !config.reload) {
+		if (this.currentContentConfig && config.page == this.currentContentPage && !config.reload) {
 			return;
 		}
 
@@ -339,9 +333,6 @@ var system = {
 
 		var torrents = this.getTorrentFromType(config.target);
 
-		this.config.defaultSelectNode = config.target;
-		this.saveConfig();
-
 		var datas = new Array();
 		this.control.torrentlist.empty();
 		for (var index in torrents) {
@@ -378,16 +369,13 @@ var system = {
 			datas.push(data);
 			//this.appendTorrentToList(data);
 		}
-		if (datas.length == 0) {
-			setTimeout(function () {
-				system.showContent('home');
-			}, 100);
-			return;
-		}
 		if (this.torrentPager.onGotoPage == null) {
 			this.torrentPager.onGotoPage = function (datas) {
 				system.control.torrentlist.empty();
 				$("#torrent-toolbar").hide();
+				if (!datas.length) {
+					$("<li>").text(system.lang.title.list + " (0)").appendTo(system.control.torrentlist);
+				}
 				for (var key in datas) {
 					system.appendTorrentToList(datas[key]);
 				}
@@ -577,11 +565,8 @@ var system = {
 			this.datas = datas;
 			this.pageBar.show();
 			this.count = this.datas.length;
-			this.pageCount = parseInt(this.count / this.pageSize);
-			if (this.count % this.pageSize > 0) {
-				this.pageCount++;
-			}
-			if (this.pageCount == 1) {
+			this.pageCount = Math.max(1, Math.ceil(this.count / this.pageSize));
+			if (this.pageCount === 1) {
 				this.pageBar.hide();
 			}
 			if (this.head == head) {

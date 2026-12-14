@@ -151,6 +151,9 @@ for (const fixture of fixtures) {
     await page.reload();
     await page.waitForFunction(() => window.system?.uiIsInitialized);
     assert.equal(await colour.inputValue(), '#2d9351');
+    assert.equal(await page.evaluate(() => system.panel.left.tree('getSelected').id), 'torrent-all');
+    assert.deepEqual(await tasks(), [first, second].sort());
+    await select('电影 <HD>');
     assert.deepEqual(await tasks(), [first]);
     await set(0, ['A']);
     await refresh();

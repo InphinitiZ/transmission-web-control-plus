@@ -1,7 +1,7 @@
 // Functions serialized by Playwright. Do not retain earlier grids between samples.
 export function instrument({ phases, count, speed, interval }) {
   localStorage['transmission-web-control.system'] = JSON.stringify({
-    defaultSelectNode: 'torrent-all', autoReload: true, reloadStep: interval, pageSize: 200,
+    autoReload: true, reloadStep: interval, pageSize: 200,
   });
   const results = {};
   window.bench = { results };
@@ -23,6 +23,11 @@ export function instrument({ phases, count, speed, interval }) {
         return result;
       };
     }
+    // Keep the workload comparable by selecting All before the first reply.
+    after(system, 'initEvent', () => {
+      const tree = system.panel.left;
+      tree.tree('select', tree.tree('find', 'torrent-all').target);
+    });
     after($.fn.datagrid.methods, 'updateRow', () => metrics.rowUpdates++);
     after(transmission.torrents, 'splitid', ms => metrics.indexMs += ms);
     after(system, 'loadTorrentToList', ms => metrics.listMs += ms);

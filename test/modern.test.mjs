@@ -8,7 +8,7 @@ import { launch } from './ui.mjs';
 
 const origin = 'http://127.0.0.1:41234';
 const base = origin + '/transmission/web/';
-async function demo(t, count, locale = 'zh-CN') {
+async function fixture(t, count, locale = 'zh-CN') {
   const browser = await launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale });
   page.setDefaultTimeout(6000);
@@ -107,14 +107,105 @@ async function demo(t, count, locale = 'zh-CN') {
     };
   });
   const rows = page.locator('.task');
-  const load = async () => {
+  const open = async () => {
     state.phase = 'initial';
     await page.goto(base + 'modern.html');
+  };
+  return { page, rows, state, open };
+}
+
+// Tests for ordering, paging and bulk actions exercise the whole library.
+async function demo(t, count, locale) {
+  const { page, rows, state, open } = await fixture(t, count, locale);
+  const load = async () => {
+    await open();
     await rows.first().waitFor();
+    if (page.viewportSize().width <= 960) await page.locator('.nav-toggle').click();
+    await page.locator('.sidebar nav>button').first().click();
   };
   await load();
   return { page, rows, state, load };
 }
+
+test('opening uses the first complete list, including stalled downloads, exactly once per visit', async (t) => {
+  const { page, rows, state, open } = await fixture(t, 100);
+  const title = page.locator('h1');
+  const current = page.locator('nav>button[aria-current=true]');
+  const refresh = async () => {
+    await page.getByRole('button', { name: '刷新任务' }).click();
+    await page.locator('[aria-label="刷新任务"]:enabled').waitFor();
+  };
+  let downloading = true;
+  let empty = false;
+  state.torrents = (_, [keys, seed, waiting, paused, stalled]) => {
+    if (empty) return [keys];
+    for (const [row, status] of [[seed, 6], [waiting, 3], [paused, 0], [stalled, downloading ? 4 : 2]]) {
+      row[keys.indexOf('status')] = status;
+      row[keys.indexOf('rate_download')] = 0;
+    }
+    seed[keys.indexOf('rate_upload')] = 512;
+    return [keys, seed, waiting, paused, stalled];
+  };
+  await open();
+  await rows.first().waitFor();
+  assert.equal(await title.innerText(), '下载中');
+  assert.match(await current.innerText(), /下载中\s*1/);
+  assert.deepEqual(await rows.locator('.status-pill').allInnerTexts(), ['下载中']);
+  assert.equal(await rows.locator('.down-cell').innerText(), '—');
+  await page.locator('nav>button').first().click();
+  await refresh();
+  assert.equal(await title.innerText(), '全部任务');
+  assert.equal(await rows.count(), 4);
+  await page.locator('nav>button').filter({ hasText: '已暂停' }).click();
+  await refresh();
+  assert.equal(await title.innerText(), '已暂停');
+  downloading = false;
+  await open();
+  await rows.first().waitFor();
+  assert.equal(await title.innerText(), '全部任务');
+  assert.equal(await rows.count(), 4);
+  downloading = true;
+  await refresh();
+  assert.equal(await title.innerText(), '全部任务');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open();
+  await rows.first().waitFor();
+  assert.equal(await title.innerText(), '下载中');
+  downloading = false;
+  await refresh();
+  assert.equal(await title.innerText(), '下载中');
+  assert.equal(await rows.count(), 0);
+  empty = true;
+  await open();
+  await page.locator('.connection').waitFor({ state: 'hidden' });
+  assert.equal(await title.innerText(), '全部任务');
+  empty = false;
+  downloading = true;
+  await refresh();
+  assert.equal(await title.innerText(), '全部任务');
+  assert.equal(await rows.count(), 4);
+});
+
+test('a failed read defers the default and an explicit choice during connection always wins', async (t) => {
+  const { page, rows, state, open } = await fixture(t, 100);
+  for (const choice of ['auto', 'all', 'paused', 'search']) {
+    state.offline = true;
+    await open();
+    const retry = page.getByRole('button', { name: '重试' });
+    await retry.waitFor();
+    assert.equal(await page.locator('h1').innerText(), '任务列表');
+    assert.equal(await page.locator('nav>button[aria-current=true], .count, .list .empty').count(), 0);
+    if (choice === 'all') await page.locator('nav>button').first().click();
+    if (choice === 'paused') await page.locator('nav>button').filter({ hasText: '已暂停' }).click();
+    if (choice === 'search') await page.getByLabel('搜索任务', { exact: true }).fill('00005');
+    state.offline = false;
+    await retry.click();
+    await rows.first().waitFor();
+    const expected = { auto: '下载中', all: '全部任务', paused: '已暂停', search: '全部任务' };
+    assert.equal(await page.locator('h1').innerText(), expected[choice]);
+    if (choice === 'search') assert.match(await rows.innerText(), /00005/);
+  }
+});
 
 test('warnings preserve transfer states, filter separately, and clear on a successful tracker recheck', async (t) => {
   const { page, rows, state, load } = await demo(t, 100);

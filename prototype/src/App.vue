@@ -139,7 +139,8 @@ function commandSuccess(text: string) {
   notify(text)
 }
 const query = ref('')
-const filter = ref<Filter>({ type: 'status', value: '' })
+// No category is selected until the user chooses one or the first list arrives.
+const filter = ref<Filter>()
 const selected = ref<string[]>([])
 const selectedTasks = computed(() => {
   const set = new Set(selected.value)
@@ -195,11 +196,12 @@ const message = ref('')
 const allStatus = { type: 'status', value: '' } as const
 const extraFilters = ['全部进度', '未完成', '已完成', '正在传输'] as const
 const extra = ref(0)
-const title = computed(() =>
-  filter.value.type === 'status'
+const title = computed(() => {
+  if (!filter.value) return tr('任务列表')
+  return filter.value.type === 'status'
     ? tr(statusFilters[filter.value.value as keyof typeof statusFilters] || '全部任务')
-    : filter.value.value,
-)
+    : filter.value.value
+})
 const filtered = computed(() => {
   const { status, label, tracker, directory } = conditions.value
   const text = query.value.trim().toLowerCase()
@@ -225,10 +227,24 @@ const filtered = computed(() => {
 const totalDown = computed(() => tasks.value.reduce((sum, t) => sum + t.down, 0))
 const totalUp = computed(() => tasks.value.reduce((sum, t) => sum + t.up, 0))
 
+// The live list is replaced on the first successful read, even for an empty
+// library. The offline demo already has its tasks when the component starts.
+watch(
+  tasks,
+  () => {
+    if (filter.value) return
+    if (facets.value.status.has('downloading')) conditions.value.status = 'downloading'
+    updateTitle()
+  },
+  { once: true, immediate: !online },
+)
+
 // Keep changes scoped to the current filter, including multi-page selections.
 watch(
   [query, conditions, extra, groupFilter],
   () => {
+    // Searches and advanced filters during connection also count as a choice.
+    if (!filter.value) updateTitle()
     selected.value = []
     list.value?.firstPage()
   },
@@ -489,7 +505,7 @@ onUnmounted(() => {
           <PanelLeft class="desktop-only" /><Menu class="mobile-only" />
         </button>
         <h1>{{ title }}</h1>
-        <span class="count">{{ filtered.length }}</span>
+        <span v-if="!online || version" class="count">{{ filtered.length }}</span>
         <div class="spacer"></div>
         <a v-if="online" class="classic" :href="classic">{{ tr('经典界面') }}</a>
         <button class="icon mobile-only" :aria-label="tr('展开搜索')" @click="focusSearch"><Search /></button>
@@ -680,6 +696,7 @@ onUnmounted(() => {
         </div>
       </section>
       <TaskList
+        v-if="!online || version"
         ref="list"
         :tasks="filtered"
         :filtered="!!(conditionCount || extra || query)"

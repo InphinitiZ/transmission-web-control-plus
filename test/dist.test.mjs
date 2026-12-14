@@ -71,6 +71,26 @@ test('all advertised languages and the torrent table definition are packaged', (
   assert.ok(json('template/torrent-fields.json').fields.length);
 });
 
+test('returning through the browser cache remembers the visible UI for this Web directory only', t => {
+  const { window } = new JSDOM('', {
+    url: 'https://twc.invalid/nas/web/modern.html?from=mobile',
+    runScripts: 'outside-only',
+  });
+  t.after(() => window.close());
+  const key = 'twc.ui./nas/web/';
+  const other = 'twc.ui./other/web/';
+  window.localStorage.setItem(other, 'classic');
+  window.document.documentElement.dataset.live = version;
+  window.eval(readFileSync('dist/tr-web-control/script/ui-switch.js', 'utf8'));
+  assert.equal(window.localStorage.getItem(key), 'modern');
+  // The user switched to classic, then pressed Back. A bfcache restore
+  // fires pageshow without running the script again.
+  window.localStorage.setItem(key, 'classic');
+  window.dispatchEvent(new window.PageTransitionEvent('pageshow', { persisted: true }));
+  assert.equal(window.localStorage.getItem(key), 'modern');
+  assert.equal(window.localStorage.getItem(other), 'classic');
+});
+
 for (const entry of ['index.html', 'index.mobile.html']) {
   test(entry + ' loads its packaged assets and starts with the mock daemon', async t => {
     const errors = [];
@@ -83,6 +103,8 @@ for (const entry of ['index.html', 'index.mobile.html']) {
     t.after(() => window.close());
     const { document } = window;
     const desktop = entry === 'index.html';
+    // Old builds saved the last tree selection and reused it on every visit.
+    window.localStorage['transmission-web-control.system'] = JSON.stringify({ defaultSelectNode: 'paused' });
     for (const module of ['public', 'rpc-wire', 'transmission', 'transmission.torrents', 'sequential', 'inspector', 'pieces', 'tracker-tiers', 'tracker-editor', ...(desktop ? ['network'] : []), 'refresh', desktop ? 'system' : 'system.mobile']) {
       assert.ok(document.querySelector(`script[src^="tr-web-control/script/min/${module}.min.js?v="]`), module);
     }
@@ -128,6 +150,8 @@ for (const entry of ['index.html', 'index.mobile.html']) {
     assert.ok(!requested().fields.includes('sequential_download'));
     assert.equal(mock.challenges, 1);
     assert.ok(document.title.includes(version));
+    assert.equal(desktop ? window.system.panel.left.tree('getSelected')?.id
+      : window.system.currentContentConfig?.data, 'downloading');
     if (desktop) {
       assert.equal(window.system.expandIpInfoUrl('flag/%ip', '192.0.2.1'), 'flag/192.0.2.1');
       assert.match(document.querySelector('#m_list .datagrid').textContent, /Demo 12/);
@@ -176,10 +200,13 @@ for (const entry of ['index.html', 'index.mobile.html']) {
         () => checkIdleRefresh(window, mock));
       await t.test('local label changes and sorting survive idle and active polls',
         () => checkViewChanges(window, mock));
-      assert.deepEqual(errors, []);
-      assert.deepEqual(mock.errors, []);
     } else {
       assert.equal(document.querySelector('#count-all').textContent, '2');
+      assert.equal(document.querySelector('#page-title').textContent, '下载中');
+      assert.match(document.querySelector('#torrent-list').textContent, /Demo 12/);
+      window.system.showContent('home');
+      await window.system.reloadData();
+      assert.equal(window.system.currentContentPage, 'home');
       const name = 'Example "demo" <HD> & archive';
       const outer = window.system.getTorrentNameBar({ name, status: 0, error: 0 });
       const marker = window.jQuery(outer);
@@ -187,7 +214,18 @@ for (const entry of ['index.html', 'index.mobile.html']) {
       assert.equal(marker.text(), name);
       window.system.showContent({ page: 'torrent-list', type: 'torrent-list', data: 'all' });
       assert.match(document.querySelector('#torrent-list').textContent, /Demo 12/);
+      await window.system.reloadData();
+      assert.equal(window.system.currentContentConfig.data, 'all');
     }
+    Object.defineProperty(window, 'localStorage', {
+      get() { throw new window.DOMException('Blocked', 'SecurityError'); },
+    });
+    assert.doesNotThrow(() => {
+      window.system.readConfig();
+      window.system.saveConfig();
+    });
+    assert.deepEqual(errors, []);
+    assert.deepEqual(mock.errors, []);
   });
 }
 

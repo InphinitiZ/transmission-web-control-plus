@@ -7,8 +7,8 @@ import { engine, setup } from './ui.mjs';
 async function selectTorrent(page, open, mobile, id, name) {
   await open();
   if (mobile) {
-    await page.locator('#count-all').click();
     await page.locator('label[for="torrent-' + id + '"]').click();
+    assert.equal(await page.locator('#page-title').innerText(), '全部');
   } else {
     await page.locator('#m_list .datagrid-view2 tr.datagrid-row').filter({ hasText: name })
       .locator('input[type=checkbox]').click();
