@@ -1,5 +1,10 @@
 # ChangeLog
 
+## Local preview · Plus v2.0.1-rc.2
+
+- Both interfaces open **Downloading** when the first successful read contains downloads, otherwise **All**. Manual choices and searches made while connecting take precedence. Refreshes keep the current view.
+- The browser remembers the interface per site and Web directory, including pages restored through Back and Forward. Both interfaces remain usable when local storage is blocked.
+
 ## 2026-12-13 · Plus v2.0.1-rc.1
 
 [Download the release candidate](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.1-rc.1) · [Installation and rollback (Chinese)](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.1-rc.1/release/INSTALL.md)

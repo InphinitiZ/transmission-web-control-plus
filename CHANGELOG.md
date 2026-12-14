@@ -1,6 +1,11 @@
 # 更新日志
 ## [English](CHANGELOG-EN.md)
 
+## 本地试用 · Plus v2.0.1-rc.2
+
+- 新版和经典版在首次读到任务列表时自动选页。有「下载中」任务时显示该分类，否则显示全部。连接期间已经手动选择的分类和搜索内容会保留，后续刷新也不会切换分类。
+- 浏览器按站点和网页目录记住上次使用的界面。通过浏览器前进或后退恢复页面时也会更新记录。禁用本地存储时仍可使用两套界面并手动切换。参见[安装与回退](release/INSTALL.md)。
+
 ## 2026-12-13 · Plus v2.0.1-rc.1 候选版
 
 [下载候选版](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.1-rc.1) · [安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.1-rc.1/release/INSTALL.md)

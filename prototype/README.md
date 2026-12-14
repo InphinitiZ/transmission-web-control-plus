@@ -1,10 +1,10 @@
 # Transmission Plus 2.0 新版界面
 
-[下载候选版 2.0.1-rc.1](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.1-rc.1) · [候选版安装与回退](../release/INSTALL.md) · [正式版 2.0.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.0) · [性能测试](../PERFORMANCE.md) · [手机深色模式](../docs/modern-phone.png)
+[本地试用版安装与回退](../release/INSTALL.md) · [公开候选版 2.0.1-rc.1](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.1-rc.1) · [正式版 2.0.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.0) · [性能测试](../PERFORMANCE.md) · [手机深色模式](../docs/modern-phone.png)
 
 ## 在两个界面间切换
 
-安装包同时包含三个入口。第一次访问 `/transmission/web/` 默认进入经典版。在桌面右上角或手机菜单点「新版界面」，从新版顶部点「经典界面」可随时返回。浏览器按站点和目录记住选择。禁用本地存储时仍可手动切换。
+建议收藏 **`/transmission/web/`**。第一次访问默认进入经典版。在桌面右上角或手机菜单点「新版界面」，从新版顶部点「经典界面」可随时返回。浏览器按站点和目录分别记住选择，下次打开收藏的地址时自动恢复。禁用本地存储时仍可手动切换。直接打开下列文件会进入指定界面并更新浏览器记录。
 
 | 入口 | 用途 |
 | --- | --- |
@@ -15,6 +15,8 @@
 如果反向代理更改了路径，请将示例换成实际的网页目录。两套界面都通过同源 RPC 管理同一批任务。切换界面、刷新页面、回退网页包都不会撤销已经提交的修改。
 
 ## 列表与详情
+
+从 `2.0.1-rc.2` 起，新版和经典版打开时都会按首次成功读取的任务列表选页。有「下载中」任务就显示该分类，哪怕当前下载速度为零。只有排队、校验、暂停、做种任务或列表为空时，显示「全部任务」（经典版叫「全部」）。如果连接期间已手动切换分类或搜索，会保留你的操作。列表刷新不会自动跳页，重新打开网页时再判断。
 
 ![新版桌面任务列表和右侧详情，使用模拟数据](../docs/modern-detail.png)
 
