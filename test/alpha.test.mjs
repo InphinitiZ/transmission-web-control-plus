@@ -160,6 +160,10 @@ for (const target of fixtures) {
     // 4.0.5 can briefly verify a new torrent before entering the paused state.
     await rows.filter({ hasText: 'Alpha-upload' }).getByText('已暂停').waitFor();
     assert.equal((await read()).find((row) => row.hashString === item.hashString).status, 0);
+    // Keep a background poll from recovering the connection before Retry is clicked.
+    await click('偏好设置');
+    await dialog.getByLabel('自动刷新任务（每 2 秒）').uncheck();
+    await click('完成');
     const intercept = state.intercept;
     state.intercept = (method) => (method === 'session-get' ? 'offline' : undefined);
     await click('刷新任务');
