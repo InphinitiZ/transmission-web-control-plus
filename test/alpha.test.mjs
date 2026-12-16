@@ -5,6 +5,12 @@ import { isolated } from './isolated.mjs';
 import { fixtures, metainfo } from './lab.mjs';
 import { setup } from './ui.mjs';
 
+async function openRedirected(page, base, entry) {
+  // The directory entry calls location.replace() before its own load event.
+  await page.goto(base, { waitUntil: 'commit' });
+  await page.waitForURL(base + entry);
+}
+
 for (const target of fixtures) {
   test(target.version + ' | both interfaces start with live downloads or the entire library', async (t) => {
     const fixture = isolated(target);
@@ -22,7 +28,7 @@ for (const target of fixtures) {
     await page.getByRole('button', { name: '开始', exact: true }).click();
     await page.locator('.task.downloading').waitFor();
     assert.equal(await page.locator('.task').count(), 2);
-    await page.goto(base);
+    await openRedirected(page, base, 'modern.html');
     await page.locator('.task.downloading').waitFor();
     assert.equal(await page.locator('h1').innerText(), '下载中');
     assert.equal(await page.locator('.task').count(), 1);
@@ -112,10 +118,11 @@ for (const target of fixtures) {
     assert.ok(actual.includes(target.rpc >= 19 ? 'torrent_get' : 'torrent-get'));
     assert.match(await rows.innerText(), new RegExp(name));
     assert.equal(await rows.locator('.size-cell').innerText(), '1 KB');
-    await page.goto(base);
+    await openRedirected(page, base, 'modern.html');
     await rows.first().waitFor();
     await page.locator('.classic').click();
-    await page.locator('#switch-modern').waitFor();
+    // The static switch is visible before the classic page finishes loading.
+    await page.locator('#m_list .datagrid-view2 tr.datagrid-row').filter({ hasText: name }).waitFor();
     await page.goto(base);
     await page.locator('#switch-modern').click();
     await rows.getByRole('checkbox').check();
@@ -183,6 +190,30 @@ for (const target of fixtures) {
   });
 }
 
+test('switching during a locale request works and a missing locale still falls back to English', async (t) => {
+  const { page, add, open } = await setup(t, isolated(fixtures[0]));
+  const name = await add();
+  const locale = '**/easyui-lang-zh_CN.js*';
+  const gate = Promise.withResolvers();
+  await page.route(locale, async (route) => {
+    await gate.promise;
+    await route.continue();
+  }, { times: 1 });
+  try {
+    await Promise.all([page.waitForRequest(locale), open()]);
+    await page.locator('#switch-modern').click();
+    await page.locator('.task').filter({ hasText: name }).waitFor();
+  } finally {
+    gate.resolve();
+  }
+
+  await page.route(locale, (route) => route.fulfill({ status: 404, body: '' }), { times: 1 });
+  const [fallback] = await Promise.all([page.waitForResponse('**/easyui-lang-en.js*'), open()]);
+  assert.equal(fallback.status(), 200);
+  await page.locator('#m_list .datagrid-view2 tr.datagrid-row').filter({ hasText: name }).waitFor();
+  assert.equal(await page.evaluate(() => $.fn.pagination.defaults.beforePageText), 'Page');
+});
+
 test('mobile remembers the chosen UI even when the modern page loads slowly', async (t) => {
   const fixture = isolated(fixtures[1]);
   const { open, page, add } = await setup(t, fixture, true);
@@ -212,7 +243,7 @@ test('mobile remembers the chosen UI even when the modern page loads slowly', as
     return route.fallback();
   };
   await page.route('**/*', intercept);
-  await page.goto(base);
+  await openRedirected(page, base, 'modern.html');
   await page.locator('.task').waitFor();
   await page.unroute('**/*', intercept);
   assert.deepEqual(automatic, ['/transmission/web/', '/transmission/web/modern.html']);
@@ -221,7 +252,7 @@ test('mobile remembers the chosen UI even when the modern page loads slowly', as
   await page.locator('#torrent-list li[torrentid]').waitFor();
   assert.match(page.url(), /index\.mobile\.html/);
   assert.equal(await saved(), 'classic');
-  await page.goto(base);
+  await openRedirected(page, base, 'index.mobile.html');
   await page.locator('#torrent-list li[torrentid]').waitFor();
   assert.match(page.url(), /index\.mobile\.html/);
 });

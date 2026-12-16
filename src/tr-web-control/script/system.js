@@ -131,13 +131,16 @@ var system = {
 				.done(function (script, textStatus) {
 					if (callback)
 						callback();
-					// If the loading fails, the English language is loaded
 				})
-				.fail(function (jqxhr, settings, exception) {
-					$.getScript(system.rootPath + "script/easyui/locale/easyui-lang-en.js", function () {
-						if (callback)
-							callback();
-					});
+				.fail(function () {
+					// WebKit can cancel the locale request during navigation and reject
+					// a new XHR. Let the browser manage the fallback with the document.
+					const fallback = document.createElement("script");
+					fallback.src = system.rootPath + "script/easyui/locale/easyui-lang-en.js?v=" + system.version;
+					fallback.onload = function () {
+						if (callback) callback();
+					};
+					document.head.appendChild(fallback);
 				});
 		});
 	},
