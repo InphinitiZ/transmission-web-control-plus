@@ -1,27 +1,27 @@
 # Transmission Web Control Plus
 
-[下载 v2.0.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.0) · [正式版安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.0/release/INSTALL.md) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/InphinitiZ/transmission-web-control-plus/issues/new/choose)
+[下载 v2.0.1](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.1) · [正式版安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.1/release/INSTALL.md) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/InphinitiZ/transmission-web-control-plus/issues/new/choose)
 
-Plus 是社区维护的 Transmission 网页界面，适合在浏览器里管理 NAS、Docker 或其他设备上的下载任务。安装包只有静态网页，使用已有的 Transmission 服务，无需额外后端。
+Plus 是社区维护的 Transmission 网页界面，适合在浏览器里管理 NAS、Docker 或其他设备上的下载任务。界面由静态网页组成，使用已有的 Transmission 服务，无需额外后端。
 
-**2.0.0 提供新版和经典版两套界面。** 首次打开仍进入经典版。桌面端点右上角「新版界面」，手机上打开菜单再点「新版界面」。新版顶部的「经典界面」可以随时切回。浏览器记住选择后，下次打开同一站点的 `/transmission/web/` 就能直接进入常用界面。
+**2.0.1 打开时优先显示「下载中」**，没有下载任务时显示全部。自动刷新会保留你手动选的分类。首次访问默认进入经典版，桌面端点右上角「新版界面」，手机上从菜单进入。新版顶部的「经典界面」可以随时切回。建议收藏 `/transmission/web/`，浏览器会记住上次使用的界面。
 
-![新版桌面任务列表，示例任务和速度来自模拟数据](docs/modern-overview.png)
+![2.0.1 默认打开「下载中」并显示 Tracker 警告，任务和速度为模拟数据](docs/modern-overview.png)
 
 [任务详情截图](docs/modern-detail.png) · [手机深色模式截图](docs/modern-phone.png) · [新版操作指南](prototype/README.md) · [大列表测试结果](PERFORMANCE.md)
 
-想试用新版列表的「活动中」、Tracker 警告和两级排序，可下载 [v2.0.1-rc.1 预发布版](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.1-rc.1)，按[候选版安装说明](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.1-rc.1/release/INSTALL.md)操作。
+新版侧栏的「活动中」显示有上传或下载速度的任务。点「有警告」可以集中查看 [Tracker 警告和原因](docs/modern-alerts.png)。[排序菜单](docs/modern-sort.png)支持 19 个字段、两级排序和警告与错误置顶，桌面端新增 11 个可选列。
 
 ## 选择正式版下载包
 
 | 使用场景 | 下载 | 如何使用 |
 | --- | --- | --- |
-| 想用脚本安装、升级和回退 | [完整工具包 · kit.zip](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v2.0.0/twc-plus-2.0.0-kit.zip) | 包含网页、离线脚本和说明，脚本需要 Python 3.9+。 |
-| Docker、手动部署或设备没有 Python | [纯网页包 · web.tar.gz](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v2.0.0/twc-plus-2.0.0-web.tar.gz) | 解压到新目录，将 `TRANSMISSION_WEB_HOME` 指向解压出的 `web/`。 |
+| 想用脚本安装、升级和回退 | [完整工具包 · kit.zip](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v2.0.1/twc-plus-2.0.1-kit.zip) | 包含网页、离线脚本和说明，脚本需要 Python 3.9+。 |
+| Docker、手动部署或设备没有 Python | [纯网页包 · web.tar.gz](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v2.0.1/twc-plus-2.0.1-web.tar.gz) | 解压到新目录，将 `TRANSMISSION_WEB_HOME` 指向解压出的 `web/`。 |
 
-先下载同版 [SHA256SUMS](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v2.0.0/twc-plus-2.0.0-SHA256SUMS) 并[核对文件](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.0/release/INSTALL.md)。建议保留原界面，使用独立目录部署。环境变量生效后，访问原来的 `/transmission/web/`，确认页面版本为 **2.0.0**。Docker 用户可直接参考 [Compose 配置](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.0/release/INSTALL.md#docker-compose-示例)。
+先下载同版 [SHA256SUMS](https://github.com/InphinitiZ/transmission-web-control-plus/releases/download/v2.0.1/twc-plus-2.0.1-SHA256SUMS) 并[核对文件](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.1/release/INSTALL.md)。建议保留原界面，使用独立目录部署。环境变量生效后，访问原来的 `/transmission/web/`，确认页面版本为 **2.0.1**。Docker 用户可直接参考 [Compose 配置](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.1/release/INSTALL.md#docker-compose-示例)。
 
-从 Plus 1.x 或 2.0 试用版升级时，请使用新工具包中的脚本和同版校验文件。自动生成的 Source code 压缩包用于开发。旧版上游在线安装脚本会下载原项目的文件，请改用上面的 Plus 发布包。
+从旧版或试用版升级时，请使用新工具包中的脚本和同版校验文件。自动生成的 Source code 压缩包用于开发。旧版上游在线安装脚本会下载原项目的文件，请改用上面的 Plus 发布包。
 
 ## 新版怎么用
 

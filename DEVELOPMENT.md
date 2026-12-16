@@ -33,7 +33,7 @@
 
 ## 本地试用
 
-建议先用下方隔离实例和演示任务验证。下载 [v2.0.0 发布包](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.0)，按[正式版安装说明](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.0/release/INSTALL.md)校验后使用。本地构建请使用[当前分支的安装说明](release/INSTALL.md)。只下载其中一个包时，按文件名筛选对应的校验行。若在本地用 `npm run package:web` 同时生成了两个包，可以在仓库根目录验证全部文件。
+建议先用下方隔离实例和演示任务验证。下载 [v2.0.1 发布包](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.1)，按[正式版安装说明](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.1/release/INSTALL.md)校验后使用。本地构建请使用[当前分支的安装说明](release/INSTALL.md)。只下载其中一个包时，按文件名筛选对应的校验行。若在本地用 `npm run package:web` 同时生成了两个包，可以在仓库根目录验证全部文件。
 
 ```sh
 version=$(node -p "require('./package.json').version")
@@ -66,7 +66,7 @@ version=$(node -p "require('./package.json').version")
 
 ### 跨页批量操作
 
-使用 `2.0.0` 的经典桌面版，选择「全部」，勾选两个演示任务。左下角会显示已选数量、任务名称和当前服务端支持的操作。4.0.5 可用「服务端标签」和「带宽分组」，4.1.5 还可以切换「顺序下载」。已有页面请强制刷新。
+使用 `2.0.1` 的经典桌面版，选择「全部」，勾选两个演示任务。左下角会显示已选数量、任务名称和当前服务端支持的操作。4.0.5 可用「服务端标签」和「带宽分组」，4.1.5 还可以切换「顺序下载」。已有页面请强制刷新。
 
 - **跨页核对**。同一分类里翻页会保留勾选。「清空选择」会清除所有页的勾选。换分类或更换搜索词会清空选择。右键点击已勾选的任务可操作整批，右键点击未勾选的任务只操作这一项。启用「在种子列表上单击鼠标右键时，仅选中一个种子」后，右键始终只操作当前项。
 - **列表刷新**。如果选中的任务被移除或离开当前筛选范围，刷新时会清空本次选择。末页变空时会回到最近的有效页。已搜索过的任务改名或移除后，结果和数量随刷新更新。
@@ -168,7 +168,7 @@ npm run test:upgrade
 
 `test:rc` 会在浏览器中拦截指定的 RPC 请求，模拟 401、重复 409、断线、空列表、业务拒绝和服务器保存失败。服务端标签、多选、限速保存、详情、添加文件以及移动端磁力任务启停均使用真实守护进程。测试地址和种子均为虚构数据。默认不访问外部 Tracker。
 
-`test:modern` 组合离线演示和新版模拟 RPC 测试。`test:alpha` 保留原命令名，验证正式包的双向切换、断线恢复和真实任务操作。`test:management` 检查抽屉、文件、重命名、位置、私有 Tracker 和加种。`test:settings` 检查设置保存、并发修改、时间表、带宽分组和成员分配。`test:languages` 在两个版本的桌面与手机入口实际加载经典版的所有语言。
+`test:modern` 组合离线演示和新版模拟 RPC 测试。`test:alpha` 保留原命令名，验证默认分类、双向切换、界面记忆、断线恢复和真实任务操作。它还会在经典版语言包请求未完成时切换到新版，并验证语言文件返回 404 时仍可加载英文控件。`test:management` 检查抽屉、文件、重命名、位置、私有 Tracker 和加种。`test:settings` 检查设置保存、并发修改、时间表、带宽分组和成员分配。`test:languages` 在两个版本的桌面与手机入口实际加载经典版的所有语言。
 
 下列命令使用与 `playwright-core` 对应的 Linux 容器运行 Firefox 或 WebKit。浏览器共享该组 Caddy 的网络，只读挂载测试代码、构建结果和 Playwright 库。默认运行新版模拟 RPC、双向切换、任务管理、设置和经典版七组浏览器回归。独立演示、语言遍历和升级回退在本机 Chrome 中单独验证。
 

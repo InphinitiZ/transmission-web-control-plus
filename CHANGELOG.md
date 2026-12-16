@@ -1,10 +1,17 @@
 # 更新日志
 ## [English](CHANGELOG-EN.md)
 
-## 本地试用 · Plus v2.0.1-rc.2
+## 2026-12-16 · Plus v2.0.1
 
-- 新版和经典版在首次读到任务列表时自动选页。有「下载中」任务时显示该分类，否则显示全部。连接期间已经手动选择的分类和搜索内容会保留，后续刷新也不会切换分类。
-- 浏览器按站点和网页目录记住上次使用的界面。通过浏览器前进或后退恢复页面时也会更新记录。禁用本地存储时仍可使用两套界面并手动切换。参见[安装与回退](release/INSTALL.md)。
+[下载 v2.0.1](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.1) · [安装与回退](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.1/release/INSTALL.md) · [新版操作指南](prototype/README.md)
+
+- 新版和经典版打开时，有「下载中」任务就显示该分类，即使速度暂时为零。其余情况显示全部。连接期间的手动选择和搜索优先，后续刷新保留当前筛选。
+- 浏览器按站点和网页目录记住上次使用的界面。通过前进、后退恢复页面也会更新记录。禁用本地存储时仍可手动切换。
+- 修复跳转到经典手机版时偶发的初始化错误，以及 WebKit 在经典版语言包尚未加载完时切换界面的报错。
+- 新版侧栏恢复「活动中」，显示当前有上传或下载速度的任务。任务名称下方显示 [Tracker 警告](docs/modern-alerts.png)，同时保留传输状态。两套界面都会跟进尚未完成的 Tracker 汇报，减少漏报。
+- 新版[排序菜单](docs/modern-sort.png)支持 19 个字段，可按第二个条件排序并将警告和错误置顶。桌面端新增 11 个可选列，浏览器会记住设置。
+
+建议收藏 `/transmission/web/`。直接打开 `index.html` 或 `modern.html` 会进入对应界面并更新浏览器记录。
 
 ## 2026-12-13 · Plus v2.0.1-rc.1 候选版
 

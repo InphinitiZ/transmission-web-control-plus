@@ -1,6 +1,6 @@
 # Transmission Plus 2.0 新版界面
 
-[本地试用版安装与回退](../release/INSTALL.md) · [公开候选版 2.0.1-rc.1](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.1-rc.1) · [正式版 2.0.0](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.0) · [性能测试](../PERFORMANCE.md) · [手机深色模式](../docs/modern-phone.png)
+[下载正式版 2.0.1](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.1) · [安装与回退](../release/INSTALL.md) · [性能测试](../PERFORMANCE.md) · [手机深色模式](../docs/modern-phone.png)
 
 ## 在两个界面间切换
 
@@ -16,11 +16,11 @@
 
 ## 列表与详情
 
-从 `2.0.1-rc.2` 起，新版和经典版打开时都会按首次成功读取的任务列表选页。有「下载中」任务就显示该分类，哪怕当前下载速度为零。只有排队、校验、暂停、做种任务或列表为空时，显示「全部任务」（经典版叫「全部」）。如果连接期间已手动切换分类或搜索，会保留你的操作。列表刷新不会自动跳页，重新打开网页时再判断。
+从 `2.0.1` 起，新版和经典版打开时都会按首次成功读取的任务列表选页。有「下载中」任务就显示该分类，哪怕当前下载速度为零。只有排队、校验、暂停、做种任务或列表为空时，显示「全部任务」（经典版叫「全部」）。如果连接期间已手动切换分类或搜索，会保留你的操作。列表刷新不会自动跳页，重新打开网页时再判断。
 
 ![新版桌面任务列表和右侧详情，使用模拟数据](../docs/modern-detail.png)
 
-候选版 `2.0.1-rc.1` 新增「活动中」、警告提示和组合排序。[查看警告示例](../docs/modern-alerts.png) · [查看排序菜单](../docs/modern-sort.png)
+[查看警告示例](../docs/modern-alerts.png) · [查看排序菜单](../docs/modern-sort.png)
 
 - 侧栏快速选择分类。「筛选」可组合状态、服务端标签、Tracker、下载目录、带宽分组和进度。按 `/` 搜索名称、标签或站点。用 `Esc` 退出菜单、详情或搜索。
 - 「活动中」只统计当前有下载或上传速度的任务。两个方向同时传输也只计一次。「正在传输」可与「做种中」等状态组合使用，排除当前没有流量的任务。

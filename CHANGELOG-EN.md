@@ -1,9 +1,16 @@
 # ChangeLog
 
-## Local preview · Plus v2.0.1-rc.2
+## 2026-12-16 · Plus v2.0.1
 
-- Both interfaces open **Downloading** when the first successful read contains downloads, otherwise **All**. Manual choices and searches made while connecting take precedence. Refreshes keep the current view.
-- The browser remembers the interface per site and Web directory, including pages restored through Back and Forward. Both interfaces remain usable when local storage is blocked.
+[Download v2.0.1](https://github.com/InphinitiZ/transmission-web-control-plus/releases/tag/v2.0.1) · [Installation and rollback (Chinese)](https://github.com/InphinitiZ/transmission-web-control-plus/blob/v2.0.1/release/INSTALL.md)
+
+- Both interfaces open **Downloading** if any torrent is downloading, even at zero speed. Otherwise they show all torrents. Filters and searches you choose while connecting take precedence and stay in place on refresh.
+- The browser remembers the last interface for each site and web directory, including pages restored with Back or Forward. Manual switching works even if local storage is blocked.
+- Fixed an intermittent error on redirects to the classic mobile page and a WebKit error when leaving the classic page while its locale file was still loading.
+- The modern sidebar restores **Active** for torrents currently uploading or downloading data. [Tracker warnings](docs/modern-alerts.png) appear under torrent names alongside the transfer status. Both interfaces recheck pending announces to catch initial failures.
+- The modern [sort menu](docs/modern-sort.png) offers 19 fields, a secondary sort for ties and an option to put warnings and errors first. The desktop list adds 11 optional columns. The browser remembers these settings.
+
+Bookmark `/transmission/web/` to reopen your preferred interface. Opening `index.html` or `modern.html` directly selects and remembers that interface.
 
 ## 2026-12-13 · Plus v2.0.1-rc.1
 
